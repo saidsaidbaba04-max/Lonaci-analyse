@@ -14,7 +14,6 @@
       --muted: #9aa7cc;
       --accent: #38bdf8;
       --accent-2: #22c55e;
-      --warn: #f59e0b;
       --danger: #ef4444;
       --border: rgba(255, 255, 255, 0.1);
     }
@@ -89,7 +88,7 @@
       gap: 14px;
     }
     label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 5px; }
-    input, select, textarea {
+    input, select {
       width: 100%;
       padding: 10px 12px;
       border-radius: 10px;
@@ -202,7 +201,6 @@
       <button id="tabAdmin" class="tab-btn" onclick="switchTab('admin')">Admin</button>
     </div>
 
-    <!-- VUE VISITEUR -->
     <section id="viewVisitor">
       <div class="card">
         <div class="row" style="justify-content: space-between;">
@@ -234,7 +232,6 @@
       </div>
     </section>
 
-    <!-- VUE ADMIN -->
     <section id="viewAdmin" class="hidden">
       <div id="adminLockCard" class="card">
         <div class="kicker">ACCÈS SÉCURISÉ</div>
@@ -352,7 +349,7 @@
     }
 
     function parseNums(text) {
-      const matches = String(text || '').match(/\b\d{1,2}\b/g) || [];
+      const matches = String(text || '').match(/\d{1,2}/g) || [];
       const out = [];
       for (const m of matches) {
         const n = Number(m);
@@ -375,17 +372,17 @@
       const base = /^\d{4}-\d{2}-\d{2}$/.test(String(fallbackDate || '')) ? String(fallbackDate) : todayISO();
       const baseYear = base.slice(0, 4);
 
-      const isoMatch = raw.match(/\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b/);
+      const isoMatch = raw.match(/(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})/);
       if (isoMatch && isValidDateParts(isoMatch[1], isoMatch[2], isoMatch[3])) {
         return `${isoMatch[1]}-${String(isoMatch[2]).padStart(2, '0')}-${String(isoMatch[3]).padStart(2, '0')}`;
       }
 
-      const dmyFull = raw.match(/\b(\d{1,2})[/-](\d{1,2})[/-](20\d{2})\b/);
+      const dmyFull = raw.match(/(\d{1,2})[/-](\d{1,2})[/-](20\d{2})/);
       if (dmyFull && isValidDateParts(dmyFull[3], dmyFull[2], dmyFull[1])) {
         return `${dmyFull[3]}-${String(dmyFull[2]).padStart(2, '0')}-${String(dmyFull[1]).padStart(2, '0')}`;
       }
 
-      const frMonthMatch = raw.toLowerCase().match(/\b(\d{1,2})\s+(janvier|fevrier|février|mars|avril|mai|juin|juillet|aout|août|septembre|octobre|novembre|decembre|décembre)(?:\s+(20\d{2}))?\b/);
+      const frMonthMatch = raw.toLowerCase().match(/(\d{1,2})\s+(janvier|fevrier|février|mars|avril|mai|juin|juillet|aout|août|septembre|octobre|novembre|decembre|décembre)(?:\s+(20\d{2}))?/);
       if (frMonthMatch) {
         const day = frMonthMatch[1];
         const month = MONTHS_FR[frMonthMatch[2]];
@@ -395,7 +392,7 @@
         }
       }
 
-      const dmyShort = raw.match(/\b(\d{1,2})\/(\d{1,2})\b/);
+      const dmyShort = raw.match(/(\d{1,2})\/(\d{1,2})/);
       if (dmyShort && isValidDateParts(baseYear, dmyShort[2], dmyShort[1])) {
         return `${baseYear}-${String(dmyShort[2]).padStart(2, '0')}-${String(dmyShort[1]).padStart(2, '0')}`;
       }
@@ -453,7 +450,7 @@
             machine: nums.slice(5, 10)
           });
           currentLabel = '';
-        } else if (line.length >= 2 && !/^\d+$/.test(line) && !/^\d{1,2}\/\d{1,2}/.test(line)) {
+        } else if (line.length >= 2 && !/^\d+$/.test(line) && !/\d{1,2}\/\d{1,2}/.test(line)) {
           currentLabel = line.slice(0, 32);
         }
       }
