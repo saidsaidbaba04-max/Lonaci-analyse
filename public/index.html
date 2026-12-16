@@ -679,7 +679,7 @@
     function sortDrawsDesc(list) {
       return [...list].sort((a, b) =>
         String(b.date).localeCompare(String(a.date)) ||
-        extractHourOrder(b.label) - extractHourOrder(a.label) ||
+        extractHourOrder(b.label) - extractHourOrder(b.label) ||
         Number(b.slot) - Number(b.slot)
       );
     }
@@ -954,9 +954,10 @@
       return { date: base, rawHint: `Date absente -> repli ${base}`, isContinuation: false };
     }
 
+    // Doublon évalué uniquement sur la date + les 5 numéros gagnants (jamais sur le nom du jeu)
     function normalizeDrawKey(d) {
       const dt = String(d.date || '').trim();
-      const gag = (d.gagnants || []).map(Number).sort((a, b) => a - b).join('-');
+      const gag = (d.gagnants || []).slice(0, 5).map(Number).sort((a, b) => a - b).join('-');
       return `${dt}__${gag}`;
     }
 
@@ -1460,19 +1461,25 @@
         return;
       }
 
+      // Vérifie d'abord la date + les gagnants existants en base avant d'écarter un éventuel doublon
       const existingKeys = new Set(state.draws.map(normalizeDrawKey));
       const uniqueNewDraws = [];
+      const trueDuplicates = [];
+
       for (const d of extractedDraws) {
         const key = normalizeDrawKey(d);
         if (!existingKeys.has(key)) {
           existingKeys.add(key);
           uniqueNewDraws.push(d);
+        } else {
+          trueDuplicates.push(d);
         }
       }
 
       if (!uniqueNewDraws.length) {
-        st.textContent = `${dateLabel} — Tous les tirages de ces captures sont déjà dans l’historique (doublons ignorés).`;
-        showToast('Aucun nouveau tirage : doublons ignorés.');
+        const dupDates = [...new Set(trueDuplicates.map(x => x.date))].join(', ');
+        st.textContent = `${dateLabel} — Doublon confirmé (même date ${dupDates} et mêmes gagnants déjà enregistrés).`;
+        showToast('Doublon confirmé sur la même date : ignoré.');
         return;
       }
 
@@ -1483,11 +1490,11 @@
       });
       if (!res.ok) return showToast('Erreur lors de la mise à jour des résultats.', true);
 
-      const skippedCount = extractedDraws.length - uniqueNewDraws.length;
-      st.textContent = `${dateLabel} • ${uniqueNewDraws.length} nouveau(x) tirage(s) ajouté(s)${skippedCount ? ` (${skippedCount} doublon(s) ignoré(s))` : ''}.`;
+      const skippedCount = trueDuplicates.length;
+      st.textContent = `${dateLabel} • ${uniqueNewDraws.length} tirage(s) ajouté(s)${skippedCount ? ` (${skippedCount} doublon(s) même date+gagnants ignoré(s))` : ''}.`;
       prev.innerHTML = `
         <div class="insight-box">
-          <div class="kicker">NOUVEAUX RÉSULTATS AJOUTÉS (${uniqueNewDraws.length}) — ${dateLabel}</div>
+          <div class="kicker">RÉSULTATS AJOUTÉS (${uniqueNewDraws.length}) — ${dateLabel}</div>
           ${uniqueNewDraws.map(d => `
             <div style="margin-top:6px;">
               <strong>${d.date} — ${d.label}</strong> : Gagnants ${d.gagnants.join(' - ')}
@@ -1496,7 +1503,7 @@
           `).join('')}
         </div>
       `;
-      showToast('Historique mis à jour sans doublon !');
+      showToast('Historique mis à jour !');
       await loadAllData();
     }
 
@@ -1514,7 +1521,7 @@
       const newDraw = { date, slot: 1, label, gagnants, machine };
       const existingKeys = new Set(state.draws.map(normalizeDrawKey));
       if (existingKeys.has(normalizeDrawKey(newDraw))) {
-        return showToast('Ce tirage existe déjà dans l’historique (doublon ignoré).', true);
+        return showToast(`Doublon confirmé : même date (${date}) et mêmes gagnants déjà enregistrés.`, true);
       }
 
       const res = await fetch('/api/draws', {
