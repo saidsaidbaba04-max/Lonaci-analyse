@@ -655,20 +655,35 @@
       window._toastT = setTimeout(() => { el.style.display = 'none'; }, 3200);
     }
 
-    // Ordre chronologique réel (du plus ancien au plus récent dans la journée)
-    function sortDrawsAsc(list) {
-      return [...list].sort((a, b) =>
-        String(a.date).localeCompare(String(b.date)) ||
-        Number(a.slot || 0) - Number(b.slot || 0)
-      );
+    function extractExplicitHourMinutes(label) {
+      const m = String(label || '').match(/\b([01]?\d|2[0-3])\s*h\s*([0-5]\d)?\b/i);
+      if (!m) return null;
+      return Number(m[1]) * 60 + Number(m[2] || 0);
     }
 
-    // Ordre récent vers ancien : dates décroissantes, et pour une même date,
-    // slot décroissant afin d'afficher les tirages les plus récents en premier.
+    // Ordre chronologique réel (du plus ancien au plus récent dans la journée)
+    function sortDrawsAsc(list) {
+      return [...list].sort((a, b) => {
+        const cmpDate = String(a.date).localeCompare(String(b.date));
+        if (cmpDate !== 0) return cmpDate;
+        const hmA = extractExplicitHourMinutes(a.label);
+        const hmB = extractExplicitHourMinutes(b.label);
+        if (hmA !== null && hmB !== null && hmA !== hmB) return hmA - hmB;
+        return Number(a.slot || 0) - Number(b.slot || 0);
+      });
+    }
+
+    // Ordre demandé pour l'affichage : du plus récent au plus ancien
+    // (23h en tout premier en haut, puis 22h, 21h, etc. jusqu'aux plus anciens en bas)
     function sortDrawsDesc(list) {
       return [...list].sort((a, b) => {
         const cmpDate = String(b.date).localeCompare(String(a.date));
         if (cmpDate !== 0) return cmpDate;
+        const hmA = extractExplicitHourMinutes(a.label);
+        const hmB = extractExplicitHourMinutes(b.label);
+        if (hmA !== null && hmB !== null && hmA !== hmB) return hmB - hmA;
+        if (hmA !== null && hmB === null) return -1;
+        if (hmA === null && hmB !== null) return 1;
         return Number(b.slot || 0) - Number(a.slot || 0);
       });
     }
@@ -934,7 +949,6 @@
       return { foundDate: null, rawHint: 'Sans date' };
     }
 
-    // Doublon évalué uniquement sur la date + les 5 numéros gagnants (jamais sur le nom du jeu)
     function normalizeDrawKey(d) {
       const dt = String(d.date || '').trim();
       const gag = (d.gagnants || []).slice(0, 5).map(Number).sort((a, b) => a - b).join('-');
@@ -1166,7 +1180,7 @@
       listEl.innerHTML = Array.from(grouped.entries()).map(([dt, drawsOfDay]) => `
         <div class="day-group">
           <div class="day-heading">${formatFrenchDayHeading(dt)}</div>
-          ${drawsOfDay.map(d => `
+          ${sortDrawsDesc(drawsOfDay).map(d => `
             <div class="draw-sheet">
               <div class="draw-game-title">${d.label || `Créneau #${d.slot}`}</div>
               <div class="line-gagnants">Gagnants: ${(d.gagnants || []).join(' - ')}</div>
@@ -1196,7 +1210,8 @@
       const alertBody = document.getElementById('autoPatternAlertBody');
       if (!alertBody) return;
 
-      if (state.draws.length < 2) {
+      const chronDraws = sortDrawsAsc(state.draws);
+      if (chronDraws.length < 2) {
         alertBody.textContent = 'Ajoutez au moins 2 tirages pour détecter les schémas automatiquement.';
         return;
       }
@@ -1207,13 +1222,13 @@
       const minus10Pairs = [];
       const followerScores = new Map();
 
-      for (let i = 0; i < state.draws.length - 1; i++) {
-        const poolA = [...(state.draws[i].gagnants || []), ...(state.draws[i].machine || [])];
-        const poolB = [...(state.draws[i + 1].gagnants || []), ...(state.draws[i + 1].machine || [])];
-        const machA = state.draws[i].machine || [];
-        const gA = state.draws[i].gagnants || [];
-        const gB = state.draws[i + 1].gagnants || [];
-        const nextWinners = (i + 2 < state.draws.length) ? (state.draws[i + 2].gagnants || []) : [];
+      for (let i = 0; i < chronDraws.length - 1; i++) {
+        const poolA = [...(chronDraws[i].gagnants || []), ...(chronDraws[i].machine || [])];
+        const poolB = [...(chronDraws[i + 1].gagnants || []), ...(chronDraws[i + 1].machine || [])];
+        const machA = chronDraws[i].machine || [];
+        const gA = chronDraws[i].gagnants || [];
+        const gB = chronDraws[i + 1].gagnants || [];
+        const nextWinners = (i + 2 < chronDraws.length) ? (chronDraws[i + 2].gagnants || []) : [];
 
         for (const n of poolB) {
           if (poolA.includes(n)) {
@@ -1261,8 +1276,8 @@
         }
       }
 
-      const prevDraw = state.draws[state.draws.length - 2];
-      const currDraw = state.draws[state.draws.length - 1];
+      const prevDraw = chronDraws[chronDraws.length - 2];
+      const currDraw = chronDraws[chronDraws.length - 1];
       const prevPool = [...(prevDraw.gagnants || []), ...(prevDraw.machine || [])];
       const prevMach = prevDraw.machine || [];
       const currG = currDraw.gagnants || [];
@@ -1371,10 +1386,10 @@
       showToast('Pronostic publié côté Visiteur !');
     }
 
-    // Dans un lot de 2 images d'un même jour :
+    // Dans un lot d'images d'un même jour :
     // - l'image sans date est la plus ancienne (créneaux plus bas)
     // - l'image avec date est la plus récente (créneaux plus hauts)
-    // L'affichage trie ensuite les créneaux du plus récent au plus ancien.
+    // L'affichage trie ensuite les créneaux du plus récent au plus ancien (23h en haut).
     async function validateAndUpdateFromImage() {
       if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
       const files = Array.from(document.getElementById('updateImgFiles').files || []);
@@ -1405,7 +1420,6 @@
 
       const finalDayDate = detectedDayDate || fallbackDate;
 
-      // Place d'abord les captures sans date (plus anciennes dans la journée) puis celles avec date (plus récentes)
       const orderedItems = [...scannedFiles].sort((a, b) => {
         if (a.hasExplicitDate !== b.hasExplicitDate) {
           return a.hasExplicitDate ? 1 : -1;
@@ -1507,7 +1521,7 @@
       const previewSorted = sortDrawsDesc(uniqueNewDraws);
       prev.innerHTML = `
         <div class="insight-box">
-          <div class="kicker">RÉSULTATS AJOUTÉS (${uniqueNewDraws.length}) — ${dateLabel}</div>
+          <div class="kicker">RÉSULTATS AJOUTÉS (${uniqueNewDraws.length}) — DU PLUS RÉCENT AU PLUS ANCIEN</div>
           ${previewSorted.map(d => `
             <div style="margin-top:6px;">
               <strong>${d.date} — ${d.label}</strong> : Gagnants ${d.gagnants.join(' - ')}
@@ -1607,11 +1621,12 @@
 
       const followerCounts = new Map();
       let pastMatchDraws = 0;
-      for (let i = 0; i < state.draws.length - 1; i++) {
-        const pool = [...(state.draws[i].gagnants || []), ...(state.draws[i].machine || [])];
+      const chronDraws = sortDrawsAsc(state.draws);
+      for (let i = 0; i < chronDraws.length - 1; i++) {
+        const pool = [...(chronDraws[i].gagnants || []), ...(chronDraws[i].machine || [])];
         if (nums.some(n => pool.includes(n))) {
           pastMatchDraws++;
-          for (const nextN of (state.draws[i + 1].gagnants || [])) {
+          for (const nextN of (chronDraws[i + 1].gagnants || [])) {
             followerCounts.set(nextN, (followerCounts.get(nextN) || 0) + 1);
           }
         }
@@ -1635,7 +1650,7 @@
             body: JSON.stringify({
               imageBase64,
               mimeType: file.type || 'image/jpeg',
-              recentDraws: state.draws.slice(-8),
+              recentDraws: chronDraws.slice(-8),
               schemas: state.schemas.slice(0, 8)
             })
           });
@@ -1708,17 +1723,18 @@
       const pattern = document.getElementById('searchPatternSelect').value;
       const kw = (document.getElementById('searchKeywordInput').value || '').trim().toLowerCase();
 
+      const chronDraws = sortDrawsAsc(state.draws);
       let html = '';
 
       if (numQ >= 1 && numQ <= 90) {
         const followers = new Map();
         let totalHits = 0;
-        for (let i = 0; i < state.draws.length; i++) {
-          const pool = [...(state.draws[i].gagnants || []), ...(state.draws[i].machine || [])];
+        for (let i = 0; i < chronDraws.length; i++) {
+          const pool = [...(chronDraws[i].gagnants || []), ...(chronDraws[i].machine || [])];
           if (pool.includes(numQ)) {
             totalHits++;
-            if (i + 1 < state.draws.length) {
-              for (const g of (state.draws[i + 1].gagnants || [])) {
+            if (i + 1 < chronDraws.length) {
+              for (const g of (chronDraws[i + 1].gagnants || [])) {
                 followers.set(g, (followers.get(g) || 0) + 1);
               }
             }
@@ -1734,11 +1750,11 @@
         `;
       }
 
-      const filtered = sortDrawsDesc(state.draws).filter(d => {
-        const realIdx = state.draws.findIndex(x => x.id === d.id);
-        const prevPool = realIdx > 0 ? [...(state.draws[realIdx - 1].gagnants || []), ...(state.draws[realIdx - 1].machine || [])] : [];
-        const prevMach = realIdx > 0 ? (state.draws[realIdx - 1].machine || []) : [];
-        const prevG = realIdx > 0 ? (state.draws[realIdx - 1].gagnants || []) : [];
+      const filtered = sortDrawsDesc(chronDraws).filter(d => {
+        const realIdx = chronDraws.findIndex(x => x.id === d.id);
+        const prevPool = realIdx > 0 ? [...(chronDraws[realIdx - 1].gagnants || []), ...(chronDraws[realIdx - 1].machine || [])] : [];
+        const prevMach = realIdx > 0 ? (chronDraws[realIdx - 1].machine || []) : [];
+        const prevG = realIdx > 0 ? (chronDraws[realIdx - 1].gagnants || []) : [];
         const curG = d.gagnants || [];
         const nums = [...curG, ...(d.machine || [])];
 
