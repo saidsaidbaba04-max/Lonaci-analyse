@@ -662,7 +662,6 @@
       return 0;
     }
 
-    // Ordre chronologique réel (ancien -> récent) pour l'analyse de suites T -> T+1
     function sortDrawsAsc(list) {
       return [...list].sort((a, b) =>
         String(a.date).localeCompare(String(b.date)) ||
@@ -671,7 +670,6 @@
       );
     }
 
-    // Ordre du plus récent au plus ancien pour l'affichage Visiteur
     function sortDrawsDesc(list) {
       return [...list].sort((a, b) =>
         String(b.date).localeCompare(String(a.date)) ||
@@ -821,7 +819,6 @@
       const lines = String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       const found = [];
       let currentLabel = '';
-      let pendingGagnants = [];
 
       for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
@@ -830,12 +827,11 @@
         if (lower.includes('gagnant')) {
           const nums = parseNums(line);
           if (nums.length >= 5) {
-            pendingGagnants = nums.slice(0, 5);
             found.push({
               date: fallbackDate,
               slot: found.length + 1,
               label: currentLabel || `Tirage #${found.length + 1}`,
-              gagnants: pendingGagnants,
+              gagnants: nums.slice(0, 5),
               machine: []
             });
           }
@@ -1580,7 +1576,10 @@
           <div class="history-head">
             <div>
               <strong>${d.date} — ${d.label || ''}</strong>
-              <div class="muted" style="margin-top:4px;">Gagnants : <strong>${(d.gagnants || []).join(' - ')}</strong></div>
+              <div style="margin-top:4px; font-size:13px; color:#34d399; font-weight:700;">Gagnants : ${(d.gagnants || []).join(' - ')}</div>
+              ${d.machine && d.machine.length
+                ? `<div style="margin-top:2px; font-size:13px; color:#60a5fa; font-weight:700;">Machine : ${d.machine.join(' - ')}</div>`
+                : ''}
             </div>
             <button class="btn danger" onclick="deleteAdminDraw('${d.id}')">Supprimer</button>
           </div>
