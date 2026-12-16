@@ -122,6 +122,27 @@ function requireAdmin(req, res, next) {
   next();
 }
 
+function extractHourOrder(label) {
+  const m = String(label || '').match(/(\d{1,2})\s*h/i);
+  if (m) return Number(m[1]) * 100;
+  const low = String(label || '').toLowerCase();
+  if (low.includes('reveil') || low.includes('réveil')) return 700;
+  if (low.includes('soleil')) return 1200;
+  if (low.includes('cash')) return 1400;
+  if (low.includes('solution')) return 1600;
+  if (low.includes('wari')) return 1700;
+  if (low.includes('afterwork')) return 1800;
+  return 0;
+}
+
+function sortChronologicalAsc(list) {
+  return [...list].sort((a, b) =>
+    String(a.date).localeCompare(String(b.date)) ||
+    extractHourOrder(a.label) - extractHourOrder(b.label) ||
+    Number(a.slot) - Number(b.slot)
+  );
+}
+
 app.get('/api/health', async (_req, res) => {
   res.json({
     ok: true,
@@ -204,14 +225,16 @@ app.post('/api/draws', requireAdmin, async (req, res) => {
 
     for (const d of incomingDraws) {
       const date = String(d.date || '').trim();
-      const slot = Number(d.slot) || 1;
-      const label = String(d.label || `Créneau #${slot}`).trim();
+      const label = String(d.label || `Créneau #${Number(d.slot) || 1}`).trim();
+      const slot = Number(d.slot) || (extractHourOrder(label) ? Math.max(1, Math.min(10, Math.round(extractHourOrder(label) / 250))) : 1);
       const gagnants = Array.isArray(d.gagnants) ? d.gagnants.map(Number).filter(n => n >= 1 && n <= 90).slice(0, 5) : [];
       const machine = Array.isArray(d.machine) ? d.machine.map(Number).filter(n => n >= 1 && n <= 90).slice(0, 5) : [];
 
       if (!date || gagnants.length !== 5) continue;
 
-      const existingIdx = current.draws.findIndex(item => item.date === date && Number(item.slot) === slot);
+      const existingIdx = current.draws.findIndex(
+        item => item.date === date && String(item.label || '').toLowerCase() === label.toLowerCase()
+      );
       const record = {
         id: existingIdx >= 0 ? current.draws[existingIdx].id : `draw_${date}_${slot}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         date,
@@ -228,7 +251,7 @@ app.post('/api/draws', requireAdmin, async (req, res) => {
       }
     }
 
-    current.draws.sort((a, b) => String(a.date).localeCompare(String(b.date)) || Number(a.slot) - Number(b.slot));
+    current.draws = sortChronologicalAsc(current.draws);
     const saved = await saveState(current);
     res.json({ ok: true, draws: saved.draws });
   } catch (err) {
@@ -240,11 +263,74 @@ app.delete('/api/draws/:id', requireAdmin, async (req, res) => {
   try {
     const targetId = String(req.params.id || '').trim();
     const current = await loadState();
-    current.draws = current.draws.filter(d => String(d.id) !== targetId);
+    current.draws = sortChronologicalAsc(current.draws.filter(d => String(d.id) !== targetId));
     const saved = await saveState(current);
     res.json({ ok: true, draws: saved.draws });
   } catch (err) {
     res.status(500).json({ error: 'Erreur suppression tirage : ' + err.message });
+  }
+});
+
+app.post('/api/parse-image', requireAdmin, async (req, res) => {
+  try {
+    const { imageBase64, mimeType, fallbackDate } = req.body || {};
+    const apiKey = String(process.env.GEMINI_API_KEY || GEMINI_API_KEY || '').trim();
+    if (!apiKey || !imageBase64) {
+      return res.status(400).json({ error: 'IA ou image indisponible pour extraction directe.' });
+    }
+
+    const prompt = [
+      'Extrais tous les tirages de loterie 5/90 visibles sur cette capture d\'écran.',
+      'Réponds UNIQUEMENT en JSON valide sous cette forme :',
+      '{"date":"YYYY-MM-DD","draws":[{"label":"Digital 23h","gagnants":[29,31,86,27,30],"machine":[76,87,38,6,79]}]}',
+      `Si la date n'est pas explicite en YYYY-MM-DD, utilise "${fallbackDate || new Date().toISOString().slice(0, 10)}".`
+    ].join('\n');
+
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              { text: prompt },
+              { inlineData: { mimeType: mimeType || 'image/jpeg', data: imageBase64 } }
+            ]
+          }]
+        })
+      }
+    );
+
+    const data = await response.json();
+    if (!response.ok) {
+      return res.status(502).json({ error: data?.error?.message || 'Erreur lecture image IA.' });
+    }
+
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) {
+      return res.status(422).json({ error: 'Format JSON non détecté par l\'IA.' });
+    }
+
+    const obj = JSON.parse(jsonMatch[0]);
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(obj.date || ''))
+      ? String(obj.date)
+      : (fallbackDate || new Date().toISOString().slice(0, 10));
+
+    const draws = (Array.isArray(obj.draws) ? obj.draws : [])
+      .map((d, idx) => ({
+        date,
+        slot: idx + 1,
+        label: String(d.label || `Tirage #${idx + 1}`).trim(),
+        gagnants: Array.isArray(d.gagnants) ? d.gagnants.map(Number).filter(n => n >= 1 && n <= 90).slice(0, 5) : [],
+        machine: Array.isArray(d.machine) ? d.machine.map(Number).filter(n => n >= 1 && n <= 90).slice(0, 5) : []
+      }))
+      .filter(d => d.gagnants.length === 5);
+
+    res.json({ ok: true, date, draws });
+  } catch (err) {
+    res.status(500).json({ error: 'Erreur extraction image : ' + err.message });
   }
 });
 
