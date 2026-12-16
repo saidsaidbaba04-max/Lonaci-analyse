@@ -255,6 +255,23 @@
     .btn.danger { background: var(--red); color: #fff; padding: 6px 10px; font-size: 12px; margin-top: 0; }
     .btn.ghost { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
 
+    .ai-toggle-btn {
+      padding: 9px 14px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .ai-toggle-btn.on {
+      background: rgba(56, 189, 248, 0.2);
+      color: #7dd3fc;
+      border-color: var(--blue);
+    }
+
     .grid-2 {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
@@ -361,17 +378,20 @@
         <div class="card">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
             <div>
-              <div class="kicker">ESPACE ADMIN AUTO-APPRENANT</div>
-              <div class="card-title" style="margin-bottom:0;">Mémoire automatique des schémas, Signal &amp; Publication</div>
+              <div class="kicker">ESPACE ADMIN HYBRIDE</div>
+              <div class="card-title" style="margin-bottom:0;">Moteur Local évolutif + Option IA activable</div>
             </div>
-            <button class="btn ghost" style="margin-top:0;" onclick="lockAdminView()">Verrouiller PIN</button>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <button id="btnAiToggle" class="ai-toggle-btn" onclick="toggleAiMode()">IA : OFF (Local)</button>
+              <button class="btn ghost" style="margin-top:0;" onclick="lockAdminView()">Verrouiller PIN</button>
+            </div>
           </div>
         </div>
 
-        <!-- ALERTE & ANTICIPATION AUTOMATIQUE DES SCHÉMAS RÉPÉTITIFS -->
+        <!-- ALERTE & ANTICIPATION AUTOMATIQUE -->
         <div id="autoPatternAlertCard" class="alert-card">
           <div class="kicker">SIGNAL &amp; ANTICIPATION AUTOMATIQUE</div>
-          <div class="card-title">Schémas mémorisés &amp; répétitions détectées</div>
+          <div class="card-title">Schémas détectés sur les tirages &amp; chiffres suivants fréquents</div>
           <div id="autoPatternAlertBody" class="muted">Analyse de l'historique en cours...</div>
         </div>
 
@@ -405,7 +425,7 @@
           </div>
 
           <label for="pronoNote">Note / Analyse rapide (optionnel)</label>
-          <textarea id="pronoNote" placeholder="Explication du schéma répété ou des chiffres suivants..."></textarea>
+          <textarea id="pronoNote" placeholder="Explication du schéma détecté ou des chiffres suivants..."></textarea>
 
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button class="btn" onclick="publishDailyProno()">Valider et afficher côté Visiteur</button>
@@ -413,14 +433,14 @@
           </div>
         </div>
 
-        <!-- 2. ANALYSE D'IMAGE DE SCHÉMA (ENREGISTREMENT AUTOMATIQUE) -->
+        <!-- 2. ANALYSE D'IMAGE DE SCHÉMA (LOCAL + IA OPTIONNELLE) -->
         <div class="card" style="border-color: var(--amber);">
-          <div class="kicker">PHOTO / CAPTURE DE SCHÉMA (AUTO-MÉMOIRE)</div>
+          <div class="kicker">PHOTO / CAPTURE DE SCHÉMA (LOCAL + IA)</div>
           <div class="card-title">Prendre / importer un schéma en image</div>
-          <p class="muted">Dès que vous analysez une image de schéma, elle est <strong>enregistrée automatiquement</strong> dans la mémoire des schémas pour signaler les prochaines répétitions et proposer les chiffres suivants.</p>
+          <p class="muted">L'analyse locale tourne toujours. Si le bouton <strong>IA</strong> est activé, l'image est aussi analysée par l'IA puis mémorisée automatiquement.</p>
           <label for="schemaImgInput">Photo ou capture du schéma</label>
           <input id="schemaImgInput" type="file" accept="image/*" capture="environment" />
-          <button class="btn amber" onclick="analyzeSchemaImage()">Analyser &amp; mémoriser automatiquement</button>
+          <button class="btn amber" onclick="analyzeSchemaImage()">Analyser &amp; mémoriser</button>
           <div id="schemaImgStatus" class="muted" style="margin-top:8px;"></div>
           <div id="schemaAnalysisResult" style="margin-top:10px;"></div>
         </div>
@@ -428,17 +448,21 @@
         <!-- 3. RECHERCHE INTELLIGENTE & ANALYSE T -> T+1 -->
         <div class="card" style="border-color: var(--blue);">
           <div class="kicker">RECHERCHE &amp; HISTORIQUE PASSÉ</div>
-          <div class="card-title">Rechercher un numéro, une transition ou un motif</div>
+          <div class="card-title">Rechercher un numéro, un écart +10 / -10 ou un motif</div>
 
           <div class="grid-2">
             <div>
               <label for="searchNumInput">Numéro ciblé (1 à 90)</label>
-              <input id="searchNumInput" type="number" min="1" max="90" placeholder="ex. 31 ou 65" oninput="runSmartSearch()" />
+              <input id="searchNumInput" type="number" min="1" max="90" placeholder="ex. 10 ou 60" oninput="runSmartSearch()" />
             </div>
             <div>
               <label for="searchPatternSelect">Filtre de schéma / motif</label>
               <select id="searchPatternSelect" onchange="runSmartSearch()">
                 <option value="all">Tous les tirages</option>
+                <option value="stepPlus10">Croissant +10 (ex. 10 → 20, 24 → 34)</option>
+                <option value="stepMinus10">Décroissant -10 (ex. 60 → 50, 75 → 65)</option>
+                <option value="sameRepeat">Numéro identique répété (X → X)</option>
+                <option value="machineToWin">Passage Machine → Gagnants</option>
                 <option value="stepMinus1">Descente -1 d'un tirage à l'autre (ex. 32→31, 66→65)</option>
                 <option value="stepPlus1">Montée +1 d'un tirage à l'autre</option>
                 <option value="revers">Numéros avec revers (ex. 12 ↔ 21)</option>
@@ -448,22 +472,23 @@
           </div>
 
           <label for="searchKeywordInput">Mot-clé, date, créneau ou combinaison</label>
-          <input id="searchKeywordInput" type="text" placeholder="ex. 32, 65, 21h ou 10-40" oninput="runSmartSearch()" />
+          <input id="searchKeywordInput" type="text" placeholder="ex. 10, 50, 22h ou 10-40" oninput="runSmartSearch()" />
 
           <div id="smartSearchResults" style="margin-top:10px;"></div>
         </div>
 
-        <!-- 4. MISE À JOUR DES RÉSULTATS (OCR CAPTURES + MANUEL) -->
+        <!-- 4. MISE À JOUR DES RÉSULTATS (OCR CAPTURES + VÉRIFICATION HISTORIQUE + MANUEL) -->
         <div class="grid-2">
           <div class="card">
-            <div class="kicker">CAPTURE TÉLÉPHONE (OCR)</div>
-            <div class="card-title">Importer des captures de résultats</div>
+            <div class="kicker">CAPTURE DÉTAILLÉE (OCR + VÉRIF HISTORIQUE)</div>
+            <div class="card-title">Importer des captures avec détails</div>
             <label for="ocrFiles">Captures d'écran</label>
             <input id="ocrFiles" type="file" accept="image/*" multiple />
             <label for="ocrDate">Date des captures</label>
             <input id="ocrDate" type="date" />
-            <button class="btn blue" onclick="runAdminOCR()">Extraire &amp; analyser automatiquement</button>
+            <button class="btn blue" onclick="runAdminOCR()">Extraire &amp; chercher dans l'historique</button>
             <div id="ocrProgress" class="muted" style="margin-top:8px;"></div>
+            <div id="ocrHistoryMatchBox" style="margin-top:8px;"></div>
             <div id="ocrDraftsContainer" style="margin-top:8px;"></div>
             <button id="btnSaveOcrDrafts" class="btn" style="display:none;" onclick="saveOcrDrafts()">Enregistrer &amp; lancer l'analyse</button>
           </div>
@@ -499,7 +524,7 @@
         <!-- 5. SCHÉMAS ENREGISTRÉS & HISTORIQUE -->
         <div class="card">
           <div class="kicker">MÉMOIRE DES SCHÉMAS</div>
-          <div class="card-title">Schémas enregistrés automatiquement</div>
+          <div class="card-title">Schémas enregistrés</div>
           <div id="adminSchemasList"></div>
         </div>
 
@@ -528,6 +553,7 @@
       },
       pin: localStorage.getItem('lotopro_admin_pin') || '',
       isAdmin: false,
+      aiEnabled: localStorage.getItem('lotopro_ai_enabled') === 'true',
       ocrDrafts: [],
       lastSchemaSuggestion: null,
       anticipatedNumbers: []
@@ -540,6 +566,25 @@
       el.style.display = 'block';
       clearTimeout(window._toastT);
       window._toastT = setTimeout(() => { el.style.display = 'none'; }, 3200);
+    }
+
+    function syncAiButtonUI() {
+      const btn = document.getElementById('btnAiToggle');
+      if (!btn) return;
+      if (state.aiEnabled) {
+        btn.classList.add('on');
+        btn.textContent = 'IA : ON (Local + IA)';
+      } else {
+        btn.classList.remove('on');
+        btn.textContent = 'IA : OFF (Local)';
+      }
+    }
+
+    function toggleAiMode() {
+      state.aiEnabled = !state.aiEnabled;
+      localStorage.setItem('lotopro_ai_enabled', String(state.aiEnabled));
+      syncAiButtonUI();
+      showToast(state.aiEnabled ? 'Mode IA activé en complément du local.' : 'Mode IA désactivé (analyse locale active).');
     }
 
     function openVisitorView() {
@@ -586,11 +631,12 @@
         localStorage.setItem('lotopro_admin_pin', pin);
         document.getElementById('adminPinInput').value = '';
         syncAdminGateUI();
+        syncAiButtonUI();
         runAutoPatternEngine();
         runSmartSearch();
         renderAdminSchemas();
         renderAdminDraws();
-        showToast('Espace Admin intelligent débloqué.');
+        showToast('Espace Admin débloqué.');
       } catch (_) {
         showToast('Erreur de vérification PIN.', true);
       }
@@ -619,8 +665,27 @@
       return rev >= 1 && rev <= 90 && rev !== n ? rev : null;
     }
 
+    function hasStepInDrawOrBetween(prevG, curG, step) {
+      const inCur = curG.some(a => curG.some(b => b - a === step));
+      const between = prevG.some(a => curG.some(b => b - a === step));
+      return inCur || between;
+    }
+
     function sortDraws(list) {
       return [...list].sort((a, b) => String(a.date).localeCompare(String(b.date)) || Number(a.slot) - Number(b.slot));
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const res = String(reader.result || '');
+          const b64 = res.includes(',') ? res.split(',')[1] : res;
+          resolve(b64);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
     }
 
     async function loadAllData() {
@@ -663,6 +728,7 @@
 
       document.getElementById('headerSummary').textContent =
         `${state.draws.length} tirages • ${state.schemas.length} schémas`;
+      syncAiButtonUI();
       fillPronoFormFromState();
       renderVisitorView();
       runAutoPatternEngine();
@@ -687,81 +753,96 @@
       if (!alertBody) return;
 
       if (state.draws.length < 2) {
-        alertBody.textContent = 'Ajoutez au moins 2 tirages pour détecter les répétitions de schémas.';
+        alertBody.textContent = 'Ajoutez au moins 2 tirages pour détecter les schémas automatiquement.';
         return;
       }
 
-      const deltaOccurrences = new Map();
+      const repeatMap = new Map();
+      const machToWinMap = new Map();
+      const plus10Pairs = [];
+      const minus10Pairs = [];
+      const followerScores = new Map();
+
       for (let i = 0; i < state.draws.length - 1; i++) {
+        const poolA = [...(state.draws[i].gagnants || []), ...(state.draws[i].machine || [])];
+        const poolB = [...(state.draws[i + 1].gagnants || []), ...(state.draws[i + 1].machine || [])];
+        const machA = state.draws[i].machine || [];
         const gA = state.draws[i].gagnants || [];
         const gB = state.draws[i + 1].gagnants || [];
         const nextWinners = (i + 2 < state.draws.length) ? (state.draws[i + 2].gagnants || []) : [];
 
+        for (const n of poolB) {
+          if (poolA.includes(n)) {
+            if (!repeatMap.has(n)) repeatMap.set(n, { count: 0, nextWinners: [] });
+            const entry = repeatMap.get(n);
+            entry.count += 1;
+            entry.nextWinners.push(...nextWinners);
+          }
+        }
+
+        for (const m of machA) {
+          if (gB.includes(m)) {
+            if (!machToWinMap.has(m)) machToWinMap.set(m, { count: 0, nextWinners: [] });
+            const entry = machToWinMap.get(m);
+            entry.count += 1;
+            entry.nextWinners.push(...nextWinners);
+          }
+        }
+
         for (const a of gA) {
           for (const b of gB) {
-            const diff = b - a;
-            if (diff !== 0 && Math.abs(diff) <= 15) {
-              if (!deltaOccurrences.has(diff)) deltaOccurrences.set(diff, []);
-              deltaOccurrences.get(diff).push({
-                fromNum: a,
-                toNum: b,
-                drawIdx: i + 1,
-                nextWinners
-              });
+            if (b - a === 10) {
+              plus10Pairs.push({ from: a, to: b, nextWinners });
+              if (b + 10 <= 90) followerScores.set(b + 10, (followerScores.get(b + 10) || 0) + 2);
+              for (const w of nextWinners) followerScores.set(w, (followerScores.get(w) || 0) + 1);
+            }
+            if (b - a === -10) {
+              minus10Pairs.push({ from: a, to: b, nextWinners });
+              if (b - 10 >= 1) followerScores.set(b - 10, (followerScores.get(b - 10) || 0) + 2);
+              for (const w of nextWinners) followerScores.set(w, (followerScores.get(w) || 0) + 1);
+            }
+          }
+        }
+        for (let x = 0; x < gB.length; x++) {
+          for (let y = 0; y < gB.length; y++) {
+            if (gB[y] - gB[x] === 10) {
+              plus10Pairs.push({ from: gB[x], to: gB[y], nextWinners });
+              if (gB[y] + 10 <= 90) followerScores.set(gB[y] + 10, (followerScores.get(gB[y] + 10) || 0) + 2);
+            }
+            if (gB[y] - gB[x] === -10) {
+              minus10Pairs.push({ from: gB[x], to: gB[y], nextWinners });
+              if (gB[y] - 10 >= 1) followerScores.set(gB[y] - 10, (followerScores.get(gB[y] - 10) || 0) + 2);
             }
           }
         }
       }
 
-      const repeatedDeltas = Array.from(deltaOccurrences.entries())
-        .filter(([, list]) => list.length >= 2)
-        .sort((a, b) => b[1].length - a[1].length);
+      const prevDraw = state.draws[state.draws.length - 2];
+      const currDraw = state.draws[state.draws.length - 1];
+      const prevPool = [...(prevDraw.gagnants || []), ...(prevDraw.machine || [])];
+      const prevMach = prevDraw.machine || [];
+      const currG = currDraw.gagnants || [];
+      const currPool = [...currG, ...(currDraw.machine || [])];
 
-      const recentPair = {
-        prev: state.draws[state.draws.length - 2],
-        curr: state.draws[state.draws.length - 1]
-      };
+      const repeatedNow = [...new Set(currPool.filter(n => prevPool.includes(n)))];
+      const machToWinNow = [...new Set(currG.filter(n => prevMach.includes(n)))];
 
-      const activePairs = [];
-      for (const a of (recentPair.prev.gagnants || [])) {
-        for (const b of (recentPair.curr.gagnants || [])) {
-          const diff = b - a;
-          if (diff !== 0 && Math.abs(diff) <= 15) {
-            const occs = deltaOccurrences.get(diff) || [];
-            if (occs.length >= 2) {
-              activePairs.push({ a, b, diff, count: occs.length, occs });
-            }
-          }
+      for (const n of repeatedNow) {
+        const info = repeatMap.get(n);
+        if (info) {
+          for (const w of info.nextWinners) followerScores.set(w, (followerScores.get(w) || 0) + 2);
+        }
+      }
+      for (const m of machToWinNow) {
+        const info = machToWinMap.get(m);
+        if (info) {
+          for (const w of info.nextWinners) followerScores.set(w, (followerScores.get(w) || 0) + 2);
         }
       }
 
-      // Vérifie si des schémas déjà mémorisés correspondent au dernier tirage
-      const lastWinners = recentPair.curr.gagnants || [];
       const matchedSavedSchemas = state.schemas.filter(s =>
-        Array.isArray(s.triggers) && s.triggers.some(t => lastWinners.includes(Number(t)))
+        Array.isArray(s.triggers) && s.triggers.some(t => currG.includes(Number(t)))
       );
-
-      const followerScores = new Map();
-      const targetPool = activePairs.length ? activePairs : (repeatedDeltas.slice(0, 2).map(([diff, occs]) => ({
-        a: occs[0].fromNum,
-        b: occs[0].toNum,
-        diff,
-        count: occs.length,
-        occs
-      })));
-
-      for (const item of targetPool) {
-        for (const occ of item.occs) {
-          for (const w of (occ.nextWinners || [])) {
-            followerScores.set(w, (followerScores.get(w) || 0) + 1);
-          }
-        }
-        const proj = item.b + item.diff;
-        if (proj >= 1 && proj <= 90) {
-          followerScores.set(proj, (followerScores.get(proj) || 0) + 1);
-        }
-      }
-
       for (const sch of matchedSavedSchemas) {
         for (const tgt of (sch.targets || [])) {
           followerScores.set(Number(tgt), (followerScores.get(Number(tgt)) || 0) + 2);
@@ -775,23 +856,31 @@
 
       state.anticipatedNumbers = topAnticipated;
 
-      const summaryList = (activePairs.length ? activePairs : targetPool).slice(0, 3).map(p => {
-        const examples = p.occs.slice(-3).map(o => `${o.fromNum}→${o.toNum}`).join(', ');
-        const sign = p.diff > 0 ? `+${p.diff}` : `${p.diff}`;
-        return `<div style="margin-top:6px;">• Motif <strong>${sign}</strong> (${examples}) répété <strong>${p.count}</strong> fois dans l'historique</div>`;
-      }).join('');
-
-      const savedSignalHtml = matchedSavedSchemas.length
-        ? `<div style="margin-top:8px; color:#fcd34d;"><strong>Signal schéma mémorisé :</strong> ${matchedSavedSchemas.map(s => s.title).join(' • ')}</div>`
-        : '';
+      const lines = [];
+      if (plus10Pairs.length) {
+        const ex = plus10Pairs.slice(-2).map(p => `${p.from}→${p.to}`).join(', ');
+        lines.push(`• Croissant <strong>+10</strong> (${ex}) détecté <strong>${plus10Pairs.length}</strong> fois`);
+      }
+      if (minus10Pairs.length) {
+        const ex = minus10Pairs.slice(-2).map(p => `${p.from}→${p.to}`).join(', ');
+        lines.push(`• Décroissant <strong>-10</strong> (${ex}) détecté <strong>${minus10Pairs.length}</strong> fois`);
+      }
+      if (repeatedNow.length) {
+        lines.push(`• Numéro(s) répété(s) (X → X) : <strong>${repeatedNow.join(', ')}</strong>`);
+      }
+      if (machToWinNow.length) {
+        lines.push(`• Passage Machine → Gagnants : <strong>${machToWinNow.join(', ')}</strong>`);
+      }
+      if (matchedSavedSchemas.length) {
+        lines.push(`• Schéma mémorisé actif : <strong>${matchedSavedSchemas.map(s => s.title).join(' • ')}</strong>`);
+      }
 
       alertBody.innerHTML = `
-        <div>${summaryList || 'Aucun motif répété sur les derniers tirages.'}</div>
-        ${savedSignalHtml}
-        <div class="kicker" style="margin-top:10px;">CHIFFRES LES PLUS FRÉQUENTS À ANTICIPER (T+1)</div>
+        <div>${lines.length ? lines.map(l => `<div style="margin-top:5px;">${l}</div>`).join('') : 'Aucun schéma particulier détecté sur les 2 derniers tirages.'}</div>
+        <div class="kicker" style="margin-top:10px;">CHIFFRES LES PLUS FRÉQUENTS APRÈS CES SCHÉMAS (T+1)</div>
         ${topAnticipated.length
           ? renderBalls(topAnticipated, false)
-          : '<div class="muted">Ajoutez d\'autres tirages dans l\'historique pour affiner les suivants.</div>'}
+          : '<div class="muted">Ajoutez d\'autres tirages dans l\'historique pour affiner les numéros suivants.</div>'}
       `;
     }
 
@@ -803,7 +892,7 @@
       document.getElementById('pronoTwoSur').value = nums.slice(0, 2).join('-');
       document.getElementById('pronoPerm').value = nums.slice(0, 4).join('-');
       document.getElementById('pronoNote').value =
-        `Anticipation automatique sur schéma répété -> cibles ${nums.slice(0, 4).join(' - ')}.`;
+        `Anticipation -> cibles ${nums.slice(0, 4).join(' - ')}.`;
       showToast('Chiffres anticipés placés dans le Pronostic du jour.');
     }
 
@@ -870,29 +959,31 @@
 
       const st = document.getElementById('schemaImgStatus');
       const resBox = document.getElementById('schemaAnalysisResult');
-      st.textContent = 'Lecture de l’image et mémorisation automatique en cours...';
+      st.textContent = 'Analyse locale en cours...';
 
       const out = await Tesseract.recognize(file, 'fra');
       const nums = parseNums(out.data.text || '');
 
-      if (!nums.length) {
-        st.textContent = 'Aucun numéro 1–90 lisible sur cette image.';
-        resBox.innerHTML = '';
-        return;
-      }
-
       const stepHits = new Map();
+      const extraTargets = new Set();
+
       for (let i = 0; i < nums.length - 1; i++) {
         const diff = nums[i + 1] - nums[i];
         if (diff !== 0 && Math.abs(diff) <= 15) {
           stepHits.set(diff, (stepHits.get(diff) || 0) + 1);
+          if (diff === 10 || diff === -10) {
+            const nextProj = nums[i + 1] + diff;
+            if (nextProj >= 1 && nextProj <= 90) extraTargets.add(nextProj);
+          }
         }
       }
 
       const followerCounts = new Map();
+      let pastMatchDraws = 0;
       for (let i = 0; i < state.draws.length - 1; i++) {
-        const g = state.draws[i].gagnants || [];
-        if (nums.some(n => g.includes(n))) {
+        const pool = [...(state.draws[i].gagnants || []), ...(state.draws[i].machine || [])];
+        if (nums.some(n => pool.includes(n))) {
+          pastMatchDraws++;
           for (const nextN of (state.draws[i + 1].gagnants || [])) {
             followerCounts.set(nextN, (followerCounts.get(nextN) || 0) + 1);
           }
@@ -904,38 +995,67 @@
         .slice(0, 5)
         .map(([n]) => n);
 
-      const reversPairs = [];
-      for (const n of nums) {
-        const rev = reverseNum(n);
-        if (rev) reversPairs.push(`${n} ↔ ${rev}`);
+      let aiSummary = '';
+      let aiTargets = [];
+
+      if (state.aiEnabled) {
+        st.textContent = 'Analyse locale terminée — consultation de l’IA activée...';
+        try {
+          const imageBase64 = await fileToBase64(file);
+          const aiRes = await fetch('/api/ai-schema', {
+            method: 'POST',
+            headers: adminHeaders(),
+            body: JSON.stringify({
+              imageBase64,
+              mimeType: file.type || 'image/jpeg',
+              recentDraws: state.draws.slice(-8),
+              schemas: state.schemas.slice(0, 8)
+            })
+          });
+          const aiData = await aiRes.json();
+          if (aiRes.ok && aiData.analysis) {
+            aiSummary = aiData.analysis.summary || '';
+            aiTargets = aiData.analysis.targets || [];
+          } else {
+            aiSummary = aiData.error || 'IA indisponible : résultat local conservé.';
+          }
+        } catch (_) {
+          aiSummary = 'Connexion IA indisponible : résultat local conservé.';
+        }
       }
 
-      const targets = historicalFollowers.length ? historicalFollowers : nums.slice(0, 4);
+      const mergedTargets = [...new Set([...aiTargets, ...extraTargets, ...historicalFollowers])].slice(0, 5);
+      const targets = mergedTargets.length ? mergedTargets : nums.slice(0, 4);
+
       const autoSchema = {
         id: 'sch_' + Date.now(),
-        title: `Schéma Photo (${nums.slice(0, 4).join('-')})`,
+        title: state.aiEnabled
+          ? `Schéma IA+Local (${(nums.slice(0, 4).join('-') || 'visuel')})`
+          : `Schéma Local (${(nums.slice(0, 4).join('-') || 'image')})`,
         triggers: nums.slice(0, 4),
         targets
       };
       state.lastSchemaSuggestion = autoSchema;
 
-      // Enregistrement automatique dans la mémoire des schémas
       await persistSchemaAutomatically(autoSchema);
 
       const stepsText = Array.from(stepHits.entries())
         .map(([d, c]) => `${d > 0 ? '+' + d : d} (x${c})`)
         .join(', ');
 
-      st.textContent = `${nums.length} numéro(s) lu(s) — Schéma enregistré automatiquement pour les prochaines fois.`;
+      st.textContent = `Analyse terminée (${state.aiEnabled ? 'Local + IA' : 'Local'}) • Enregistré automatiquement.`;
       resBox.innerHTML = `
         <div class="insight-box">
-          <div class="kicker">NUMÉROS &amp; ÉCARTS DÉTECTÉS</div>
-          ${renderBalls(nums.slice(0, 12), false)}
+          <div class="kicker">NUMÉROS &amp; ÉCARTS LOCAUX</div>
+          ${nums.length ? renderBalls(nums.slice(0, 12), false) : '<div class="muted">Aucun chiffre brut OCR lu.</div>'}
           <div class="chip-row">
             <span class="chip">Écarts : ${stepsText || 'aucun'}</span>
-            <span class="chip">Revers : ${reversPairs.length ? reversPairs.slice(0, 4).join(', ') : 'aucun'}</span>
+            <span class="chip">Historique : ${pastMatchDraws} match(s)</span>
           </div>
-          <div class="kicker" style="margin-top:10px;">SUIVANTS LES PLUS FRÉQUENTS DANS L'HISTORIQUE</div>
+          ${aiSummary
+            ? `<div class="kicker" style="margin-top:10px;">AVIS IA</div><div class="muted" style="color:var(--text);">${aiSummary}</div>`
+            : ''}
+          <div class="kicker" style="margin-top:10px;">CIBLES PROPOSÉES</div>
           ${renderBalls(targets, false)}
           <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
             <button class="btn blue" onclick="applySchemaToProno()">Envoyer vers le Pronostic du jour</button>
@@ -950,7 +1070,7 @@
       if (t.length >= 2) document.getElementById('pronoTwoSur').value = t.slice(0, 2).join('-');
       if (t.length >= 2) document.getElementById('pronoPerm').value = t.slice(0, 4).join('-');
       document.getElementById('pronoNote').value =
-        `Issu de l'analyse d'image (${state.lastSchemaSuggestion.title}) -> cibles ${t.join(' - ')}.`;
+        `Issu de l'analyse (${state.lastSchemaSuggestion.title}) -> cibles ${t.join(' - ')}.`;
       showToast('Cibles envoyées dans le formulaire du Pronostic du jour.');
     }
 
@@ -989,18 +1109,18 @@
 
       const filtered = [...state.draws].reverse().filter((d, revIdx) => {
         const realIdx = state.draws.length - 1 - revIdx;
+        const prevPool = realIdx > 0 ? [...(state.draws[realIdx - 1].gagnants || []), ...(state.draws[realIdx - 1].machine || [])] : [];
+        const prevMach = realIdx > 0 ? (state.draws[realIdx - 1].machine || []) : [];
         const prevG = realIdx > 0 ? (state.draws[realIdx - 1].gagnants || []) : [];
         const curG = d.gagnants || [];
         const nums = [...curG, ...(d.machine || [])];
 
-        if (pattern === 'stepMinus1') {
-          const hasMinus1 = prevG.some(a => curG.some(b => b - a === -1));
-          if (!hasMinus1) return false;
-        }
-        if (pattern === 'stepPlus1') {
-          const hasPlus1 = prevG.some(a => curG.some(b => b - a === 1));
-          if (!hasPlus1) return false;
-        }
+        if (pattern === 'stepPlus10' && !hasStepInDrawOrBetween(prevG, curG, 10)) return false;
+        if (pattern === 'stepMinus10' && !hasStepInDrawOrBetween(prevG, curG, -10)) return false;
+        if (pattern === 'sameRepeat' && !nums.some(n => prevPool.includes(n))) return false;
+        if (pattern === 'machineToWin' && !curG.some(n => prevMach.includes(n))) return false;
+        if (pattern === 'stepMinus1' && !prevG.some(a => curG.some(b => b - a === -1))) return false;
+        if (pattern === 'stepPlus1' && !prevG.some(a => curG.some(b => b - a === 1))) return false;
         if (pattern === 'revers' && !nums.some(n => reverseNum(n) !== null)) return false;
         if (pattern === 'doubles' && !nums.some(n => n % 11 === 0 && n <= 88)) return false;
 
@@ -1124,6 +1244,67 @@
       await loadAllData();
     }
 
+    function checkOcrAgainstHistory(drafts) {
+      const matchBox = document.getElementById('ocrHistoryMatchBox');
+      if (!drafts.length || !state.draws.length) {
+        matchBox.innerHTML = '';
+        return;
+      }
+
+      const extractedNums = new Set();
+      drafts.forEach(d => {
+        (d.gagnants || []).forEach(n => extractedNums.add(n));
+        (d.machine || []).forEach(n => extractedNums.add(n));
+      });
+
+      const pastMatches = [];
+      const followerScores = new Map();
+
+      for (let i = 0; i < state.draws.length; i++) {
+        const d = state.draws[i];
+        const pool = [...(d.gagnants || []), ...(d.machine || [])];
+        const common = pool.filter(n => extractedNums.has(n));
+        if (common.length >= 2) {
+          pastMatches.push({
+            date: d.date,
+            slot: d.slot,
+            label: d.label || '',
+            common
+          });
+          if (i + 1 < state.draws.length) {
+            for (const g of (state.draws[i + 1].gagnants || [])) {
+              followerScores.set(g, (followerScores.get(g) || 0) + common.length);
+            }
+          }
+        }
+      }
+
+      const topNext = Array.from(followerScores.entries())
+        .sort((a, b) => b[1] - a[1] || a[0] - b[0])
+        .slice(0, 4)
+        .map(([n]) => n);
+
+      if (topNext.length >= 2) {
+        state.anticipatedNumbers = topNext;
+      }
+
+      matchBox.innerHTML = `
+        <div class="insight-box">
+          <div class="kicker">VÉRIFICATION DANS L'HISTORIQUE (${pastMatches.length} CORRESPONDANCE(S))</div>
+          ${pastMatches.length
+            ? pastMatches.slice(0, 5).map(m => `
+                <div style="margin-top:5px;">
+                  • Déjà vu le <strong>${m.date} • #${m.slot}</strong> (${m.label}) — Numéros communs : <strong>${m.common.join(', ')}</strong>
+                </div>
+              `).join('')
+            : '<div class="muted">Aucune correspondance exacte à ≥2 numéros dans l\'historique passé.</div>'}
+          ${topNext.length
+            ? `<div class="kicker" style="margin-top:8px;">SUIVANTS LES PLUS FRÉQUENTS APRÈS CES CAS</div>${renderBalls(topNext, false)}`
+            : ''}
+        </div>
+      `;
+    }
+
     async function runAdminOCR() {
       if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
       const files = Array.from(document.getElementById('ocrFiles').files || []);
@@ -1152,6 +1333,8 @@
 
       state.ocrDrafts = sortDraws(drafts);
       prog.textContent = `${state.ocrDrafts.length} tirage(s) détecté(s).`;
+      checkOcrAgainstHistory(state.ocrDrafts);
+
       document.getElementById('ocrDraftsContainer').innerHTML = state.ocrDrafts.map(d => `
         <div class="history-item">
           <strong>${d.date} • #${d.slot}</strong> — Gagnants : <strong>${d.gagnants.join(' - ')}</strong>
@@ -1170,6 +1353,7 @@
       if (!res.ok) return showToast('Erreur sauvegarde OCR.', true);
       state.ocrDrafts = [];
       document.getElementById('ocrDraftsContainer').innerHTML = '';
+      document.getElementById('ocrHistoryMatchBox').innerHTML = '';
       document.getElementById('btnSaveOcrDrafts').style.display = 'none';
       document.getElementById('ocrProgress').textContent = '';
       showToast('Tirages OCR enregistrés et analysés.');
