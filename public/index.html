@@ -121,6 +121,14 @@
       margin-bottom: 14px;
     }
 
+    .alert-card {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.16), rgba(56, 189, 248, 0.10));
+      border: 1px solid rgba(245, 158, 11, 0.55);
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
     .prono-banner {
       background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(56, 189, 248, 0.10));
       border: 1px solid rgba(16, 185, 129, 0.45);
@@ -190,12 +198,6 @@
       background: var(--blue-soft);
       color: #7dd3fc;
       border-color: rgba(56, 189, 248, 0.45);
-    }
-
-    .ball.amber {
-      background: var(--amber-soft);
-      color: #fcd34d;
-      border-color: rgba(245, 158, 11, 0.5);
     }
 
     .history-item, .insight-box {
@@ -359,11 +361,18 @@
         <div class="card">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
             <div>
-              <div class="kicker">ESPACE ADMIN INTELLIGENT</div>
-              <div class="card-title" style="margin-bottom:0;">Pronostic du jour, Analyse d'images, Recherche &amp; Résultats</div>
+              <div class="kicker">ESPACE ADMIN AUTO-APPRENANT</div>
+              <div class="card-title" style="margin-bottom:0;">Mémoire automatique des schémas, Signal &amp; Publication</div>
             </div>
             <button class="btn ghost" style="margin-top:0;" onclick="lockAdminView()">Verrouiller PIN</button>
           </div>
+        </div>
+
+        <!-- ALERTE & ANTICIPATION AUTOMATIQUE DES SCHÉMAS RÉPÉTITIFS -->
+        <div id="autoPatternAlertCard" class="alert-card">
+          <div class="kicker">SIGNAL &amp; ANTICIPATION AUTOMATIQUE</div>
+          <div class="card-title">Schémas mémorisés &amp; répétitions détectées</div>
+          <div id="autoPatternAlertBody" class="muted">Analyse de l'historique en cours...</div>
         </div>
 
         <!-- 1. PUBLIER LE PRONOSTIC DU JOUR -->
@@ -396,49 +405,50 @@
           </div>
 
           <label for="pronoNote">Note / Analyse rapide (optionnel)</label>
-          <textarea id="pronoNote" placeholder="Explication du schéma ou de la recherche..."></textarea>
+          <textarea id="pronoNote" placeholder="Explication du schéma répété ou des chiffres suivants..."></textarea>
 
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button class="btn" onclick="publishDailyProno()">Valider et afficher côté Visiteur</button>
-            <button class="btn blue" onclick="suggestPronoFromAnalysis()">Auto-remplir depuis l'analyse</button>
+            <button class="btn amber" onclick="applyAnticipationToProno()">Appliquer les chiffres anticipés</button>
           </div>
         </div>
 
-        <!-- 2. ANALYSE D'IMAGE DE SCHÉMA (OCR INTELLIGENT) -->
+        <!-- 2. ANALYSE D'IMAGE DE SCHÉMA (ENREGISTREMENT AUTOMATIQUE) -->
         <div class="card" style="border-color: var(--amber);">
-          <div class="kicker">ANALYSE VISUELLE DE SCHÉMA</div>
-          <div class="card-title">Lire et analyser un schéma en image</div>
-          <p class="muted">Importez une photo ou capture d'un schéma ou d'un tableau de numéros : l'outil détecte les numéros, les revers (ex. 12 ↔ 21), les suites et les cibles probables.</p>
-          <label for="schemaImgInput">Image du schéma à analyser</label>
-          <input id="schemaImgInput" type="file" accept="image/*" />
-          <button class="btn amber" onclick="analyzeSchemaImage()">Analyser l'image du schéma</button>
+          <div class="kicker">PHOTO / CAPTURE DE SCHÉMA (AUTO-MÉMOIRE)</div>
+          <div class="card-title">Prendre / importer un schéma en image</div>
+          <p class="muted">Dès que vous analysez une image de schéma, elle est <strong>enregistrée automatiquement</strong> dans la mémoire des schémas pour signaler les prochaines répétitions et proposer les chiffres suivants.</p>
+          <label for="schemaImgInput">Photo ou capture du schéma</label>
+          <input id="schemaImgInput" type="file" accept="image/*" capture="environment" />
+          <button class="btn amber" onclick="analyzeSchemaImage()">Analyser &amp; mémoriser automatiquement</button>
           <div id="schemaImgStatus" class="muted" style="margin-top:8px;"></div>
           <div id="schemaAnalysisResult" style="margin-top:10px;"></div>
         </div>
 
         <!-- 3. RECHERCHE INTELLIGENTE & ANALYSE T -> T+1 -->
         <div class="card" style="border-color: var(--blue);">
-          <div class="kicker">RECHERCHE &amp; INTELLIGENCE</div>
-          <div class="card-title">Rechercher un numéro, un motif ou une transition T → T+1</div>
+          <div class="kicker">RECHERCHE &amp; HISTORIQUE PASSÉ</div>
+          <div class="card-title">Rechercher un numéro, une transition ou un motif</div>
 
           <div class="grid-2">
             <div>
               <label for="searchNumInput">Numéro ciblé (1 à 90)</label>
-              <input id="searchNumInput" type="number" min="1" max="90" placeholder="ex. 10 ou 40" oninput="runSmartSearch()" />
+              <input id="searchNumInput" type="number" min="1" max="90" placeholder="ex. 31 ou 65" oninput="runSmartSearch()" />
             </div>
             <div>
               <label for="searchPatternSelect">Filtre de schéma / motif</label>
               <select id="searchPatternSelect" onchange="runSmartSearch()">
                 <option value="all">Tous les tirages</option>
+                <option value="stepMinus1">Descente -1 d'un tirage à l'autre (ex. 32→31, 66→65)</option>
+                <option value="stepPlus1">Montée +1 d'un tirage à l'autre</option>
                 <option value="revers">Numéros avec revers (ex. 12 ↔ 21)</option>
                 <option value="doubles">Doubles (11, 22, 33, 44, 55, 66, 77, 88)</option>
-                <option value="arith">Suites / progressions (+1, +2, +5, +10)</option>
               </select>
             </div>
           </div>
 
           <label for="searchKeywordInput">Mot-clé, date, créneau ou combinaison</label>
-          <input id="searchKeywordInput" type="text" placeholder="ex. 2026-12-16, 10h, ou 10-40" oninput="runSmartSearch()" />
+          <input id="searchKeywordInput" type="text" placeholder="ex. 32, 65, 21h ou 10-40" oninput="runSmartSearch()" />
 
           <div id="smartSearchResults" style="margin-top:10px;"></div>
         </div>
@@ -452,10 +462,10 @@
             <input id="ocrFiles" type="file" accept="image/*" multiple />
             <label for="ocrDate">Date des captures</label>
             <input id="ocrDate" type="date" />
-            <button class="btn blue" onclick="runAdminOCR()">Extraire les tirages</button>
+            <button class="btn blue" onclick="runAdminOCR()">Extraire &amp; analyser automatiquement</button>
             <div id="ocrProgress" class="muted" style="margin-top:8px;"></div>
             <div id="ocrDraftsContainer" style="margin-top:8px;"></div>
-            <button id="btnSaveOcrDrafts" class="btn" style="display:none;" onclick="saveOcrDrafts()">Enregistrer les tirages OCR</button>
+            <button id="btnSaveOcrDrafts" class="btn" style="display:none;" onclick="saveOcrDrafts()">Enregistrer &amp; lancer l'analyse</button>
           </div>
 
           <div class="card">
@@ -482,14 +492,14 @@
             <input id="drawGagnants" type="text" placeholder="ex. 10 - 20 - 30 - 40 - 50" />
             <label for="drawMachine">5 Machine (optionnel)</label>
             <input id="drawMachine" type="text" placeholder="ex. 12 - 24 - 36 - 48 - 60" />
-            <button class="btn" onclick="addAdminDraw()">Enregistrer le résultat</button>
+            <button class="btn" onclick="addAdminDraw()">Enregistrer &amp; analyser</button>
           </div>
         </div>
 
         <!-- 5. SCHÉMAS ENREGISTRÉS & HISTORIQUE -->
         <div class="card">
           <div class="kicker">MÉMOIRE DES SCHÉMAS</div>
-          <div class="card-title">Schémas enregistrés</div>
+          <div class="card-title">Schémas enregistrés automatiquement</div>
           <div id="adminSchemasList"></div>
         </div>
 
@@ -519,7 +529,8 @@
       pin: localStorage.getItem('lotopro_admin_pin') || '',
       isAdmin: false,
       ocrDrafts: [],
-      lastSchemaSuggestion: null
+      lastSchemaSuggestion: null,
+      anticipatedNumbers: []
     };
 
     function showToast(msg, isError = false) {
@@ -528,7 +539,7 @@
       el.style.borderColor = isError ? 'var(--red)' : 'var(--green)';
       el.style.display = 'block';
       clearTimeout(window._toastT);
-      window._toastT = setTimeout(() => { el.style.display = 'none'; }, 3000);
+      window._toastT = setTimeout(() => { el.style.display = 'none'; }, 3200);
     }
 
     function openVisitorView() {
@@ -545,6 +556,7 @@
       document.getElementById('viewAdmin').classList.add('active');
       document.getElementById('viewVisitor').classList.remove('active');
       syncAdminGateUI();
+      runAutoPatternEngine();
     }
 
     function syncAdminGateUI() {
@@ -574,6 +586,7 @@
         localStorage.setItem('lotopro_admin_pin', pin);
         document.getElementById('adminPinInput').value = '';
         syncAdminGateUI();
+        runAutoPatternEngine();
         runSmartSearch();
         renderAdminSchemas();
         renderAdminDraws();
@@ -652,6 +665,7 @@
         `${state.draws.length} tirages • ${state.schemas.length} schémas`;
       fillPronoFormFromState();
       renderVisitorView();
+      runAutoPatternEngine();
       runSmartSearch();
       renderAdminSchemas();
       renderAdminDraws();
@@ -668,49 +682,129 @@
       document.getElementById('pronoNote').value = p.note || '';
     }
 
-    function computeTopCandidates() {
-      const counts = new Map();
-      const last = state.draws[state.draws.length - 1];
-      if (last && Array.isArray(last.gagnants)) {
-        const refPool = [...last.gagnants, ...(last.machine || [])];
-        for (let i = 0; i < state.draws.length - 1; i++) {
-          const pool = [...(state.draws[i].gagnants || []), ...(state.draws[i].machine || [])];
-          if (refPool.some(n => pool.includes(n))) {
-            for (const g of (state.draws[i + 1].gagnants || [])) {
-              counts.set(g, (counts.get(g) || 0) + 2);
+    function runAutoPatternEngine() {
+      const alertBody = document.getElementById('autoPatternAlertBody');
+      if (!alertBody) return;
+
+      if (state.draws.length < 2) {
+        alertBody.textContent = 'Ajoutez au moins 2 tirages pour détecter les répétitions de schémas.';
+        return;
+      }
+
+      const deltaOccurrences = new Map();
+      for (let i = 0; i < state.draws.length - 1; i++) {
+        const gA = state.draws[i].gagnants || [];
+        const gB = state.draws[i + 1].gagnants || [];
+        const nextWinners = (i + 2 < state.draws.length) ? (state.draws[i + 2].gagnants || []) : [];
+
+        for (const a of gA) {
+          for (const b of gB) {
+            const diff = b - a;
+            if (diff !== 0 && Math.abs(diff) <= 15) {
+              if (!deltaOccurrences.has(diff)) deltaOccurrences.set(diff, []);
+              deltaOccurrences.get(diff).push({
+                fromNum: a,
+                toNum: b,
+                drawIdx: i + 1,
+                nextWinners
+              });
             }
           }
         }
       }
-      for (const s of state.schemas) {
-        for (const t of (s.targets || [])) {
-          counts.set(t, (counts.get(t) || 0) + 2);
+
+      const repeatedDeltas = Array.from(deltaOccurrences.entries())
+        .filter(([, list]) => list.length >= 2)
+        .sort((a, b) => b[1].length - a[1].length);
+
+      const recentPair = {
+        prev: state.draws[state.draws.length - 2],
+        curr: state.draws[state.draws.length - 1]
+      };
+
+      const activePairs = [];
+      for (const a of (recentPair.prev.gagnants || [])) {
+        for (const b of (recentPair.curr.gagnants || [])) {
+          const diff = b - a;
+          if (diff !== 0 && Math.abs(diff) <= 15) {
+            const occs = deltaOccurrences.get(diff) || [];
+            if (occs.length >= 2) {
+              activePairs.push({ a, b, diff, count: occs.length, occs });
+            }
+          }
         }
       }
-      if (state.lastSchemaSuggestion && Array.isArray(state.lastSchemaSuggestion.targets)) {
-        for (const t of state.lastSchemaSuggestion.targets) {
-          counts.set(t, (counts.get(t) || 0) + 3);
+
+      // Vérifie si des schémas déjà mémorisés correspondent au dernier tirage
+      const lastWinners = recentPair.curr.gagnants || [];
+      const matchedSavedSchemas = state.schemas.filter(s =>
+        Array.isArray(s.triggers) && s.triggers.some(t => lastWinners.includes(Number(t)))
+      );
+
+      const followerScores = new Map();
+      const targetPool = activePairs.length ? activePairs : (repeatedDeltas.slice(0, 2).map(([diff, occs]) => ({
+        a: occs[0].fromNum,
+        b: occs[0].toNum,
+        diff,
+        count: occs.length,
+        occs
+      })));
+
+      for (const item of targetPool) {
+        for (const occ of item.occs) {
+          for (const w of (occ.nextWinners || [])) {
+            followerScores.set(w, (followerScores.get(w) || 0) + 1);
+          }
+        }
+        const proj = item.b + item.diff;
+        if (proj >= 1 && proj <= 90) {
+          followerScores.set(proj, (followerScores.get(proj) || 0) + 1);
         }
       }
-      return Array.from(counts.entries())
-        .sort((a, b) => b[1] - a[1] || a[0] - b[0])
+
+      for (const sch of matchedSavedSchemas) {
+        for (const tgt of (sch.targets || [])) {
+          followerScores.set(Number(tgt), (followerScores.get(Number(tgt)) || 0) + 2);
+        }
+      }
+
+      const topAnticipated = Array.from(followerScores.entries())
+        .sort((x, y) => y[1] - x[1] || x[0] - y[0])
+        .slice(0, 5)
         .map(([n]) => n);
+
+      state.anticipatedNumbers = topAnticipated;
+
+      const summaryList = (activePairs.length ? activePairs : targetPool).slice(0, 3).map(p => {
+        const examples = p.occs.slice(-3).map(o => `${o.fromNum}→${o.toNum}`).join(', ');
+        const sign = p.diff > 0 ? `+${p.diff}` : `${p.diff}`;
+        return `<div style="margin-top:6px;">• Motif <strong>${sign}</strong> (${examples}) répété <strong>${p.count}</strong> fois dans l'historique</div>`;
+      }).join('');
+
+      const savedSignalHtml = matchedSavedSchemas.length
+        ? `<div style="margin-top:8px; color:#fcd34d;"><strong>Signal schéma mémorisé :</strong> ${matchedSavedSchemas.map(s => s.title).join(' • ')}</div>`
+        : '';
+
+      alertBody.innerHTML = `
+        <div>${summaryList || 'Aucun motif répété sur les derniers tirages.'}</div>
+        ${savedSignalHtml}
+        <div class="kicker" style="margin-top:10px;">CHIFFRES LES PLUS FRÉQUENTS À ANTICIPER (T+1)</div>
+        ${topAnticipated.length
+          ? renderBalls(topAnticipated, false)
+          : '<div class="muted">Ajoutez d\'autres tirages dans l\'historique pour affiner les suivants.</div>'}
+      `;
     }
 
-    function suggestPronoFromAnalysis() {
-      const ranked = computeTopCandidates();
-      if (ranked.length < 2) {
-        return showToast('Pas assez de données d’analyse pour proposer un pronostic.', true);
+    function applyAnticipationToProno() {
+      const nums = state.anticipatedNumbers || [];
+      if (nums.length < 2) {
+        return showToast('Pas encore assez de chiffres anticipés.', true);
       }
-      const two = ranked.slice(0, 2);
-      const perm = ranked.slice(0, 4);
-      document.getElementById('pronoTwoSur').value = two.join('-');
-      document.getElementById('pronoPerm').value = perm.join('-');
-      if (!document.getElementById('pronoNote').value.trim()) {
-        document.getElementById('pronoNote').value =
-          `Proposition basée sur la convergence T -> T+1 et les schémas (${perm.join(' - ')}).`;
-      }
-      showToast('Two sur et Perm pré-remplis depuis l’analyse.');
+      document.getElementById('pronoTwoSur').value = nums.slice(0, 2).join('-');
+      document.getElementById('pronoPerm').value = nums.slice(0, 4).join('-');
+      document.getElementById('pronoNote').value =
+        `Anticipation automatique sur schéma répété -> cibles ${nums.slice(0, 4).join(' - ')}.`;
+      showToast('Chiffres anticipés placés dans le Pronostic du jour.');
     }
 
     async function publishDailyProno() {
@@ -744,18 +838,42 @@
       showToast('Pronostic publié côté Visiteur !');
     }
 
+    async function persistSchemaAutomatically(schemaObj) {
+      const exists = state.schemas.some(s => s.title === schemaObj.title);
+      if (!exists) {
+        state.schemas.unshift(schemaObj);
+      }
+      localStorage.setItem('lotopro_full_cache', JSON.stringify({
+        draws: state.draws,
+        schemas: state.schemas,
+        dailyProno: state.dailyProno
+      }));
+
+      try {
+        await fetch('/api/schemas', {
+          method: 'POST',
+          headers: adminHeaders(),
+          body: JSON.stringify({ schema: schemaObj })
+        });
+      } catch (_) {}
+
+      document.getElementById('headerSummary').textContent =
+        `${state.draws.length} tirages • ${state.schemas.length} schémas`;
+      renderAdminSchemas();
+      runAutoPatternEngine();
+    }
+
     async function analyzeSchemaImage() {
       if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
       const file = document.getElementById('schemaImgInput').files[0];
-      if (!file) return showToast('Choisissez une image de schéma.', true);
+      if (!file) return showToast('Choisissez ou prenez une photo du schéma.', true);
 
       const st = document.getElementById('schemaImgStatus');
       const resBox = document.getElementById('schemaAnalysisResult');
-      st.textContent = 'Analyse intelligente de l’image en cours...';
+      st.textContent = 'Lecture de l’image et mémorisation automatique en cours...';
 
       const out = await Tesseract.recognize(file, 'fra');
-      const rawText = out.data.text || '';
-      const nums = parseNums(rawText);
+      const nums = parseNums(out.data.text || '');
 
       if (!nums.length) {
         st.textContent = 'Aucun numéro 1–90 lisible sur cette image.';
@@ -763,67 +881,67 @@
         return;
       }
 
+      const stepHits = new Map();
+      for (let i = 0; i < nums.length - 1; i++) {
+        const diff = nums[i + 1] - nums[i];
+        if (diff !== 0 && Math.abs(diff) <= 15) {
+          stepHits.set(diff, (stepHits.get(diff) || 0) + 1);
+        }
+      }
+
+      const followerCounts = new Map();
+      for (let i = 0; i < state.draws.length - 1; i++) {
+        const g = state.draws[i].gagnants || [];
+        if (nums.some(n => g.includes(n))) {
+          for (const nextN of (state.draws[i + 1].gagnants || [])) {
+            followerCounts.set(nextN, (followerCounts.get(nextN) || 0) + 1);
+          }
+        }
+      }
+
+      const historicalFollowers = Array.from(followerCounts.entries())
+        .sort((a, b) => b[1] - a[1] || a[0] - b[0])
+        .slice(0, 5)
+        .map(([n]) => n);
+
       const reversPairs = [];
-      const doubles = [];
-      const targets = new Set();
-
       for (const n of nums) {
-        if (n % 11 === 0 && n <= 88) doubles.push(n);
         const rev = reverseNum(n);
-        if (rev) {
-          reversPairs.push(`${n} ↔ ${rev}`);
-          targets.add(rev);
-        }
+        if (rev) reversPairs.push(`${n} ↔ ${rev}`);
       }
 
-      const sortedUnique = [...new Set(nums)].sort((a, b) => a - b);
-      for (let i = 0; i < sortedUnique.length - 1; i++) {
-        const diff = sortedUnique[i + 1] - sortedUnique[i];
-        if (diff > 0 && diff <= 10) {
-          const next = sortedUnique[i + 1] + diff;
-          if (next >= 1 && next <= 90) targets.add(next);
-        }
-      }
-
-      const suggestedTargets = Array.from(targets).slice(0, 5);
-      state.lastSchemaSuggestion = {
-        title: `Schéma Image (${nums.slice(0, 4).join('-')})`,
-        triggers: nums.slice(0, 3),
-        targets: suggestedTargets.length ? suggestedTargets : nums.slice(0, 3)
+      const targets = historicalFollowers.length ? historicalFollowers : nums.slice(0, 4);
+      const autoSchema = {
+        id: 'sch_' + Date.now(),
+        title: `Schéma Photo (${nums.slice(0, 4).join('-')})`,
+        triggers: nums.slice(0, 4),
+        targets
       };
+      state.lastSchemaSuggestion = autoSchema;
 
-      st.textContent = `${nums.length} numéro(s) détecté(s) sur l’image.`;
+      // Enregistrement automatique dans la mémoire des schémas
+      await persistSchemaAutomatically(autoSchema);
+
+      const stepsText = Array.from(stepHits.entries())
+        .map(([d, c]) => `${d > 0 ? '+' + d : d} (x${c})`)
+        .join(', ');
+
+      st.textContent = `${nums.length} numéro(s) lu(s) — Schéma enregistré automatiquement pour les prochaines fois.`;
       resBox.innerHTML = `
         <div class="insight-box">
-          <div class="kicker">NUMÉROS DÉTECTÉS</div>
+          <div class="kicker">NUMÉROS &amp; ÉCARTS DÉTECTÉS</div>
           ${renderBalls(nums.slice(0, 12), false)}
           <div class="chip-row">
+            <span class="chip">Écarts : ${stepsText || 'aucun'}</span>
             <span class="chip">Revers : ${reversPairs.length ? reversPairs.slice(0, 4).join(', ') : 'aucun'}</span>
-            <span class="chip">Doubles : ${doubles.length ? doubles.join(', ') : 'aucun'}</span>
           </div>
-          <div class="kicker" style="margin-top:10px;">CIBLES SUGGÉRÉES PAR LE SCHÉMA</div>
-          ${renderBalls(state.lastSchemaSuggestion.targets, false)}
+          <div class="kicker" style="margin-top:10px;">SUIVANTS LES PLUS FRÉQUENTS DANS L'HISTORIQUE</div>
+          ${renderBalls(targets, false)}
           <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
-            <button class="btn amber" onclick="saveDetectedSchema()">Enregistrer ce schéma</button>
             <button class="btn blue" onclick="applySchemaToProno()">Envoyer vers le Pronostic du jour</button>
           </div>
         </div>
       `;
-    }
-
-    async function saveDetectedSchema() {
-      if (!state.isAdmin || !state.lastSchemaSuggestion) return;
-      const schema = { id: 'sch_' + Date.now(), ...state.lastSchemaSuggestion };
-      state.schemas.push(schema);
-      try {
-        await fetch('/api/schemas', {
-          method: 'POST',
-          headers: adminHeaders(),
-          body: JSON.stringify({ schema })
-        });
-      } catch (_) {}
-      renderAdminSchemas();
-      showToast('Schéma enregistré.');
     }
 
     function applySchemaToProno() {
@@ -869,18 +987,23 @@
         `;
       }
 
-      const filtered = [...state.draws].reverse().filter(d => {
-        const nums = [...(d.gagnants || []), ...(d.machine || [])];
+      const filtered = [...state.draws].reverse().filter((d, revIdx) => {
+        const realIdx = state.draws.length - 1 - revIdx;
+        const prevG = realIdx > 0 ? (state.draws[realIdx - 1].gagnants || []) : [];
+        const curG = d.gagnants || [];
+        const nums = [...curG, ...(d.machine || [])];
+
+        if (pattern === 'stepMinus1') {
+          const hasMinus1 = prevG.some(a => curG.some(b => b - a === -1));
+          if (!hasMinus1) return false;
+        }
+        if (pattern === 'stepPlus1') {
+          const hasPlus1 = prevG.some(a => curG.some(b => b - a === 1));
+          if (!hasPlus1) return false;
+        }
         if (pattern === 'revers' && !nums.some(n => reverseNum(n) !== null)) return false;
         if (pattern === 'doubles' && !nums.some(n => n % 11 === 0 && n <= 88)) return false;
-        if (pattern === 'arith') {
-          const s = [...(d.gagnants || [])].sort((a, b) => a - b);
-          let hasStep = false;
-          for (let i = 0; i < s.length - 1; i++) {
-            if (s[i + 1] - s[i] === 1 || s[i + 1] - s[i] === 2) hasStep = true;
-          }
-          if (!hasStep) return false;
-        }
+
         if (kw) {
           const hay = `${d.date} #${d.slot} ${d.label || ''} ${nums.join(' ')}`.toLowerCase();
           if (!hay.includes(kw)) return false;
@@ -960,7 +1083,7 @@
     function renderAdminSchemas() {
       const el = document.getElementById('adminSchemasList');
       if (!state.schemas.length) {
-        el.innerHTML = '<div class="muted">Aucun schéma enregistré.</div>';
+        el.innerHTML = '<div class="muted">Aucun schéma enregistré pour le moment.</div>';
         return;
       }
       el.innerHTML = state.schemas.map(s => `
@@ -968,7 +1091,7 @@
           <div class="history-head">
             <div>
               <strong>${s.title}</strong>
-              <div class="muted">Cibles : ${(s.targets || []).join(' - ')}</div>
+              <div class="muted">Déclencheurs : ${(s.triggers || []).join(' - ')} • Cibles : ${(s.targets || []).join(' - ')}</div>
             </div>
             ${renderBalls(s.targets, false)}
           </div>
@@ -997,7 +1120,7 @@
 
       document.getElementById('drawGagnants').value = '';
       document.getElementById('drawMachine').value = '';
-      showToast('Résultat enregistré et ajouté à l’historique.');
+      showToast('Résultat enregistré et analysé.');
       await loadAllData();
     }
 
@@ -1049,7 +1172,7 @@
       document.getElementById('ocrDraftsContainer').innerHTML = '';
       document.getElementById('btnSaveOcrDrafts').style.display = 'none';
       document.getElementById('ocrProgress').textContent = '';
-      showToast('Tirages OCR enregistrés.');
+      showToast('Tirages OCR enregistrés et analysés.');
       await loadAllData();
     }
 
