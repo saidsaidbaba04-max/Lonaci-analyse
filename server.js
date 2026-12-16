@@ -232,7 +232,12 @@ async function appendUniqueDraws(incomingDraws) {
     const machine = cleanFiveNums(raw.machine);
     const date = normalizeDateStr(raw.date);
     const label = String(raw.label || `Tirage #${current.draws.length + added.length + 1}`).trim().slice(0, 80);
-    const slot = Number(raw.slot) > 0 ? Number(raw.slot) : current.draws.filter(d => d.date === date).length + added.filter(d => d.date === date).length + 1;
+    const slot =
+      Number(raw.slot) > 0
+        ? Number(raw.slot)
+        : current.draws.filter(d => d.date === date).length +
+          added.filter(d => d.date === date).length +
+          1;
 
     const candidate = {
       id: raw.id || `draw-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
@@ -472,11 +477,10 @@ app.post('/api/ai-analyze', async (req, res) => {
     if (!GEMINI_API_KEY) {
       return res.status(400).json({ ok: false, error: 'Analyse IA non configurée sur le serveur.' });
     }
-    const { draws, schemas, topNumbers } = req.body || {};
+    const { draws, schemas } = req.body || {};
     const prompt = `Tu es un analyste statistique LotoPro 5/90 (à but informatif et de suivi de schémas uniquement).
 Voici les tirages récents : ${JSON.stringify((draws || []).slice(-25))}
 Voici les schémas actifs : ${JSON.stringify(schemas || [])}
-Voici les indicateurs locaux calculés : ${JSON.stringify(topNumbers || {})}
 
 Fournis une synthèse claire en français : observations de fréquence, dizaines actives, correspondances Gagnants/Machine, et une sélection indicative de 5 numéros (1..90) basée sur ces schémas, en rappelant qu'il n'y a aucune garantie de gain.`;
 
@@ -496,7 +500,7 @@ Fournis une synthèse claire en français : observations de fréquence, dizaines
   }
 });
 
-app.get('*', (req, res) => {
+app.use((req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
