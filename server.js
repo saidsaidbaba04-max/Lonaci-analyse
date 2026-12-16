@@ -8,10 +8,10 @@ const mongoose = require('mongoose');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-const ADMIN_PIN = process.env.ADMIN_PIN || '2026';
+const ADMIN_PIN = (process.env.ADMIN_PIN || '1234').trim();
 const MONGODB_URI = (process.env.MONGODB_URI || '').trim();
 const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
 
 const DATA_DIR = path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'lotopro_db.json');
@@ -19,34 +19,43 @@ const DB_FILE = path.join(DATA_DIR, 'lotopro_db.json');
 app.use(express.json({ limit: '15mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
+// --- SCHÉMAS MONGOOSE ---
 const drawSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
     date: { type: String, required: true, index: true },
-    slot: { type: Number, required: true },
+    slot: { type: Number, default: 1 },
     label: { type: String, required: true },
     gagnants: { type: [Number], required: true },
     machine: { type: [Number], default: [] },
-    source: { type: String, default: 'manual' },
     createdAt: { type: Date, default: Date.now }
   },
   { _id: false }
 );
 
-const schemaItemSchema = new mongoose.Schema(
+const schemaRuleSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
     title: { type: String, required: true },
-    ruleType: { type: String, required: true },
-    description: { type: String, required: true },
-    active: { type: Boolean, default: true },
+    triggers: { type: [Number], default: [] },
+    targets: { type: [Number], default: [] },
     createdAt: { type: Date, default: Date.now }
+  },
+  { _id: false }
+);
+
+const settingSchema = new mongoose.Schema(
+  {
+    key: { type: String, required: true, unique: true, index: true },
+    value: { type: mongoose.Schema.Types.Mixed, default: {} },
+    updatedAt: { type: Date, default: Date.now }
   },
   { _id: false }
 );
 
 const DrawModel = mongoose.models.Draw || mongoose.model('Draw', drawSchema, 'draws');
-const SchemaModel = mongoose.models.SchemaRule || mongoose.model('SchemaRule', schemaItemSchema, 'schemas');
+const SchemaModel = mongoose.models.SchemaRule || mongoose.model('SchemaRule', schemaRuleSchema, 'schemas');
+const SettingModel = mongoose.models.Setting || mongoose.model('Setting', settingSchema, 'settings');
 
 let dbMode = 'local-json';
 let lastDbError = null;
@@ -55,130 +64,94 @@ function todayISO() {
   return new Date().toISOString().slice(0, 10);
 }
 
-function normalizeNum(n) {
-  const x = Number(n);
-  if (!Number.isInteger(x) || x < 1 || x > 90) return null;
-  return x;
-}
-
-function cleanFiveNums(arr) {
-  if (!Array.isArray(arr)) return [];
-  const out = [];
-  for (const item of arr) {
-    const n = normalizeNum(item);
-    if (n !== null && !out.includes(n)) out.push(n);
-    if (out.length === 5) break;
-  }
-  return out;
-}
-
 function normalizeDateStr(d) {
   const s = String(d || '').trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
   return todayISO();
 }
 
-function makeDrawFingerprint(draw) {
-  const dt = normalizeDateStr(draw.date);
-  const gagSorted = cleanFiveNums(draw.gagnants).slice().sort((a, b) => a - b).join('-');
-  const lbl = String(draw.label || '').trim().toLowerCase().replace(/\s+/g, ' ');
-  return `${dt}__${lbl}__${gagSorted}`;
+function cleanFiveNums(arr) {
+  if (!Array.isArray(arr)) return [];
+  const out = [];
+  for (const item of arr) {
+    const n = Number(item);
+    if (Number.isInteger(n) && n >= 1 && n <= 90 && !out.includes(n)) {
+      out.push(n);
+    }
+    if (out.length === 5) break;
+  }
+  return out;
 }
 
-function makeDrawDateNumsFingerprint(draw) {
-  const dt = normalizeDateStr(draw.date);
-  const gagSorted = cleanFiveNums(draw.gagnants).slice().sort((a, b) => a - b).join('-');
-  return `${dt}__nums__${gagSorted}`;
+function cleanNumList(arr, maxLen = 8) {
+  if (!Array.isArray(arr)) return [];
+  const out = [];
+  for (const item of arr) {
+    const n = Number(item);
+    if (Number.isInteger(n) && n >= 1 && n <= 90 && !out.includes(n)) {
+      out.push(n);
+    }
+    if (out.length >= maxLen) break;
+  }
+  return out;
 }
 
-function defaultSeedData() {
-  const d0 = todayISO();
-  const d1 = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+function drawUniqueKey(d) {
+  const dt = normalizeDateStr(d.date);
+  const gag = cleanFiveNums(d.gagnants).slice().sort((a, b) => a - b).join('-');
+  return `${dt}__${gag}`;
+}
+
+function defaultState() {
   return {
-    draws: [
-      {
-        id: 'seed-1',
-        date: d0,
-        slot: 1,
-        label: 'Reveil (10h00)',
-        gagnants: [12, 27, 44, 68, 81],
-        machine: [5, 19, 36, 53, 77],
-        source: 'seed',
-        createdAt: new Date().toISOString()
-      },
-      {
-        id: 'seed-2',
-        date: d0,
-        slot: 2,
-        label: 'Emergence (13h00)',
-        gagnants: [8, 23, 41, 59, 86],
-        machine: [14, 29, 47, 62, 73],
-        source: 'seed',
-        createdAt: new Date().toISOString()
-      },
-      {
-        id: 'seed-3',
-        date: d1,
-        slot: 1,
-        label: 'Reveil (10h00)',
-        gagnants: [4, 18, 35, 61, 89],
-        machine: [9, 22, 40, 58, 84],
-        source: 'seed',
-        createdAt: new Date().toISOString()
-      }
-    ],
-    schemas: [
-      {
-        id: 'sch-1',
-        title: 'Suivi Miroir / Dizaine',
-        ruleType: 'mirror',
-        description: 'Repère les retours de dizaine et symétries entre Gagnants et Machine.',
-        active: true,
-        createdAt: new Date().toISOString()
-      },
-      {
-        id: 'sch-2',
-        title: 'Équilibre Pair / Impair & Somme',
-        ruleType: 'parity-sum',
-        description: 'Surveille la répartition pair/impair et la zone de somme des 5 gagnants.',
-        active: true,
-        createdAt: new Date().toISOString()
-      }
-    ]
+    draws: [],
+    schemas: [],
+    dailyProno: {
+      title: 'Pronostic Yann jeux 10h',
+      date: todayISO(),
+      slotLabel: 'Jeu 10h',
+      twoSur: '10-40',
+      perm: '10-40-20-50',
+      note: ''
+    }
   };
 }
 
-function ensureLocalFile() {
+function ensureLocalDb() {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
   if (!fs.existsSync(DB_FILE)) {
-    fs.writeFileSync(DB_FILE, JSON.stringify(defaultSeedData(), null, 2), 'utf8');
+    fs.writeFileSync(DB_FILE, JSON.stringify(defaultState(), null, 2), 'utf8');
   }
 }
 
 function readLocalDb() {
-  ensureLocalFile();
+  ensureLocalDb();
   try {
-    const parsed = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+    const raw = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+    const def = defaultState();
     return {
-      draws: Array.isArray(parsed.draws) ? parsed.draws : [],
-      schemas: Array.isArray(parsed.schemas) ? parsed.schemas : []
+      draws: Array.isArray(raw.draws) ? raw.draws : [],
+      schemas: Array.isArray(raw.schemas) ? raw.schemas : [],
+      dailyProno: raw.dailyProno && typeof raw.dailyProno === 'object'
+        ? { ...def.dailyProno, ...raw.dailyProno }
+        : def.dailyProno
     };
   } catch (_) {
-    const seed = defaultSeedData();
-    fs.writeFileSync(DB_FILE, JSON.stringify(seed, null, 2), 'utf8');
-    return seed;
+    const def = defaultState();
+    fs.writeFileSync(DB_FILE, JSON.stringify(def, null, 2), 'utf8');
+    return def;
   }
 }
 
 function writeLocalDb(data) {
-  ensureLocalFile();
+  ensureLocalDb();
   fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf8');
 }
 
 async function initDatabase() {
   if (!MONGODB_URI) {
     dbMode = 'local-json';
-    ensureLocalFile();
+    ensureLocalDb();
     return;
   }
 
@@ -190,102 +163,40 @@ async function initDatabase() {
     dbMode = 'mongodb';
     lastDbError = null;
     console.log('Connecté à MongoDB Atlas');
-
-    const countDraws = await DrawModel.countDocuments();
-    const countSchemas = await SchemaModel.countDocuments();
-    if (countDraws === 0 && countSchemas === 0) {
-      const seed = defaultSeedData();
-      await DrawModel.insertMany(seed.draws, { ordered: false }).catch(() => {});
-      await SchemaModel.insertMany(seed.schemas, { ordered: false }).catch(() => {});
-    }
   } catch (err) {
     dbMode = 'local-json';
     lastDbError = err.message || String(err);
     console.error('Erreur MongoDB Atlas, bascule sur lotopro_db.json :', lastDbError);
-    ensureLocalFile();
+    ensureLocalDb();
   }
 }
 
-async function getAllData() {
+async function getFullState() {
   if (dbMode === 'mongodb') {
-    const [draws, schemas] = await Promise.all([
+    const [draws, schemas, pronoDoc] = await Promise.all([
       DrawModel.find({}).lean(),
-      SchemaModel.find({}).lean()
+      SchemaModel.find({}).lean(),
+      SettingModel.findOne({ key: 'dailyProno' }).lean()
     ]);
-    return { draws, schemas };
+    const def = defaultState();
+    return {
+      draws,
+      schemas,
+      dailyProno: pronoDoc && pronoDoc.value ? { ...def.dailyProno, ...pronoDoc.value } : def.dailyProno
+    };
   }
   return readLocalDb();
 }
 
-async function appendUniqueDraws(incomingDraws) {
-  const current = await getAllData();
-  const existingExact = new Set(current.draws.map(makeDrawFingerprint));
-  const existingByDateNums = new Set(current.draws.map(makeDrawDateNumsFingerprint));
-
-  const added = [];
-  let duplicatesSkipped = 0;
-
-  for (const raw of incomingDraws) {
-    const gagnants = cleanFiveNums(raw.gagnants);
-    if (gagnants.length !== 5) continue;
-
-    const machine = cleanFiveNums(raw.machine);
-    const date = normalizeDateStr(raw.date);
-    const label = String(raw.label || `Tirage #${current.draws.length + added.length + 1}`).trim().slice(0, 80);
-    const slot =
-      Number(raw.slot) > 0
-        ? Number(raw.slot)
-        : current.draws.filter(d => d.date === date).length +
-          added.filter(d => d.date === date).length +
-          1;
-
-    const candidate = {
-      id: raw.id || `draw-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
-      date,
-      slot,
-      label,
-      gagnants,
-      machine,
-      source: raw.source || 'admin',
-      createdAt: new Date().toISOString()
-    };
-
-    const fpExact = makeDrawFingerprint(candidate);
-    const fpDateNums = makeDrawDateNumsFingerprint(candidate);
-
-    if (existingExact.has(fpExact) || existingByDateNums.has(fpDateNums)) {
-      duplicatesSkipped++;
-      continue;
-    }
-
-    existingExact.add(fpExact);
-    existingByDateNums.add(fpDateNums);
-    added.push(candidate);
+function requireAdminPin(req, res, next) {
+  const sentPin = String(req.headers['x-admin-pin'] || '').trim();
+  if (sentPin && sentPin === ADMIN_PIN) {
+    return next();
   }
-
-  if (added.length > 0) {
-    if (dbMode === 'mongodb') {
-      await DrawModel.insertMany(added, { ordered: false }).catch(() => {});
-    } else {
-      current.draws.push(...added);
-      writeLocalDb(current);
-    }
-  }
-
-  const updatedData = await getAllData();
-  return {
-    added,
-    duplicatesSkipped,
-    draws: updatedData.draws
-  };
+  return res.status(401).json({ ok: false, error: 'PIN Admin invalide ou manquant.' });
 }
 
-function checkAdminAuth(req, res, next) {
-  const token = String(req.headers['x-admin-token'] || '');
-  const expected = crypto.createHash('sha256').update(`lotopro:${ADMIN_PIN}`).digest('hex');
-  if (token && token === expected) return next();
-  return res.status(401).json({ ok: false, error: 'PIN Admin invalide ou session expirée.' });
-}
+// --- ROUTES API ---
 
 app.get('/api/health', (req, res) => {
   res.json({
@@ -297,116 +208,180 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-app.post('/api/auth/verify', (req, res) => {
+app.post('/api/auth', (req, res) => {
   const pin = String((req.body && req.body.pin) || '').trim();
-  if (pin !== ADMIN_PIN) {
+  if (!pin || pin !== ADMIN_PIN) {
     return res.status(401).json({ ok: false, error: 'Code PIN incorrect.' });
   }
-  const token = crypto.createHash('sha256').update(`lotopro:${ADMIN_PIN}`).digest('hex');
-  res.json({ ok: true, token });
+  return res.json({ ok: true });
 });
 
 app.get('/api/data', async (req, res) => {
   try {
-    const data = await getAllData();
+    const data = await getFullState();
     res.json({
       ok: true,
       dbMode,
       aiConfigured: Boolean(GEMINI_API_KEY),
       draws: data.draws,
-      schemas: data.schemas
+      schemas: data.schemas,
+      dailyProno: data.dailyProno
     });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
 });
 
-app.post('/api/draws', checkAdminAuth, async (req, res) => {
+app.post('/api/prono', requireAdminPin, async (req, res) => {
   try {
-    const payload = req.body || {};
-    const list = Array.isArray(payload.draws) ? payload.draws : [payload];
-    const result = await appendUniqueDraws(list);
+    const incoming = (req.body && req.body.dailyProno) || {};
+    const prono = {
+      title: String(incoming.title || 'Pronostic Yann jeux 10h').trim(),
+      date: normalizeDateStr(incoming.date),
+      slotLabel: String(incoming.slotLabel || 'Jeu 10h').trim(),
+      twoSur: String(incoming.twoSur || '').trim(),
+      perm: String(incoming.perm || '').trim(),
+      note: String(incoming.note || '').trim(),
+      updatedAt: new Date().toISOString()
+    };
+
+    if (dbMode === 'mongodb') {
+      await SettingModel.findOneAndUpdate(
+        { key: 'dailyProno' },
+        { $set: { value: prono, updatedAt: new Date() } },
+        { upsert: true, new: true }
+      );
+    } else {
+      const local = readLocalDb();
+      local.dailyProno = prono;
+      writeLocalDb(local);
+    }
+
+    res.json({ ok: true, dailyProno: prono });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/draws', requireAdminPin, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const rawList = Array.isArray(body.draws) ? body.draws : [body];
+    const current = await getFullState();
+    const existingKeys = new Set(current.draws.map(drawUniqueKey));
+
+    const toAdd = [];
+    let duplicatesSkipped = 0;
+
+    for (const raw of rawList) {
+      const gagnants = cleanFiveNums(raw.gagnants);
+      if (gagnants.length !== 5) continue;
+
+      const machine = cleanFiveNums(raw.machine);
+      const date = normalizeDateStr(raw.date);
+      const sameDayCount =
+        current.draws.filter(d => d.date === date).length +
+        toAdd.filter(d => d.date === date).length;
+
+      const item = {
+        id: raw.id || `draw_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+        date,
+        slot: Number(raw.slot) > 0 ? Number(raw.slot) : sameDayCount + 1,
+        label: String(raw.label || `Tirage #${sameDayCount + 1}`).trim().slice(0, 80),
+        gagnants,
+        machine,
+        createdAt: new Date().toISOString()
+      };
+
+      const key = drawUniqueKey(item);
+      if (existingKeys.has(key)) {
+        duplicatesSkipped++;
+        continue;
+      }
+
+      existingKeys.add(key);
+      toAdd.push(item);
+    }
+
+    if (toAdd.length > 0) {
+      if (dbMode === 'mongodb') {
+        await DrawModel.insertMany(toAdd, { ordered: false }).catch(() => {});
+      } else {
+        current.draws.push(...toAdd);
+        writeLocalDb(current);
+      }
+    }
+
+    const updated = await getFullState();
     res.json({
       ok: true,
       dbMode,
-      addedCount: result.added.length,
-      duplicatesSkipped: result.duplicatesSkipped,
-      added: result.added,
-      draws: result.draws
+      addedCount: toAdd.length,
+      duplicatesSkipped,
+      draws: updated.draws
     });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
 });
 
-app.delete('/api/draws/:id', checkAdminAuth, async (req, res) => {
+app.delete('/api/draws/:id', requireAdminPin, async (req, res) => {
   try {
-    const id = String(req.params.id || '');
+    const id = String(req.params.id || '').trim();
     if (!id) return res.status(400).json({ ok: false, error: 'ID manquant.' });
 
     if (dbMode === 'mongodb') {
       await DrawModel.deleteOne({ id });
     } else {
-      const data = readLocalDb();
-      data.draws = data.draws.filter(d => d.id !== id);
-      writeLocalDb(data);
+      const local = readLocalDb();
+      local.draws = local.draws.filter(d => d.id !== id);
+      writeLocalDb(local);
     }
 
-    const updated = await getAllData();
+    const updated = await getFullState();
     res.json({ ok: true, draws: updated.draws });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
 });
 
-app.post('/api/schemas', checkAdminAuth, async (req, res) => {
+app.post('/api/schemas', requireAdminPin, async (req, res) => {
   try {
-    const { title, ruleType, description, active } = req.body || {};
-    if (!title || !String(title).trim()) {
-      return res.status(400).json({ ok: false, error: 'Titre de règle requis.' });
+    const raw = (req.body && req.body.schema) || req.body || {};
+    const title = String(raw.title || '').trim();
+    if (!title) {
+      return res.status(400).json({ ok: false, error: 'Titre du schéma manquant.' });
     }
+
     const item = {
-      id: `sch-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
-      title: String(title).trim().slice(0, 80),
-      ruleType: String(ruleType || 'custom').trim().slice(0, 40),
-      description: String(description || '').trim().slice(0, 240),
-      active: active !== false,
+      id: raw.id || `sch_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+      title: title.slice(0, 100),
+      triggers: cleanNumList(raw.triggers, 8),
+      targets: cleanNumList(raw.targets, 8),
       createdAt: new Date().toISOString()
     };
 
     if (dbMode === 'mongodb') {
-      await SchemaModel.create(item);
+      const exists = await SchemaModel.findOne({ title: item.title }).lean();
+      if (!exists) {
+        await SchemaModel.create(item);
+      }
     } else {
-      const data = readLocalDb();
-      data.schemas.push(item);
-      writeLocalDb(data);
+      const local = readLocalDb();
+      if (!local.schemas.some(s => s.title === item.title)) {
+        local.schemas.unshift(item);
+        writeLocalDb(local);
+      }
     }
 
-    const updated = await getAllData();
-    res.json({ ok: true, item, schemas: updated.schemas });
-  } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
-  }
-});
-
-app.delete('/api/schemas/:id', checkAdminAuth, async (req, res) => {
-  try {
-    const id = String(req.params.id || '');
-    if (dbMode === 'mongodb') {
-      await SchemaModel.deleteOne({ id });
-    } else {
-      const data = readLocalDb();
-      data.schemas = data.schemas.filter(s => s.id !== id);
-      writeLocalDb(data);
-    }
-    const updated = await getAllData();
+    const updated = await getFullState();
     res.json({ ok: true, schemas: updated.schemas });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
 });
 
-app.post('/api/parse-image', checkAdminAuth, async (req, res) => {
+app.post('/api/parse-image', requireAdminPin, async (req, res) => {
   try {
     if (!GEMINI_API_KEY) {
       return res.status(400).json({ ok: false, error: 'GEMINI_API_KEY non configurée.' });
@@ -416,14 +391,15 @@ app.post('/api/parse-image', checkAdminAuth, async (req, res) => {
       return res.status(400).json({ ok: false, error: 'Image manquante.' });
     }
 
-    const prompt = `Extrais tous les tirages de loterie 5/90 visibles sur cette image.
-Pour chaque tirage, récupère :
-- "date" au format YYYY-MM-DD (si une date est affichée sur la capture, utilise cette date exacte ; sinon utilise "${normalizeDateStr(fallbackDate)}").
-- "label" : nom/créneau du tirage (ex: Reveil, Emergence, etc.).
+    const safeFallback = normalizeDateStr(fallbackDate);
+    const prompt = `Extrais tous les tirages de loterie 5/90 visibles sur cette capture.
+Règles strictes :
+- "date" au format YYYY-MM-DD : lis la date affichée sur la capture (ex: 16/12/2026 -> 2026-12-16). Si aucune date n'apparaît sur l'image, utilise "${safeFallback}".
+- "label" : nom/heure du tirage (ex: Reveil, Soleil, Cash, Digital 23h).
 - "gagnants" : tableau de 5 entiers entre 1 et 90.
 - "machine" : tableau de 0 à 5 entiers entre 1 et 90.
 
-Réponds UNIQUEMENT avec un objet JSON valide :
+Réponds uniquement en JSON valide :
 {"draws":[{"date":"YYYY-MM-DD","label":"...","gagnants":[1,2,3,4,5],"machine":[6,7,8,9,10]}]}`;
 
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
@@ -453,15 +429,15 @@ Réponds UNIQUEMENT avec un objet JSON valide :
     const json = await response.json();
     const rawText = (((json.candidates || [])[0] || {}).content || {}).parts?.[0]?.text || '{}';
     const parsed = JSON.parse(rawText);
+
     const draws = Array.isArray(parsed.draws)
       ? parsed.draws
           .map((d, idx) => ({
-            date: normalizeDateStr(d.date || fallbackDate),
+            date: normalizeDateStr(d.date || safeFallback),
             slot: idx + 1,
             label: String(d.label || `Tirage #${idx + 1}`).trim(),
             gagnants: cleanFiveNums(d.gagnants),
-            machine: cleanFiveNums(d.machine),
-            source: 'ai-image'
+            machine: cleanFiveNums(d.machine)
           }))
           .filter(d => d.gagnants.length === 5)
       : [];
@@ -472,29 +448,56 @@ Réponds UNIQUEMENT avec un objet JSON valide :
   }
 });
 
-app.post('/api/ai-analyze', async (req, res) => {
+app.post('/api/ai-schema', requireAdminPin, async (req, res) => {
   try {
     if (!GEMINI_API_KEY) {
-      return res.status(400).json({ ok: false, error: 'Analyse IA non configurée sur le serveur.' });
+      return res.status(400).json({ ok: false, error: 'GEMINI_API_KEY non configurée.' });
     }
-    const { draws, schemas } = req.body || {};
-    const prompt = `Tu es un analyste statistique LotoPro 5/90 (à but informatif et de suivi de schémas uniquement).
-Voici les tirages récents : ${JSON.stringify((draws || []).slice(-25))}
-Voici les schémas actifs : ${JSON.stringify(schemas || [])}
+    const { imageBase64, mimeType, recentDraws, schemas } = req.body || {};
+    if (!imageBase64) {
+      return res.status(400).json({ ok: false, error: 'Image manquante.' });
+    }
 
-Fournis une synthèse claire en français : observations de fréquence, dizaines actives, correspondances Gagnants/Machine, et une sélection indicative de 5 numéros (1..90) basée sur ces schémas, en rappelant qu'il n'y a aucune garantie de gain.`;
+    const prompt = `Analyse cette capture de schéma Loto 5/90 par rapport aux tirages récents : ${JSON.stringify((recentDraws || []).slice(-6))} et schémas connus : ${JSON.stringify((schemas || []).slice(0, 6))}.
+Réponds uniquement en JSON valide :
+{"summary":"résumé court en français","targets":[10,20,30,40]}
+où "targets" contient 2 à 5 entiers entre 1 et 90.`;
 
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
     const response = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }]
+        contents: [
+          {
+            parts: [
+              { text: prompt },
+              {
+                inlineData: {
+                  mimeType: mimeType || 'image/jpeg',
+                  data: imageBase64
+                }
+              }
+            ]
+          }
+        ],
+        generationConfig: {
+          responseMimeType: 'application/json'
+        }
       })
     });
+
     const json = await response.json();
-    const analysis = (((json.candidates || [])[0] || {}).content || {}).parts?.[0]?.text || 'Aucune analyse générée.';
-    res.json({ ok: true, analysis });
+    const rawText = (((json.candidates || [])[0] || {}).content || {}).parts?.[0]?.text || '{}';
+    const parsed = JSON.parse(rawText);
+
+    res.json({
+      ok: true,
+      analysis: {
+        summary: String(parsed.summary || 'Analyse IA terminée.'),
+        targets: cleanNumList(parsed.targets, 5)
+      }
+    });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
