@@ -1,0 +1,16 @@
+{
+  "name": "lotopro-590-intelligence",
+  "version": "2.1.0",
+  "description": "Application Full-Stack Node.js + MongoDB d'analyse Loto 5/90 (Gagnants & Machine), radar de schemas, dessin de schemas et pronostics partages",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "mongoose": "^8.8.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
