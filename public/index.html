@@ -818,14 +818,24 @@
       return String(baseYear);
     }
 
+    function sanitizeDateOcr(str) {
+      return String(str || '')
+        .replace(/[oO]/g, '0')
+        .replace(/[lIi|]/g, '1')
+        .replace(/[sS]/g, '5')
+        .replace(/[zZ]/g, '2');
+    }
+
     function extractDateFromOcrText(text, fallbackDate) {
       const raw = String(text || '');
+      const cleaned = sanitizeDateOcr(raw);
       const base = /^\d{4}-\d{2}-\d{2}$/.test(String(fallbackDate || ''))
         ? String(fallbackDate)
         : new Date().toISOString().slice(0, 10);
 
-      const topBlock = raw.split(/\r?\n/).slice(0, 12).join('\n');
-      const searchZones = [topBlock, raw];
+      const lines = cleaned.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const topBlock = lines.slice(0, 16).join('\n');
+      const searchZones = [topBlock, cleaned, raw];
 
       for (const zone of searchZones) {
         const isoMatch = zone.match(/\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b/);
@@ -859,7 +869,86 @@
         }
       }
 
-      return base;
+      return null;
+    }
+
+    async function cropTopLeftDateCanvas(file) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          try {
+            // Zone supérieure gauche sous la barre d'état où s'affiche "Lundi 06/12"
+            const sx = 0;
+            const sy = Math.floor(img.height * 0.08);
+            const sw = Math.floor(img.width * 0.65);
+            const sh = Math.floor(img.height * 0.16);
+
+            const canvas = document.createElement('canvas');
+            const scale = 2.5;
+            canvas.width = Math.max(1, Math.floor(sw * scale));
+            canvas.height = Math.max(1, Math.floor(sh * scale));
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+
+            const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const data = imgData.data;
+            for (let i = 0; i < data.length; i += 4) {
+              const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+              const v = lum < 170 ? 0 : 255;
+              data[i] = v;
+              data[i + 1] = v;
+              data[i + 2] = v;
+            }
+            ctx.putImageData(imgData, 0, 0);
+            URL.revokeObjectURL(url);
+            resolve(canvas);
+          } catch (_) {
+            URL.revokeObjectURL(url);
+            resolve(null);
+          }
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          resolve(null);
+        };
+        img.src = url;
+      });
+    }
+
+    async function detectDateFromImageFile(file, fallbackDate) {
+      const base = /^\d{4}-\d{2}-\d{2}$/.test(String(fallbackDate || ''))
+        ? String(fallbackDate)
+        : new Date().toISOString().slice(0, 10);
+
+      let fullText = '';
+      try {
+        const fullOut = await Tesseract.recognize(file, 'fra');
+        fullText = fullOut.data.text || '';
+        const foundFull = extractDateFromOcrText(fullText, base);
+        if (foundFull) {
+          return { date: foundFull, rawHint: foundFull };
+        }
+      } catch (_) {}
+
+      const cropCanvas = await cropTopLeftDateCanvas(file);
+      if (cropCanvas) {
+        try {
+          const cropOut = await Tesseract.recognize(cropCanvas, 'fra');
+          const cropText = (cropOut.data.text || '').trim();
+          const foundCrop = extractDateFromOcrText(cropText, base);
+          if (foundCrop) {
+            return { date: foundCrop, rawHint: `${cropText} -> ${foundCrop}` };
+          }
+          if (cropText) {
+            return { date: base, rawHint: `Lu en haut à gauche: "${cropText}" (repli ${base})` };
+          }
+        } catch (_) {}
+      }
+
+      return { date: base, rawHint: `Non lue (repli ${base})` };
     }
 
     function normalizeDrawKey(d) {
@@ -892,8 +981,7 @@
       });
     }
 
-    function parseOcrTextToDraws(text, fallbackDate) {
-      const detectedDate = extractDateFromOcrText(text, fallbackDate);
+    function parseOcrTextToDraws(text, detectedDate) {
       const lines = String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       const found = [];
       let currentLabel = '';
@@ -1309,16 +1397,15 @@
       const prev = document.getElementById('updateImgPreview');
       prev.innerHTML = '';
       const extractedDraws = [];
-      const detectedDates = [];
+      const detectedHints = [];
 
       for (let i = 0; i < files.length; i++) {
         st.textContent = `Analyse image ${i + 1}/${files.length}...`;
-        const out = await Tesseract.recognize(files[i], 'fra');
-        const ocrText = out.data.text || '';
-        const imageDate = extractDateFromOcrText(ocrText, fallbackDate);
-        detectedDates.push(imageDate);
-        let gotFromAi = false;
+        const dateInfo = await detectDateFromImageFile(files[i], fallbackDate);
+        const imageDate = dateInfo.date;
+        detectedHints.push(dateInfo.rawHint);
 
+        let gotFromAi = false;
         if (state.aiEnabled) {
           try {
             const imageBase64 = await fileToBase64(files[i]);
@@ -1343,15 +1430,16 @@
         }
 
         if (!gotFromAi) {
-          const ocrDraws = parseOcrTextToDraws(ocrText, imageDate);
+          const out = await Tesseract.recognize(files[i], 'fra');
+          const ocrDraws = parseOcrTextToDraws(out.data.text || '', imageDate);
           extractedDraws.push(...ocrDraws);
         }
       }
 
-      const dateLabel = detectedDates.length ? detectedDates.join(', ') : fallbackDate;
+      const dateLabel = detectedHints.join(' | ');
 
       if (!extractedDraws.length) {
-        st.textContent = `Date détectée : ${dateLabel} — Aucun tirage complet (5 gagnants) détecté. Utilisez l’option Manuel si besoin.`;
+        st.textContent = `${dateLabel} — Aucun tirage complet (5 gagnants) détecté. Utilisez l’option Manuel si besoin.`;
         return;
       }
 
@@ -1366,7 +1454,7 @@
       }
 
       if (!uniqueNewDraws.length) {
-        st.textContent = `Date détectée : ${dateLabel} — Tous les tirages de cette capture sont déjà dans l’historique (doublons ignorés).`;
+        st.textContent = `${dateLabel} — Tous les tirages de cette capture sont déjà dans l’historique (doublons ignorés).`;
         showToast('Aucun nouveau tirage : doublons ignorés.');
         return;
       }
@@ -1379,10 +1467,10 @@
       if (!res.ok) return showToast('Erreur lors de la mise à jour des résultats.', true);
 
       const skippedCount = extractedDraws.length - uniqueNewDraws.length;
-      st.textContent = `Date détectée : ${dateLabel} • ${uniqueNewDraws.length} nouveau(x) tirage(s) ajouté(s)${skippedCount ? ` (${skippedCount} doublon(s) ignoré(s))` : ''}.`;
+      st.textContent = `${dateLabel} • ${uniqueNewDraws.length} nouveau(x) tirage(s) ajouté(s)${skippedCount ? ` (${skippedCount} doublon(s) ignoré(s))` : ''}.`;
       prev.innerHTML = `
         <div class="insight-box">
-          <div class="kicker">NOUVEAUX RÉSULTATS AJOUTÉS (${uniqueNewDraws.length}) — DATE : ${dateLabel}</div>
+          <div class="kicker">NOUVEAUX RÉSULTATS AJOUTÉS (${uniqueNewDraws.length}) — ${dateLabel}</div>
           ${uniqueNewDraws.map(d => `
             <div style="margin-top:6px;">
               <strong>${d.date} — ${d.label}</strong> : Gagnants ${d.gagnants.join(' - ')}
