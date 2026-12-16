@@ -1,0 +1,1638 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LotoPro 5/90 Intelligence — Analyse, Radar &amp; Pronostics</title>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b111a;
+      --surface: #131c29;
+      --surface-2: #192536;
+      --border: #27384f;
+      --text: #eef3f9;
+      --muted: #8fa2ba;
+      --accent: #10b981;
+      --accent-dark: #059669;
+      --blue: #38bdf8;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #a855f7;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding-bottom: 48px;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(11, 17, 26, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+    }
+
+    .header-top {
+      max-width: 1240px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-badge {
+      background: linear-gradient(135deg, var(--accent), var(--blue));
+      color: #061017;
+      font-weight: 800;
+      font-size: 13px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      letter-spacing: 0.4px;
+    }
+
+    .brand h1 {
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .status-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .pill {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pill.ok { border-color: rgba(16, 185, 129, 0.45); color: #6ee7b7; }
+    .pill.warn { border-color: rgba(245, 158, 11, 0.5); color: #fcd34d; }
+
+    .container {
+      max-width: 1240px;
+      margin: 16px auto 0;
+      padding: 0 16px;
+    }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .tab-btn {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn:hover { color: var(--text); border-color: var(--blue); }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #05120d;
+      border-color: var(--accent);
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .muted { color: var(--muted); font-size: 13px; }
+
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 11px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+    }
+
+    textarea { min-height: 86px; resize: vertical; }
+
+    .btn {
+      background: var(--accent);
+      color: #05130e;
+      border: none;
+      border-radius: 9px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: opacity 0.15s ease;
+    }
+
+    .btn:hover { opacity: 0.92; }
+    .btn.secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn.blue { background: var(--blue); color: #05121c; }
+    .btn.amber { background: var(--amber); color: #1a1102; }
+    .btn.danger { background: var(--red); color: #fff; }
+    .btn.sm { padding: 6px 10px; font-size: 12px; }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .balls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 6px 0;
+    }
+
+    .ball {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 13px;
+      background: rgba(16, 185, 129, 0.16);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.45);
+    }
+
+    .ball.machine {
+      background: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc;
+      border-color: rgba(56, 189, 248, 0.4);
+    }
+
+    .ball.target {
+      background: rgba(245, 158, 11, 0.2);
+      color: #fcd34d;
+      border-color: rgba(245, 158, 11, 0.55);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .alert-box {
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fde68a;
+      padding: 11px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+
+    .schema-item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+
+    canvas {
+      width: 100%;
+      max-height: 380px;
+      background: #0d1520;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      z-index: 99;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--accent);
+      padding: 10px 15px;
+      border-radius: 10px;
+      font-size: 13px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+      display: none;
+    }
+
+    .row-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+    }
+
+    @media (max-width: 640px) {
+      .ball { width: 30px; height: 30px; font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-top">
+      <div class="brand">
+        <span class="brand-badge">5/90 PRO</span>
+        <h1>LotoPro Intelligence</h1>
+      </div>
+      <div class="status-strip">
+        <span id="dbStatusPill" class="pill">Connexion...</span>
+        <span id="drawsCountPill" class="pill">0 tirages</span>
+        <span id="adminStatusPill" class="pill warn">Lecture seule</span>
+        <button id="adminToggleBtn" class="btn sm secondary" onclick="toggleAdminModal()">PIN Admin</button>
+        <button class="btn sm secondary" onclick="exportBackupJSON()">Export JSON</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <div id="adminBar" class="card" style="display:none; border-color: var(--amber);">
+      <div class="row-grid" style="align-items: end;">
+        <div>
+          <label for="pinInput">Code PIN Administrateur (par défaut : 1234)</label>
+          <input id="pinInput" type="password" placeholder="Entrez votre PIN..." />
+        </div>
+        <div class="btn-row" style="margin-top: 0;">
+          <button class="btn amber" onclick="authenticateAdmin()">Débloquer l'écriture</button>
+          <button class="btn secondary" onclick="lockAdmin()">Verrouiller</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="pronostics" onclick="switchTab('pronostics')">Pronostics &amp; Convergence</button>
+      <button class="tab-btn" data-tab="import" onclick="switchTab('import')">Ajout &amp; Captures OCR</button>
+      <button class="tab-btn" data-tab="search" onclick="switchTab('search')">Recherche Numéro (1–90)</button>
+      <button class="tab-btn" data-tab="schemas" onclick="switchTab('schemas')">Radar &amp; Nouveaux Schémas</button>
+      <button class="tab-btn" data-tab="tickets" onclick="switchTab('tickets')">Tickets &amp; Bilan</button>
+      <button class="tab-btn" data-tab="history" onclick="switchTab('history')">Historique &amp; Sauvegarde</button>
+    </div>
+
+    <!-- ONGLET 1 : PRONOSTICS & CONVERGENCE -->
+    <section id="panel-pronostics" class="panel active">
+      <div class="card">
+        <div class="card-title">
+          <span>Sélection du tirage de référence ($T$)</span>
+          <span id="latestDrawLabel" class="muted"></span>
+        </div>
+        <div class="row-grid">
+          <div>
+            <label for="refDrawSelect">Tirage de départ</label>
+            <select id="refDrawSelect" onchange="renderAllAnalyses()"></select>
+          </div>
+          <div>
+            <label for="modeSelect">Mode de transition ($T \rightarrow T+1$)</label>
+            <select id="modeSelect" onchange="renderAllAnalyses()">
+              <option value="combined">Combiné (Gagnants + Machine → Gagnants)</option>
+              <option value="gagnants">Gagnants → Gagnants</option>
+              <option value="machine">Machine → Gagnants</option>
+              <option value="slot">Même créneau horaire inter-jours</option>
+            </select>
+          </div>
+        </div>
+        <div id="refDrawPreview" style="margin-top: 12px;"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">Top 10 — Score de Convergence Multi-Signaux</div>
+          <p class="muted" style="margin-bottom: 10px;">Cumule transitions $T \rightarrow T+1$, écho Machine, schémas actifs et créneau horaire.</p>
+          <div id="convergenceList"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Top 10 — Transitions Directes ($T \rightarrow T+1$)</div>
+          <p class="muted" style="margin-bottom: 10px;">Numéros sortis le plus souvent juste après la sélection.</p>
+          <div id="transitionsList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ONGLET 2 : AJOUT & CAPTURES OCR -->
+    <section id="panel-import" class="panel">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">Saisie rapide d'un tirage</div>
+          <div class="row-grid">
+            <div>
+              <label for="manualDate">Date du tirage</label>
+              <input id="manualDate" type="date" />
+            </div>
+            <div>
+              <label for="manualSlot">Créneau horaire fixe (#1 à #10)</label>
+              <select id="manualSlot">
+                <option value="1">#1 — 07h00 (Réveil)</option>
+                <option value="2">#2 — 09h00</option>
+                <option value="3">#3 — 10h00 (Matinale)</option>
+                <option value="4">#4 — 12h00 (Soleil / Emergence)</option>
+                <option value="5">#5 — 14h00</option>
+                <option value="6">#6 — 16h00 (Sika / Afterwork)</option>
+                <option value="7">#7 — 18h00 (Lucky / Créneau 7)</option>
+                <option value="8">#8 — 21h00 (Digital 21h)</option>
+                <option value="9">#9 — 22h00 (Digital 22h)</option>
+                <option value="10">#10 — 23h00 (Digital 23h)</option>
+              </select>
+            </div>
+            <div>
+              <label for="manualLabel">Nom affiché (optionnel)</label>
+              <input id="manualLabel" type="text" placeholder="ex. Digital 23h" />
+            </div>
+          </div>
+          <div class="row-grid" style="margin-top: 10px;">
+            <div>
+              <label for="manualGagnants">5 Gagnants (séparés par tiret ou espace)</label>
+              <input id="manualGagnants" type="text" placeholder="ex. 83 - 70 - 20 - 78 - 16" />
+            </div>
+            <div>
+              <label for="manualMachine">5 Machine (optionnel, vide si absent)</label>
+              <input id="manualMachine" type="text" placeholder="ex. 64 - 50 - 17 - 12 - 76" />
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn" onclick="saveManualDraw()">Enregistrer le tirage</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Importation par captures d'écran (OCR)</div>
+          <p class="muted" style="margin-bottom: 10px;">Sélectionne une ou plusieurs captures d'une journée. Les créneaux sont remis automatiquement dans l'ordre chronologique (#1 → #10).</p>
+          <div class="row-grid">
+            <div>
+              <label for="ocrDateOverride">Date de référence (si absente sur l'image)</label>
+              <input id="ocrDateOverride" type="date" />
+            </div>
+            <div>
+              <label for="ocrFiles">Captures d'écran</label>
+              <input id="ocrFiles" type="file" accept="image/*" multiple />
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn blue" onclick="runOCRImport()">Analyser les captures</button>
+          </div>
+          <div id="ocrProgress" class="muted" style="margin-top: 8px;"></div>
+        </div>
+      </div>
+
+      <div id="ocrPreviewCard" class="card" style="display:none;">
+        <div class="card-title">
+          <span>Tirages détectés (vérification avant enregistrement)</span>
+          <button class="btn" onclick="confirmOCRDraws()">Valider et enregistrer tout</button>
+        </div>
+        <div id="ocrParsedList"></div>
+      </div>
+    </section>
+
+    <!-- ONGLET 3 : RECHERCHE PAR NUMÉRO -->
+    <section id="panel-search" class="panel">
+      <div class="card">
+        <div class="card-title">Recherche approfondie par numéro (1 à 90)</div>
+        <div class="row-grid" style="align-items: end;">
+          <div>
+            <label for="searchNumberInput">Numéro à analyser (ex. 90)</label>
+            <input id="searchNumberInput" type="number" min="1" max="90" value="90" oninput="renderNumberSearch()" />
+          </div>
+          <div>
+            <label for="searchContextSelect">Contexte de sortie du numéro</label>
+            <select id="searchContextSelect" onchange="renderNumberSearch()">
+              <option value="all">Gagnants OU Machine → Gagnants suivants</option>
+              <option value="gagnants">Sorti en Gagnants → Gagnants suivants</option>
+              <option value="machine">Sorti en Machine → Gagnants suivants</option>
+            </select>
+          </div>
+          <div>
+            <button class="btn" onclick="renderNumberSearch()">Analyser ce numéro</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">Numéros sortis au tirage suivant ($T+1$)</div>
+          <div id="searchFollowersList"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Occurrences historiques &amp; poteaux</div>
+          <div id="searchOccurrencesList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ONGLET 4 : RADAR & NOUVEAUX SCHÉMAS -->
+    <section id="panel-schemas" class="panel">
+      <div class="card">
+        <div class="card-title">Radar Automatique des Plans &amp; Schémas Récents</div>
+        <p class="muted" style="margin-bottom: 10px;">Détecte les suites avec sauts/retours (ex. 50 → 60 ⇒ 70 / 80 / 40), revers, doubles, glissements de poteaux et finales.</p>
+        <div id="autoRadarList"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Créer un « Nouveau Schéma » (Dessin sur image + Remarque)</div>
+        <div class="row-grid">
+          <div>
+            <label for="schemaTitle">Nom du schéma</label>
+            <input id="schemaTitle" type="text" placeholder="ex. Saut +10 vers +20 ou -10" />
+          </div>
+          <div>
+            <label for="schemaTriggerNums">Numéros clés / déclencheurs (ex. 50, 60)</label>
+            <input id="schemaTriggerNums" type="text" placeholder="ex. 50, 60" />
+          </div>
+          <div>
+            <label for="schemaTargetNums">Numéros cibles attendus (ex. 70, 80, 40)</label>
+            <input id="schemaTargetNums" type="text" placeholder="ex. 70, 80, 40" />
+          </div>
+          <div>
+            <label for="schemaImageInput">Capture d'écran à annoter</label>
+            <input id="schemaImageInput" type="file" accept="image/*" onchange="loadSchemaCanvasImage(event)" />
+          </div>
+        </div>
+
+        <div style="margin-top: 10px;">
+          <label for="schemaNote">Remarque / Règle observée</label>
+          <textarea id="schemaNote" placeholder="Décris le comportement observé sur les tirages..."></textarea>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn sm blue" onclick="setBrushColor('#38bdf8')">Stylo Bleu (Amorce)</button>
+          <button class="btn sm danger" onclick="setBrushColor('#ef4444')">Stylo Rouge (Cible/Rupture)</button>
+          <button class="btn sm amber" onclick="setBrushColor('#f59e0b')">Stylo Or</button>
+          <button class="btn sm secondary" onclick="clearSchemaCanvas()">Effacer dessin</button>
+        </div>
+
+        <div style="margin-top: 10px;">
+          <canvas id="schemaCanvas" width="800" height="320"></canvas>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn" onclick="saveCustomSchema()">Enregistrer &amp; Backtester ce schéma</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Schémas enregistrés &amp; Backtest historique</div>
+        <div id="customSchemasList"></div>
+      </div>
+    </section>
+
+    <!-- ONGLET 5 : TICKETS & BILAN -->
+    <section id="panel-tickets" class="panel">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">Générateur de combinaisons équilibrées</div>
+          <div class="row-grid">
+            <div>
+              <label for="ticketPoolInput">Base de numéros (séparés par virgule)</label>
+              <input id="ticketPoolInput" type="text" placeholder="Auto-rempli depuis le Top Convergence" />
+            </div>
+            <div>
+              <label for="ticketSizeSelect">Taille des combinaisons</label>
+              <select id="ticketSizeSelect" onchange="generateTickets()">
+                <option value="2">2 numéros (2 chevaux)</option>
+                <option value="3">3 numéros (Trio)</option>
+                <option value="4">4 numéros (Quatuor)</option>
+                <option value="5" selected>5 numéros (Ticket complet)</option>
+              </select>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn" onclick="generateTickets()">Générer des combinaisons</button>
+            <button class="btn secondary" onclick="fillPoolFromConvergence()">Prendre Top 8 Convergence</button>
+          </div>
+          <div id="ticketsOutput" style="margin-top: 12px;"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Journal de pronostics &amp; Bilan réel</div>
+          <div class="row-grid">
+            <div>
+              <label for="predTargetDate">Date visée</label>
+              <input id="predTargetDate" type="date" />
+            </div>
+            <div>
+              <label for="predTargetSlot">Créneau visé</label>
+              <select id="predTargetSlot">
+                <option value="1">#1 — 07h00</option>
+                <option value="2">#2 — 09h00</option>
+                <option value="3">#3 — 10h00</option>
+                <option value="4">#4 — 12h00</option>
+                <option value="5">#5 — 14h00</option>
+                <option value="6">#6 — 16h00</option>
+                <option value="7">#7 — 18h00</option>
+                <option value="8">#8 — 21h00</option>
+                <option value="9">#9 — 22h00</option>
+                <option value="10">#10 — 23h00</option>
+              </select>
+            </div>
+            <div>
+              <label for="predNumbersInput">Numéros pronostiqués</label>
+              <input id="predNumbersInput" type="text" placeholder="ex. 12, 24, 42, 70, 80" />
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn blue" onclick="savePredictionEntry()">Enregistrer le pronostic</button>
+          </div>
+          <div id="predictionsJournalList" style="margin-top: 12px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ONGLET 6 : HISTORIQUE & SAUVEGARDE -->
+    <section id="panel-history" class="panel">
+      <div class="card">
+        <div class="card-title">
+          <span>Sauvegarde &amp; Restauration JSON</span>
+          <span id="storageInfoText" class="muted"></span>
+        </div>
+        <div class="btn-row" style="margin-top: 0;">
+          <button class="btn" onclick="exportBackupJSON()">Télécharger sauvegarde JSON</button>
+          <label class="btn secondary" style="margin: 0;">
+            Importer JSON (Fusion)
+            <input type="file" accept=".json,application/json" style="display:none;" onchange="importBackupJSON(event, 'merge')" />
+          </label>
+          <label class="btn amber" style="margin: 0;">
+            Importer JSON (Remplacer)
+            <input type="file" accept=".json,application/json" style="display:none;" onchange="importBackupJSON(event, 'replace')" />
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Historique complet ordonné (Date + Créneau #1 à #10)</span>
+          <input id="historyFilterInput" type="text" style="max-width: 240px;" placeholder="Filtrer date, créneau ou n°..." oninput="renderHistoryTable()" />
+        </div>
+        <div style="overflow-x: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Créneau</th>
+                <th>Nom</th>
+                <th>5 Gagnants</th>
+                <th>5 Machine</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const SLOT_HOURS = {
+      1: '07h00', 2: '09h00', 3: '10h00', 4: '12h00', 5: '14h00',
+      6: '16h00', 7: '18h00', 8: '21h00', 9: '22h00', 10: '23h00'
+    };
+
+    const state = {
+      draws: [],
+      schemas: [],
+      predictions: [],
+      storageMode: 'local',
+      adminPin: localStorage.getItem('lotopro_admin_pin') || '',
+      isAdmin: false,
+      ocrDrafts: [],
+      canvasColor: '#38bdf8',
+      drawing: false
+    };
+
+    function showToast(msg, isError = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.borderColor = isError ? 'var(--red)' : 'var(--accent)';
+      el.style.display = 'block';
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3200);
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
+      document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + tabName));
+    }
+
+    function toggleAdminModal() {
+      const bar = document.getElementById('adminBar');
+      bar.style.display = bar.style.display === 'none' ? 'block' : 'none';
+    }
+
+    async function authenticateAdmin() {
+      const pin = document.getElementById('pinInput').value.trim();
+      if (!pin) return showToast('Entrez un code PIN.', true);
+      try {
+        const res = await fetch('/api/auth', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pin })
+        });
+        if (!res.ok) return showToast('Code PIN incorrect.', true);
+        state.adminPin = pin;
+        state.isAdmin = true;
+        localStorage.setItem('lotopro_admin_pin', pin);
+        updateAdminBadge();
+        document.getElementById('adminBar').style.display = 'none';
+        showToast('Mode Administrateur débloqué.');
+      } catch (_) {
+        showToast('Erreur de vérification PIN.', true);
+      }
+    }
+
+    function lockAdmin() {
+      state.adminPin = '';
+      state.isAdmin = false;
+      localStorage.removeItem('lotopro_admin_pin');
+      updateAdminBadge();
+      showToast('Mode lecture seule activé.');
+    }
+
+    function updateAdminBadge() {
+      const pill = document.getElementById('adminStatusPill');
+      if (state.isAdmin) {
+        pill.textContent = 'Admin actif';
+        pill.className = 'pill ok';
+      } else {
+        pill.textContent = 'Lecture seule';
+        pill.className = 'pill warn';
+      }
+    }
+
+    function adminHeaders() {
+      const h = { 'Content-Type': 'application/json' };
+      if (state.adminPin) h['x-admin-pin'] = state.adminPin;
+      return h;
+    }
+
+    function sortDrawsChronologically(list) {
+      return [...list].sort((a, b) => String(a.date).localeCompare(String(b.date)) || Number(a.slot) - Number(b.slot));
+    }
+
+    async function loadServerData() {
+      try {
+        const res = await fetch('/api/data');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        state.draws = sortDrawsChronologically(data.draws || []);
+        state.schemas = data.schemas || [];
+        state.predictions = data.predictions || [];
+        state.storageMode = data.storageMode || 'serveur';
+        localStorage.setItem('lotopro_cache_v2', JSON.stringify(data));
+
+        const pill = document.getElementById('dbStatusPill');
+        pill.textContent = data.storageMode === 'mongodb' ? 'MongoDB Connecté' : 'Serveur Actif';
+        pill.className = 'pill ok';
+        document.getElementById('storageInfoText').textContent =
+          `Stockage : ${data.storageMode === 'mongodb' ? 'MongoDB Atlas (permanent)' : 'Fichier serveur'} • ${state.draws.length} tirages`;
+      } catch (_) {
+        const cached = localStorage.getItem('lotopro_cache_v2');
+        if (cached) {
+          const data = JSON.parse(cached);
+          state.draws = sortDrawsChronologically(data.draws || []);
+          state.schemas = data.schemas || [];
+          state.predictions = data.predictions || [];
+        }
+        const pill = document.getElementById('dbStatusPill');
+        pill.textContent = 'Cache local';
+        pill.className = 'pill warn';
+      }
+
+      if (state.adminPin) {
+        try {
+          const check = await fetch('/api/auth', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ pin: state.adminPin })
+          });
+          state.isAdmin = check.ok;
+        } catch (_) {}
+      }
+
+      updateAdminBadge();
+      document.getElementById('drawsCountPill').textContent = `${state.draws.length} tirages`;
+      populateReferenceSelect();
+      renderAllAnalyses();
+      renderHistoryTable();
+      renderCustomSchemas();
+      renderPredictionsJournal();
+    }
+
+    function parseNumberList(str, expectedCount = null) {
+      const nums = String(str || '')
+        .match(/\b([1-9]|[1-8][0-9]|90)\b/g) || [];
+      const parsed = nums.map(Number).filter(n => n >= 1 && n <= 90);
+      if (expectedCount && parsed.length !== expectedCount) return null;
+      return parsed;
+    }
+
+    function reverseNum(n) {
+      const s = String(n).padStart(2, '0');
+      const rev = Number(s.split('').reverse().join(''));
+      return rev >= 1 && rev <= 90 ? rev : null;
+    }
+
+    async function saveManualDraw() {
+      const date = document.getElementById('manualDate').value;
+      const slot = Number(document.getElementById('manualSlot').value);
+      const label = document.getElementById('manualLabel').value.trim() || `Créneau #${slot} (${SLOT_HOURS[slot]})`;
+      const gagnants = parseNumberList(document.getElementById('manualGagnants').value, 5);
+      const machineRaw = document.getElementById('manualMachine').value.trim();
+      const machine = machineRaw ? (parseNumberList(machineRaw, 5) || []) : [];
+
+      if (!date) return showToast('Choisissez une date.', true);
+      if (!gagnants) return showToast('Entrez exactement 5 numéros Gagnants (1 à 90).', true);
+
+      await pushDrawsToServer([{ date, slot, label, gagnants, machine }]);
+      document.getElementById('manualGagnants').value = '';
+      document.getElementById('manualMachine').value = '';
+    }
+
+    async function pushDrawsToServer(drawsToSave) {
+      try {
+        const res = await fetch('/api/draws', {
+          method: 'POST',
+          headers: adminHeaders(),
+          body: JSON.stringify({ draws: drawsToSave })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          if (res.status === 401) toggleAdminModal();
+          return showToast(data.error || 'Erreur enregistrement.', true);
+        }
+        showToast(`${drawsToSave.length} tirage(s) enregistré(s) et classé(s).`);
+        await loadServerData();
+      } catch (_) {
+        showToast('Erreur réseau lors de l\'enregistrement.', true);
+      }
+    }
+
+    async function deleteDraw(id) {
+      try {
+        const res = await fetch('/api/draws/' + encodeURIComponent(id), {
+          method: 'DELETE',
+          headers: adminHeaders()
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          if (res.status === 401) toggleAdminModal();
+          return showToast(data.error || 'Suppression refusée.', true);
+        }
+        showToast('Tirage supprimé.');
+        await loadServerData();
+      } catch (_) {
+        showToast('Erreur suppression.', true);
+      }
+    }
+
+    function detectDateFromText(text) {
+      const m = text.match(/(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{2,4}))?/);
+      if (!m) return null;
+      const day = String(m[1]).padStart(2, '0');
+      const month = String(m[2]).padStart(2, '0');
+      let year = m[3] ? m[3] : String(new Date().getFullYear());
+      if (year.length === 2) year = '20' + year;
+      return `${year}-${month}-${day}`;
+    }
+
+    function parseDrawsFromOCRText(fullText, fallbackDate) {
+      const detectedDate = detectDateFromText(fullText) || fallbackDate || new Date().toISOString().slice(0, 10);
+      const lines = fullText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const blocks = [];
+      let current = null;
+
+      for (const line of lines) {
+        if (/gagnants/i.test(line)) {
+          const nums = parseNumberList(line, 5);
+          if (nums) {
+            if (!current) current = { label: 'Tirage', gagnants: nums, machine: [] };
+            else current.gagnants = nums;
+          }
+        } else if (/machine/i.test(line)) {
+          const nums = parseNumberList(line, 5) || [];
+          if (current) {
+            current.machine = nums;
+            blocks.push(current);
+            current = null;
+          }
+        } else if (!/résultats|filtrer|jouer|tickets|paramètres|semaine du/i.test(line) && !/^\d{1,2}:\d{2}$/.test(line) && !/^(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)/i.test(line)) {
+          if (current && current.gagnants.length === 5) {
+            blocks.push(current);
+          }
+          current = { label: line.slice(0, 36), gagnants: [], machine: [] };
+        }
+      }
+      if (current && current.gagnants.length === 5) {
+        blocks.push(current);
+      }
+
+      // Les captures affichent généralement du plus récent (haut = #10) vers le plus ancien (bas = #1)
+      const total = blocks.length;
+      return blocks.map((b, idx) => {
+        const inferredSlot = total <= 10 ? Math.max(1, Math.min(10, total - idx)) : Math.max(1, Math.min(10, 10 - idx));
+        return {
+          date: detectedDate,
+          slot: inferredSlot,
+          label: b.label,
+          gagnants: b.gagnants,
+          machine: b.machine
+        };
+      });
+    }
+
+    async function runOCRImport() {
+      const input = document.getElementById('ocrFiles');
+      const files = Array.from(input.files || []);
+      if (!files.length) return showToast('Sélectionnez au moins une capture d\'écran.', true);
+
+      const fallbackDate = document.getElementById('ocrDateOverride').value;
+      const prog = document.getElementById('ocrProgress');
+      const allParsed = [];
+
+      for (let i = 0; i < files.length; i++) {
+        prog.textContent = `Lecture OCR de l'image ${i + 1}/${files.length}...`;
+        const result = await Tesseract.recognize(files[i], 'fra');
+        const parsed = parseDrawsFromOCRText(result.data.text || '', fallbackDate);
+        allParsed.push(...parsed);
+      }
+
+      prog.textContent = `Extraction terminée : ${allParsed.length} tirage(s) détecté(s).`;
+      state.ocrDrafts = sortDrawsChronologically(allParsed);
+      renderOCRDrafts();
+    }
+
+    function renderOCRDrafts() {
+      const card = document.getElementById('ocrPreviewCard');
+      const list = document.getElementById('ocrParsedList');
+      if (!state.ocrDrafts.length) {
+        card.style.display = 'none';
+        return;
+      }
+      card.style.display = 'block';
+      list.innerHTML = state.ocrDrafts.map((d, idx) => `
+        <div class="schema-item">
+          <div class="row-grid" style="align-items: center;">
+            <div>
+              <label>Date</label>
+              <input type="date" value="${d.date}" onchange="state.ocrDrafts[${idx}].date = this.value" />
+            </div>
+            <div>
+              <label>Créneau (#1 à #10)</label>
+              <select onchange="state.ocrDrafts[${idx}].slot = Number(this.value)">
+                ${[1,2,3,4,5,6,7,8,9,10].map(s => `<option value="${s}" ${d.slot === s ? 'selected' : ''}>#${s} (${SLOT_HOURS[s]})</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label>Nom</label>
+              <input type="text" value="${d.label}" onchange="state.ocrDrafts[${idx}].label = this.value" />
+            </div>
+            <div>
+              <label>Gagnants</label>
+              <input type="text" value="${d.gagnants.join(' - ')}" onchange="state.ocrDrafts[${idx}].gagnants = parseNumberList(this.value, 5) || state.ocrDrafts[${idx}].gagnants" />
+            </div>
+            <div>
+              <label>Machine</label>
+              <input type="text" value="${d.machine.join(' - ')}" onchange="state.ocrDrafts[${idx}].machine = parseNumberList(this.value, 5) || []" />
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function confirmOCRDraws() {
+      if (!state.ocrDrafts.length) return;
+      await pushDrawsToServer(sortDrawsChronologically(state.ocrDrafts));
+      state.ocrDrafts = [];
+      document.getElementById('ocrPreviewCard').style.display = 'none';
+      document.getElementById('ocrProgress').textContent = '';
+    }
+
+    function populateReferenceSelect() {
+      const sel = document.getElementById('refDrawSelect');
+      if (!state.draws.length) {
+        sel.innerHTML = '<option value="">Aucun tirage</option>';
+        return;
+      }
+      const reversed = [...state.draws].reverse();
+      sel.innerHTML = reversed.map((d, idx) =>
+        `<option value="${d.id}" ${idx === 0 ? 'selected' : ''}>${d.date} • #${d.slot} (${SLOT_HOURS[d.slot] || ''}) — ${d.label}</option>`
+      ).join('');
+    }
+
+    function formatBallsHTML(nums, extraClass = '') {
+      if (!nums || !nums.length) return '<span class="muted">Aucun</span>';
+      return `<div class="balls">${nums.map(n => `<span class="ball ${extraClass}">${String(n).padStart(2, '0')}</span>`).join('')}</div>`;
+    }
+
+    function computeTransitions(refIndex, mode) {
+      const counts = new Map();
+      for (let n = 1; n <= 90; n++) counts.set(n, 0);
+
+      const refDraw = state.draws[refIndex];
+      if (!refDraw) return counts;
+
+      let sourceNums = [];
+      if (mode === 'gagnants') sourceNums = refDraw.gagnants;
+      else if (mode === 'machine') sourceNums = refDraw.machine || [];
+      else sourceNums = [...(refDraw.gagnants || []), ...(refDraw.machine || [])];
+
+      for (let i = 0; i < state.draws.length - 1; i++) {
+        const cur = state.draws[i];
+        const nxt = state.draws[i + 1];
+        if (mode === 'slot' && Number(cur.slot) !== Number(refDraw.slot)) continue;
+
+        let pool = [];
+        if (mode === 'gagnants') pool = cur.gagnants;
+        else if (mode === 'machine') pool = cur.machine || [];
+        else pool = [...(cur.gagnants || []), ...(cur.machine || [])];
+
+        const matched = sourceNums.some(sn => pool.includes(sn));
+        if (matched) {
+          for (const g of (nxt.gagnants || [])) {
+            counts.set(g, (counts.get(g) || 0) + 1);
+          }
+        }
+      }
+      return counts;
+    }
+
+    function detectRadarPatterns() {
+      const alerts = [];
+      const len = state.draws.length;
+      if (len < 2) return alerts;
+
+      const dPrev = state.draws[len - 2];
+      const dCur = state.draws[len - 1];
+
+      // 1. Suites arithmétiques / progressions avec saut ou retour (ex. 50 -> 60 => 70, 80, 40)
+      for (const a of dPrev.gagnants || []) {
+        for (const b of dCur.gagnants || []) {
+          const step = b - a;
+          if (step !== 0 && Math.abs(step) <= 25) {
+            const direct = b + step;
+            const jump = b + step * 2;
+            const back = a - step;
+            const candidates = [direct, jump, back].filter(x => x >= 1 && x <= 90);
+            if (candidates.length) {
+              alerts.push({
+                type: 'Progression & Saut/Retour',
+                title: `Suite ${a} → ${b} (pas ${step > 0 ? '+' + step : step})`,
+                detail: `Suite directe : ${candidates.includes(direct) ? direct : '-'} • Saut : ${candidates.includes(jump) ? jump : '-'} • Retour : ${candidates.includes(back) ? back : '-'}`,
+                targets: candidates
+              });
+            }
+          }
+        }
+      }
+
+      // 2. Revers / Miroirs & Doubles
+      for (const g of dCur.gagnants || []) {
+        const rev = reverseNum(g);
+        const dbl = g * 2 <= 90 ? g * 2 : null;
+        const targets = [rev, dbl].filter(Boolean);
+        if (targets.length) {
+          alerts.push({
+            type: 'Revers / Double',
+            title: `Écho sur le Gagnant ${g}`,
+            detail: `Revers / Double associés : ${targets.join(', ')}`,
+            targets
+          });
+        }
+      }
+
+      // 3. Répétition ou glissement de poteau (positions 1..5)
+      for (let pos = 0; pos < 5; pos++) {
+        const nPrev = (dPrev.gagnants || [])[pos];
+        const nCur = (dCur.gagnants || [])[pos];
+        if (nPrev && nCur && (nPrev === nCur || reverseNum(nPrev) === nCur)) {
+          const targets = [nCur, reverseNum(nCur)].filter(Boolean);
+          alerts.push({
+            type: 'Poteau fixe #' + (pos + 1),
+            title: `Répétition/miroir au poteau #${pos + 1} (${nPrev} → ${nCur})`,
+            detail: `Cibles liées : ${targets.join(', ')}`,
+            targets
+          });
+        }
+      }
+
+      // 4. Écho Machine → Gagnants
+      if (dCur.machine && dCur.machine.length) {
+        alerts.push({
+          type: 'Écho Machine',
+          title: `Bascule potentielle depuis la Machine (${dCur.machine.join(', ')})`,
+          detail: 'Numéros sortis en Machine au dernier tirage pouvant remonter en Gagnants.',
+          targets: [...dCur.machine]
+        });
+      }
+
+      return alerts.slice(0, 12);
+    }
+
+    function renderAllAnalyses() {
+      const selId = document.getElementById('refDrawSelect').value;
+      const mode = document.getElementById('modeSelect').value;
+      const refIndex = state.draws.findIndex(d => d.id === selId);
+      const effectiveIndex = refIndex >= 0 ? refIndex : state.draws.length - 1;
+      const refDraw = state.draws[effectiveIndex];
+
+      const preview = document.getElementById('refDrawPreview');
+      const latestLabel = document.getElementById('latestDrawLabel');
+
+      if (!refDraw) {
+        preview.innerHTML = '<span class="muted">Aucun tirage disponible.</span>';
+        latestLabel.textContent = '';
+        return;
+      }
+
+      latestLabel.textContent = `Dernier tirage : ${state.draws[state.draws.length - 1].date} #${state.draws[state.draws.length - 1].slot}`;
+      preview.innerHTML = `
+        <div class="muted">Gagnants :</div>${formatBallsHTML(refDraw.gagnants)}
+        <div class="muted" style="margin-top:6px;">Machine :</div>${formatBallsHTML(refDraw.machine, 'machine')}
+      `;
+
+      const transCounts = computeTransitions(effectiveIndex, mode);
+      const radarAlerts = detectRadarPatterns();
+
+      // Score de convergence sur 1..90
+      const convergenceScores = [];
+      for (let n = 1; n <= 90; n++) {
+        let score = transCounts.get(n) || 0;
+        const reasons = [];
+        if ((transCounts.get(n) || 0) > 0) reasons.push(`T+1 (${transCounts.get(n)})`);
+
+        for (const al of radarAlerts) {
+          if (al.targets.includes(n)) {
+            score += 2;
+            reasons.push(al.type);
+          }
+        }
+
+        for (const sch of state.schemas || []) {
+          if (Array.isArray(sch.targets) && sch.targets.includes(n)) {
+            score += 3;
+            reasons.push('Schéma: ' + sch.title);
+          }
+        }
+
+        if (score > 0) {
+          convergenceScores.push({ num: n, score, reasons: [...new Set(reasons)] });
+        }
+      }
+
+      convergenceScores.sort((a, b) => b.score - a.score || a.num - b.num);
+      const topConv = convergenceScores.slice(0, 10);
+
+      document.getElementById('convergenceList').innerHTML = topConv.length
+        ? topConv.map(item => `
+          <div class="schema-item" style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <span class="ball target">${String(item.num).padStart(2, '0')}</span>
+              <div>
+                <strong>Score ${item.score}</strong>
+                <div class="muted">${item.reasons.join(' • ')}</div>
+              </div>
+            </div>
+          </div>
+        `).join('')
+        : '<span class="muted">Ajoutez davantage de tirages pour enrichir la convergence.</span>';
+
+      const topTrans = Array.from(transCounts.entries())
+        .filter(([, c]) => c > 0)
+        .sort((a, b) => b[1] - a[1] || a[0] - b[0])
+        .slice(0, 10);
+
+      document.getElementById('transitionsList').innerHTML = topTrans.length
+        ? topTrans.map(([num, cnt]) => `
+          <div class="schema-item" style="display:flex; justify-content:space-between; align-items:center;">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <span class="ball">${String(num).padStart(2, '0')}</span>
+              <span>Sorti <strong>${cnt}</strong> fois au tirage suivant</span>
+            </div>
+          </div>
+        `).join('')
+        : '<span class="muted">Aucune transition enregistrée pour ce filtre.</span>';
+
+      if (!document.getElementById('ticketPoolInput').value && topConv.length) {
+        document.getElementById('ticketPoolInput').value = topConv.slice(0, 8).map(x => x.num).join(', ');
+      }
+
+      renderRadarAlerts(radarAlerts);
+    }
+
+    function renderNumberSearch() {
+      const targetNum = Number(document.getElementById('searchNumberInput').value);
+      const ctx = document.getElementById('searchContextSelect').value;
+      const followersEl = document.getElementById('searchFollowersList');
+      const occEl = document.getElementById('searchOccurrencesList');
+
+      if (!targetNum || targetNum < 1 || targetNum > 90) {
+        followersEl.innerHTML = '<span class="muted">Entrez un numéro entre 1 et 90.</span>';
+        occEl.innerHTML = '';
+        return;
+      }
+
+      const followerMap = new Map();
+      const occurrences = [];
+
+      for (let i = 0; i < state.draws.length - 1; i++) {
+        const cur = state.draws[i];
+        const nxt = state.draws[i + 1];
+
+        const posG = (cur.gagnants || []).indexOf(targetNum);
+        const posM = (cur.machine || []).indexOf(targetNum);
+
+        let matched = false;
+        let where = '';
+        if (ctx === 'all' && (posG >= 0 || posM >= 0)) {
+          matched = true;
+          where = posG >= 0 ? `Gagnant P${posG + 1}` : `Machine P${posM + 1}`;
+        } else if (ctx === 'gagnants' && posG >= 0) {
+          matched = true;
+          where = `Gagnant P${posG + 1}`;
+        } else if (ctx === 'machine' && posM >= 0) {
+          matched = true;
+          where = `Machine P${posM + 1}`;
+        }
+
+        if (matched) {
+          occurrences.push({ cur, nxt, where });
+          for (const g of (nxt.gagnants || [])) {
+            followerMap.set(g, (followerMap.get(g) || 0) + 1);
+          }
+        }
+      }
+
+      const sortedFollowers = Array.from(followerMap.entries()).sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+      followersEl.innerHTML = sortedFollowers.length
+        ? `<p class="muted" style="margin-bottom:8px;">Après le <strong>${targetNum}</strong> (${occurrences.length} occurrence(s) suivie(s) d'un tirage) :</p>` +
+          sortedFollowers.map(([num, cnt]) => `
+            <div class="schema-item" style="display:flex; justify-content:space-between; align-items:center;">
+              <div style="display:flex; align-items:center; gap:10px;">
+                <span class="ball">${String(num).padStart(2, '0')}</span>
+                <span><strong>${cnt}</strong> sortie(s) au tirage suivant</span>
+              </div>
+              <span class="muted">${occurrences.length ? Math.round((cnt / occurrences.length) * 100) : 0}%</span>
+            </div>
+          `).join('')
+        : `<span class="muted">Aucune sortie suivante trouvée pour le numéro ${targetNum} avec ce filtre.</span>`;
+
+      occEl.innerHTML = occurrences.length
+        ? occurrences.slice().reverse().slice(0, 20).map(o => `
+          <div class="schema-item">
+            <div><strong>${o.cur.date} • #${o.cur.slot}</strong> <span class="pill">${o.where}</span></div>
+            <div class="muted" style="margin-top:4px;">Suivant (${o.nxt.date} #${o.nxt.slot}) Gagnants : <strong>${(o.nxt.gagnants || []).join(' - ')}</strong></div>
+          </div>
+        `).join('')
+        : '<span class="muted">Aucune occurrence dans l\'historique.</span>';
+    }
+
+    function renderRadarAlerts(alerts) {
+      const list = document.getElementById('autoRadarList');
+      if (!alerts || !alerts.length) {
+        list.innerHTML = '<span class="muted">Aucun schéma particulier détecté sur les derniers tirages.</span>';
+        return;
+      }
+      list.innerHTML = alerts.map(a => `
+        <div class="alert-box">
+          <strong>[${a.type}] ${a.title}</strong>
+          <div style="margin-top:4px;">${a.detail}</div>
+          <div style="margin-top:6px;">${formatBallsHTML(a.targets, 'target')}</div>
+        </div>
+      `).join('');
+    }
+
+    function setBrushColor(color) {
+      state.canvasColor = color;
+      showToast('Couleur du stylo mise à jour.');
+    }
+
+    function clearSchemaCanvas() {
+      const canvas = document.getElementById('schemaCanvas');
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function loadSchemaCanvasImage(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.getElementById('schemaCanvas');
+          const ctx = canvas.getContext('2d');
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          const scale = Math.min(canvas.width / img.width, canvas.height / img.height);
+          const w = img.width * scale;
+          const h = img.height * scale;
+          ctx.drawImage(img, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    (function initCanvasEvents() {
+      const canvas = document.getElementById('schemaCanvas');
+      const ctx = canvas.getContext('2d');
+
+      function getPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return {
+          x: ((clientX - rect.left) / rect.width) * canvas.width,
+          y: ((clientY - rect.top) / rect.height) * canvas.height
+        };
+      }
+
+      function startDraw(e) {
+        e.preventDefault();
+        state.drawing = true;
+        const pos = getPos(e);
+        ctx.beginPath();
+        ctx.moveTo(pos.x, pos.y);
+      }
+
+      function moveDraw(e) {
+        if (!state.drawing) return;
+        e.preventDefault();
+        const pos = getPos(e);
+        ctx.strokeStyle = state.canvasColor;
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.lineTo(pos.x, pos.y);
+        ctx.stroke();
+      }
+
+      function endDraw() {
+        state.drawing = false;
+      }
+
+      canvas.addEventListener('mousedown', startDraw);
+      canvas.addEventListener('mousemove', moveDraw);
+      window.addEventListener('mouseup', endDraw);
+      canvas.addEventListener('touchstart', startDraw, { passive: false });
+      canvas.addEventListener('touchmove', moveDraw, { passive: false });
+      window.addEventListener('touchend', endDraw);
+    })();
+
+    function backtestSchema(schema) {
+      const triggers = schema.triggers || [];
+      const targets = schema.targets || [];
+      if (!triggers.length || !targets.length || state.draws.length < 2) {
+        return { hits: 0, total: 0, rate: 0 };
+      }
+      let total = 0;
+      let hits = 0;
+      for (let i = 0; i < state.draws.length - 1; i++) {
+        const g = state.draws[i].gagnants || [];
+        const nxtG = state.draws[i + 1].gagnants || [];
+        if (triggers.some(t => g.includes(t))) {
+          total += 1;
+          if (targets.some(tg => nxtG.includes(tg))) hits += 1;
+        }
+      }
+      return { hits, total, rate: total ? Math.round((hits / total) * 100) : 0 };
+    }
+
+    async function saveCustomSchema() {
+      const title = document.getElementById('schemaTitle').value.trim();
+      const triggers = parseNumberList(document.getElementById('schemaTriggerNums').value) || [];
+      const targets = parseNumberList(document.getElementById('schemaTargetNums').value) || [];
+      const note = document.getElementById('schemaNote').value.trim();
+      const canvas = document.getElementById('schemaCanvas');
+      const drawingDataUrl = canvas.toDataURL('image/png');
+
+      if (!title) return showToast('Donnez un nom au schéma.', true);
+
+      const schema = {
+        id: 'sch_' + Date.now(),
+        title,
+        triggers,
+        targets,
+        note,
+        drawingDataUrl
+      };
+
+      try {
+        const res = await fetch('/api/schemas', {
+          method: 'POST',
+          headers: adminHeaders(),
+          body: JSON.stringify({ schema })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          if (res.status === 401) toggleAdminModal();
+          return showToast(data.error || 'Erreur enregistrement schéma.', true);
+        }
+        document.getElementById('schemaTitle').value = '';
+        document.getElementById('schemaTriggerNums').value = '';
+        document.getElementById('schemaTargetNums').value = '';
+        document.getElementById('schemaNote').value = '';
+        clearSchemaCanvas();
+        showToast('Nouveau schéma enregistré et intégré au moteur.');
+        await loadServerData();
+      } catch (_) {
+        showToast('Erreur réseau.', true);
+      }
+    }
+
+    async function deleteSchema(id) {
+      try {
+        const res = await fetch('/api/schemas/' + encodeURIComponent(id), {
+          method: 'DELETE',
+          headers: adminHeaders()
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          if (res.status === 401) toggleAdminModal();
+          return showToast(data.error || 'Suppression refusée.', true);
+        }
+        showToast('Schéma supprimé.');
+        await loadServerData();
+      } catch (_) {
+        showToast('Erreur suppression.', true);
+      }
+    }
+
+    function renderCustomSchemas() {
+      const list = document.getElementById('customSchemasList');
+      if (!state.schemas.length) {
+        list.innerHTML = '<span class="muted">Aucun schéma personnalisé enregistré pour le moment.</span>';
+        return;
+      }
+      list.innerHTML = state.schemas.map(s => {
+        const bt = backtestSchema(s);
+        return `
+          <div class="schema-item">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <strong>${s.title}</strong>
+              <span class="pill ok">Backtest : ${bt.hits}/${bt.total} (${bt.rate}%)</span>
+            </div>
+            ${s.note ? `<p class="muted" style="margin-top:6px;">${s.note}</p>` : ''}
+            <div class="muted" style="margin-top:6px;">Déclencheurs : ${(s.triggers || []).join(', ') || '-'} • Cibles : ${(s.targets || []).join(', ') || '-'}</div>
+            ${s.drawingDataUrl ? `<img src="${s.drawingDataUrl}" alt="Schéma" style="max-width:100%; max-height:220px; border-radius:8px; margin-top:8px; border:1px solid var(--border);" />` : ''}
+            <div class="btn-row">
+              <button class="btn sm danger" onclick="deleteSchema('${s.id}')">Supprimer</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function fillPoolFromConvergence() {
+      const mode = document.getElementById('modeSelect').value;
+      const selId = document.getElementById('refDrawSelect').value;
+      const idx = state.draws.findIndex(d => d.id === selId);
+      const counts = computeTransitions(idx >= 0 ? idx : state.draws.length - 1, mode);
+      const top = Array.from(counts.entries()).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 8).map(([n]) => n);
+      document.getElementById('ticketPoolInput').value = top.join(', ');
+      generateTickets();
+    }
+
+    function generateTickets() {
+      const pool = parseNumberList(document.getElementById('ticketPoolInput').value) || [];
+      const size = Number(document.getElementById('ticketSizeSelect').value);
+      const out = document.getElementById('ticketsOutput');
+
+      if (pool.length < size) {
+        out.innerHTML = `<span class="muted">Entrez au moins ${size} numéros dans la base.</span>`;
+        return;
+      }
+
+      const combos = [];
+      function combine(start, current) {
+        if (current.length === size) {
+          combos.push([...current]);
+          return;
+        }
+        if (combos.length >= 12) return;
+        for (let i = start; i < pool.length; i++) {
+          current.push(pool[i]);
+          combine(i + 1, current);
+          current.pop();
+        }
+      }
+      combine(0, []);
+
+      out.innerHTML = combos.map(c => {
+        const evenCount = c.filter(n => n % 2 === 0).length;
+        const sum = c.reduce((acc, v) => acc + v, 0);
+        return `
+          <div class="schema-item" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div>${formatBallsHTML(c)}</div>
+            <span class="muted">Pairs: ${evenCount}/${c.length} • Somme: ${sum}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function savePredictionEntry() {
+      const date = document.getElementById('predTargetDate').value || new Date().toISOString().slice(0, 10);
+      const slot = Number(document.getElementById('predTargetSlot').value);
+      const numbers = parseNumberList(document.getElementById('predNumbersInput').value) || [];
+      if (!numbers.length) return showToast('Entrez au moins un numéro pronostiqué.', true);
+
+      try {
+        const res = await fetch('/api/predictions', {
+          method: 'POST',
+          headers: adminHeaders(),
+          body: JSON.stringify({ prediction: { id: 'pred_' + Date.now(), date, slot, numbers } })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          if (res.status === 401) toggleAdminModal();
+          return showToast(data.error || 'Erreur enregistrement pronostic.', true);
+        }
+        document.getElementById('predNumbersInput').value = '';
+        showToast('Pronostic enregistré.');
+        await loadServerData();
+      } catch (_) {
+        showToast('Erreur réseau.', true);
+      }
+    }
+
+    function renderPredictionsJournal() {
+      const el = document.getElementById('predictionsJournalList');
+      if (!state.predictions.length) {
+        el.innerHTML = '<span class="muted">Aucun pronostic enregistré.</span>';
+        return;
+      }
+      el.innerHTML = state.predictions.map(p => {
+        const matchingDraw = state.draws.find(d => d.date === p.date && Number(d.slot) === Number(p.slot));
+        let hitsHtml = '<span class="muted">En attente du résultat</span>';
+        if (matchingDraw) {
+          const gHits = (p.numbers || []).filter(n => (matchingDraw.gagnants || []).includes(n));
+          const mHits = (p.numbers || []).filter(n => (matchingDraw.machine || []).includes(n));
+          hitsHtml = `<span class="pill ok">Gagnants touchés : ${gHits.length} (${gHits.join(', ') || 'aucun'})</span> <span class="pill">Machine : ${mHits.length}</span>`;
+        }
+        return `
+          <div class="schema-item">
+            <div><strong>${p.date} • Créneau #${p.slot}</strong></div>
+            <div class="muted" style="margin:4px 0;">Joués : ${(p.numbers || []).join(' - ')}</div>
+            <div>${hitsHtml}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderHistoryTable() {
+      const q = (document.getElementById('historyFilterInput').value || '').trim().toLowerCase();
+      const tbody = document.getElementById('historyTableBody');
+      const filtered = state.draws.filter(d => {
+        if (!q) return true;
+        const hay = `${d.date} #${d.slot} ${d.label} ${(d.gagnants || []).join(' ')} ${(d.machine || []).join(' ')}`.toLowerCase();
+        return hay.includes(q);
+      });
+
+      tbody.innerHTML = filtered.slice().reverse().map(d => `
+        <tr>
+          <td>${d.date}</td>
+          <td>#${d.slot} (${SLOT_HOURS[d.slot] || ''})</td>
+          <td>${d.label || ''}</td>
+          <td><strong>${(d.gagnants || []).join(' - ')}</strong></td>
+          <td class="muted">${(d.machine || []).length ? d.machine.join(' - ') : '-'}</td>
+          <td><button class="btn sm danger" onclick="deleteDraw('${d.id}')">Suppr.</button></td>
+        </tr>
+      `).join('');
+    }
+
+    function exportBackupJSON() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        draws: state.draws,
+        schemas: state.schemas,
+        predictions: state.predictions
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `lotopro-590-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Sauvegarde JSON téléchargée.');
+    }
+
+    async function importBackupJSON(event, mode) {
+      const file = event.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const payload = JSON.parse(text);
+        const res = await fetch('/api/import', {
+          method: 'POST',
+          headers: adminHeaders(),
+          body: JSON.stringify({ payload, mode })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          if (res.status === 401) toggleAdminModal();
+          return showToast(data.error || 'Import JSON refusé.', true);
+        }
+        showToast(`Import JSON (${mode}) réussi : ${data.totalDraws} tirages.`);
+        await loadServerData();
+      } catch (_) {
+        showToast('Fichier JSON invalide.', true);
+      } finally {
+        event.target.value = '';
+      }
+    }
+
+    document.getElementById('manualDate').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('predTargetDate').value = new Date().toISOString().slice(0, 10);
+    loadServerData();
+  </script>
+</body>
+</html>
