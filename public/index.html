@@ -879,9 +879,9 @@
         img.onload = () => {
           try {
             const sx = 0;
-            const sy = Math.floor(img.height * 0.08);
-            const sw = Math.floor(img.width * 0.65);
-            const sh = Math.floor(img.height * 0.16);
+            const sy = Math.floor(img.height * 0.06);
+            const sw = Math.floor(img.width * 0.72);
+            const sh = Math.floor(img.height * 0.18);
 
             const canvas = document.createElement('canvas');
             const scale = 2.5;
@@ -917,21 +917,27 @@
       });
     }
 
-    async function detectDateFromImageFile(file, inheritedDate, fallbackDate) {
+    async function detectDateFromImageFile(file, batchDate, fallbackDate) {
       const base = /^\d{4}-\d{2}-\d{2}$/.test(String(fallbackDate || ''))
         ? String(fallbackDate)
         : new Date().toISOString().slice(0, 10);
-      const inherit = /^\d{4}-\d{2}-\d{2}$/.test(String(inheritedDate || ''))
-        ? String(inheritedDate)
+      const lockedBatchDate = /^\d{4}-\d{2}-\d{2}$/.test(String(batchDate || ''))
+        ? String(batchDate)
         : null;
 
+      // Si une date est déjà verrouillée pour le lot et que l'image suivante n'a pas de date,
+      // elle doit toujours rester sur la même date de la journée.
       let fullText = '';
       try {
         const fullOut = await Tesseract.recognize(file, 'fra');
         fullText = fullOut.data.text || '';
-        const foundFull = extractDateFromOcrText(fullText, inherit || base);
+        const foundFull = extractDateFromOcrText(fullText, lockedBatchDate || base);
         if (foundFull) {
-          return { date: foundFull, rawHint: foundFull, isContinuation: false };
+          return {
+            date: lockedBatchDate || foundFull,
+            rawHint: lockedBatchDate ? `Suite du ${lockedBatchDate}` : foundFull,
+            isContinuation: Boolean(lockedBatchDate)
+          };
         }
       } catch (_) {}
 
@@ -940,15 +946,19 @@
         try {
           const cropOut = await Tesseract.recognize(cropCanvas, 'fra');
           const cropText = (cropOut.data.text || '').trim();
-          const foundCrop = extractDateFromOcrText(cropText, inherit || base);
+          const foundCrop = extractDateFromOcrText(cropText, lockedBatchDate || base);
           if (foundCrop) {
-            return { date: foundCrop, rawHint: `${cropText} -> ${foundCrop}`, isContinuation: false };
+            return {
+              date: lockedBatchDate || foundCrop,
+              rawHint: lockedBatchDate ? `Suite du ${lockedBatchDate}` : `${cropText} -> ${foundCrop}`,
+              isContinuation: Boolean(lockedBatchDate)
+            };
           }
         } catch (_) {}
       }
 
-      if (inherit) {
-        return { date: inherit, rawHint: `Suite du ${inherit}`, isContinuation: true };
+      if (lockedBatchDate) {
+        return { date: lockedBatchDate, rawHint: `Suite du ${lockedBatchDate}`, isContinuation: true };
       }
 
       return { date: base, rawHint: `Date absente -> repli ${base}`, isContinuation: false };
@@ -1402,7 +1412,7 @@
       prev.innerHTML = '';
       const extractedDraws = [];
       const detectedHints = [];
-      let inheritedDate = null;
+      let batchDate = null;
       const slotCounterByDate = new Map();
 
       for (const d of state.draws) {
@@ -1412,9 +1422,11 @@
 
       for (let i = 0; i < files.length; i++) {
         st.textContent = `Analyse image ${i + 1}/${files.length}...`;
-        const dateInfo = await detectDateFromImageFile(files[i], inheritedDate, fallbackDate);
+        const dateInfo = await detectDateFromImageFile(files[i], batchDate, fallbackDate);
         const imageDate = dateInfo.date;
-        inheritedDate = imageDate;
+        if (!batchDate) {
+          batchDate = imageDate;
+        }
         detectedHints.push(`Image ${i + 1}: ${dateInfo.rawHint}`);
 
         const currentSlotBase = (slotCounterByDate.get(imageDate) || 0) + 1;
@@ -1435,6 +1447,7 @@
             });
             const aiData = await aiRes.json();
             if (aiRes.ok && Array.isArray(aiData.draws) && aiData.draws.length) {
+              // Force la date verrouillée du lot pour éviter toute dérive sur les images suivantes
               imageDraws = aiData.draws.map((d, idx) => ({
                 ...d,
                 date: imageDate,
