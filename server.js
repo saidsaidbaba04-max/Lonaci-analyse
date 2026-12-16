@@ -1,4 +1,7 @@
-require('dotenv').config();
+try {
+  require('dotenv').config();
+} catch (_) {}
+
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
@@ -64,9 +67,11 @@ function todayISO() {
   return new Date().toISOString().slice(0, 10);
 }
 
-function normalizeDateStr(d) {
+function normalizeDateStr(d, fallbackDate = todayISO()) {
   const s = String(d || '').trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const fb = String(fallbackDate || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(fb)) return fb;
   return todayISO();
 }
 
@@ -96,8 +101,9 @@ function cleanNumList(arr, maxLen = 8) {
   return out;
 }
 
-function drawUniqueKey(d) {
-  const dt = normalizeDateStr(d.date);
+// Clé de doublon : date + 5 gagnants triés (jamais le nom du jeu)
+function drawUniqueKey(d, fallbackDate = todayISO()) {
+  const dt = normalizeDateStr(d.date, fallbackDate);
   const gag = cleanFiveNums(d.gagnants).slice().sort((a, b) => a - b).join('-');
   return `${dt}__${gag}`;
 }
@@ -268,7 +274,15 @@ app.post('/api/draws', requireAdminPin, async (req, res) => {
     const body = req.body || {};
     const rawList = Array.isArray(body.draws) ? body.draws : [body];
     const current = await getFullState();
-    const existingKeys = new Set(current.draws.map(drawUniqueKey));
+    const existingKeys = new Set(current.draws.map(d => drawUniqueKey(d)));
+
+    let batchDate = null;
+    for (const raw of rawList) {
+      if (raw && /^\d{4}-\d{2}-\d{2}$/.test(String(raw.date || '').trim())) {
+        batchDate = String(raw.date).trim();
+        break;
+      }
+    }
 
     const toAdd = [];
     let duplicatesSkipped = 0;
@@ -278,7 +292,7 @@ app.post('/api/draws', requireAdminPin, async (req, res) => {
       if (gagnants.length !== 5) continue;
 
       const machine = cleanFiveNums(raw.machine);
-      const date = normalizeDateStr(raw.date);
+      const date = normalizeDateStr(raw.date, batchDate || todayISO());
       const sameDayCount =
         current.draws.filter(d => d.date === date).length +
         toAdd.filter(d => d.date === date).length;
@@ -293,7 +307,7 @@ app.post('/api/draws', requireAdminPin, async (req, res) => {
         createdAt: new Date().toISOString()
       };
 
-      const key = drawUniqueKey(item);
+      const key = drawUniqueKey(item, date);
       if (existingKeys.has(key)) {
         duplicatesSkipped++;
         continue;
@@ -433,7 +447,7 @@ Réponds uniquement en JSON valide :
     const draws = Array.isArray(parsed.draws)
       ? parsed.draws
           .map((d, idx) => ({
-            date: normalizeDateStr(d.date || safeFallback),
+            date: normalizeDateStr(d.date || safeFallback, safeFallback),
             slot: idx + 1,
             label: String(d.label || `Tirage #${idx + 1}`).trim(),
             gagnants: cleanFiveNums(d.gagnants),
