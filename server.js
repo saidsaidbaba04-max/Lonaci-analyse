@@ -27,6 +27,16 @@ const DB_FILE = path.join(DATA_DIR, 'lotopro_db.json');
 app.use(express.json({ limit: '15mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
+const DEFAULT_DAILY_PRONO = {
+  title: 'Pronostic Yann jeux 10h',
+  date: new Date().toISOString().slice(0, 10),
+  slotLabel: 'Jeu 10h',
+  twoSur: '10-40',
+  perm: '10-40-20-50',
+  note: '',
+  updatedAt: new Date().toISOString()
+};
+
 const INITIAL_DATA = {
   draws: [
     { id: '2026-12-14_1', date: '2026-12-14', slot: 1, label: 'Digital Reveil 7h', gagnants: [38, 27, 45, 14, 36], machine: [67, 73, 68, 54, 62] },
@@ -42,6 +52,7 @@ const INITIAL_DATA = {
   ],
   schemas: [],
   predictions: [],
+  dailyProno: { ...DEFAULT_DAILY_PRONO },
   updatedAt: new Date().toISOString()
 };
 
@@ -51,6 +62,7 @@ const StoreSchema = new mongoose.Schema(
     draws: { type: Array, default: [] },
     schemas: { type: Array, default: [] },
     predictions: { type: Array, default: [] },
+    dailyProno: { type: Object, default: () => ({ ...DEFAULT_DAILY_PRONO }) },
     updatedAt: { type: String, default: () => new Date().toISOString() }
   },
   { minimize: false }
@@ -80,12 +92,29 @@ async function initDatabase() {
           seed = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
         } catch (_) {}
       }
-      await StoreModel.create({ key: 'main', ...seed, updatedAt: new Date().toISOString() });
+      await StoreModel.create({
+        key: 'main',
+        ...normalizePayload(seed),
+        updatedAt: new Date().toISOString()
+      });
     }
   } catch (err) {
     console.error('Erreur connexion MongoDB, repli fichier local :', err.message);
     useMongo = false;
   }
+}
+
+function normalizeDailyProno(raw) {
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_DAILY_PRONO };
+  return {
+    title: String(raw.title || DEFAULT_DAILY_PRONO.title),
+    date: String(raw.date || DEFAULT_DAILY_PRONO.date),
+    slotLabel: String(raw.slotLabel || DEFAULT_DAILY_PRONO.slotLabel),
+    twoSur: String(raw.twoSur ?? DEFAULT_DAILY_PRONO.twoSur),
+    perm: String(raw.perm ?? DEFAULT_DAILY_PRONO.perm),
+    note: String(raw.note ?? ''),
+    updatedAt: raw.updatedAt || new Date().toISOString()
+  };
 }
 
 function normalizePayload(raw) {
@@ -95,6 +124,7 @@ function normalizePayload(raw) {
     draws,
     schemas: Array.isArray(raw?.schemas) ? raw.schemas : [],
     predictions: Array.isArray(raw?.predictions) ? raw.predictions : [],
+    dailyProno: normalizeDailyProno(raw?.dailyProno),
     updatedAt: raw?.updatedAt || new Date().toISOString()
   };
 }
@@ -133,6 +163,7 @@ async function writeDB(db) {
           draws: clean.draws,
           schemas: clean.schemas,
           predictions: clean.predictions,
+          dailyProno: clean.dailyProno,
           updatedAt: clean.updatedAt
         }
       },
@@ -184,6 +215,25 @@ app.get('/api/data', async (req, res) => {
     });
   } catch (err) {
     res.status(500).json({ error: 'Erreur lecture des données.' });
+  }
+});
+
+app.post('/api/prono', requireAdmin, async (req, res) => {
+  try {
+    const incoming = req.body?.dailyProno || req.body?.prono || req.body;
+    if (!incoming || typeof incoming !== 'object') {
+      return res.status(400).json({ error: 'Pronostic invalide.' });
+    }
+    const db = await readDB();
+    db.dailyProno = normalizeDailyProno({
+      ...db.dailyProno,
+      ...incoming,
+      updatedAt: new Date().toISOString()
+    });
+    const saved = await writeDB(db);
+    res.json({ ok: true, dailyProno: saved.dailyProno, updatedAt: saved.updatedAt });
+  } catch (err) {
+    res.status(500).json({ error: 'Erreur enregistrement du pronostic du jour.' });
   }
 });
 
@@ -281,6 +331,7 @@ app.post('/api/import', requireAdmin, async (req, res) => {
       db.draws = payload.draws;
       db.schemas = Array.isArray(payload.schemas) ? payload.schemas : [];
       db.predictions = Array.isArray(payload.predictions) ? payload.predictions : [];
+      if (payload.dailyProno) db.dailyProno = normalizeDailyProno(payload.dailyProno);
     } else {
       const drawMap = new Map(db.draws.map(d => [`${d.date}_${d.slot}`, d]));
       payload.draws.forEach(d => drawMap.set(`${d.date}_${d.slot}`, d));
@@ -293,6 +344,8 @@ app.post('/api/import', requireAdmin, async (req, res) => {
       const predMap = new Map(db.predictions.map(p => [p.id, p]));
       (payload.predictions || []).forEach(p => predMap.set(p.id, p));
       db.predictions = Array.from(predMap.values());
+
+      if (payload.dailyProno) db.dailyProno = normalizeDailyProno(payload.dailyProno);
     }
 
     const saved = await writeDB(db);
