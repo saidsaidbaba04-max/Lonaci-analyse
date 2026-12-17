@@ -243,6 +243,22 @@
       margin-top: 10px;
     }
 
+    .batch-date-bar {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-top: 10px;
+    }
+
+    .batch-date-bar > div {
+      flex: 1 1 180px;
+    }
+
     .draft-row {
       background: rgba(7, 14, 24, 0.65);
       border: 1px solid var(--border);
@@ -355,9 +371,9 @@
       gap: 12px;
     }
 
-    .grid-4 {
+    .grid-3 {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
       gap: 8px;
     }
 
@@ -547,7 +563,7 @@
 
           <!-- OPTION COPIER-COLLER -->
           <div id="panelUpdatePaste">
-            <label for="pasteDefaultDate">Date par défaut (utilisée si aucune date n'est écrite dans le texte collé)</label>
+            <label for="pasteDefaultDate">Date par défaut pour tout le collage</label>
             <input id="pasteDefaultDate" type="date" />
 
             <label for="pasteSourceIndex">Numéro de bloc / image (la 2e image/bloc est la suite de la 1re)</label>
@@ -558,7 +574,7 @@
               <option value="4">Bloc / Image 4 (suite de l'image 3)</option>
             </select>
 
-            <label for="pasteRawText">Collez ici les tirages (dates, jeux, gagnants, machine)</label>
+            <label for="pasteRawText">Collez ici les tirages (jeux, gagnants, machine)</label>
             <textarea id="pasteRawText" style="min-height:130px;" placeholder="Exemple :
 Mercredi 15/12 — Digital Reveil 7h
 Gagnants : 60 - 6 - 5 - 37 - 35
@@ -580,7 +596,7 @@ Machine : 11 - 81 - 62 - 73 - 8"></textarea>
           <div id="panelUpdateImage" style="display:none;">
             <label for="updateImgFiles">Captures de la liste qui défile (la 2e image est la suite de la 1re — ordre d'envoi respecté ; chaque image est lue de bas en haut)</label>
             <input id="updateImgFiles" type="file" accept="image/*" multiple />
-            <label for="updateImgDate">Date de repli (si aucune capture n'affiche de date)</label>
+            <label for="updateImgDate">Date commune appliquée aux captures (modifiable dans l'aperçu)</label>
             <input id="updateImgDate" type="date" />
             <button class="btn blue" onclick="validateAndUpdateFromImage()">Extraire &amp; préparer l'aperçu modifiable</button>
             <div id="updateImgStatus" class="muted" style="margin-top:8px;"></div>
@@ -696,6 +712,7 @@ Machine : 11 - 81 - 62 - 73 - 8"></textarea>
       lastSchemaSuggestion: null,
       anticipatedNumbers: [],
       pendingDraftDraws: [],
+      batchDate: new Date().toISOString().slice(0, 10),
       activeDraftTarget: 'paste'
     };
 
@@ -981,13 +998,11 @@ Machine : 11 - 81 - 62 - 73 - 8"></textarea>
       const lower = cleaned.toLowerCase();
       if (lower.includes('gagnant') || lower.includes('machine')) return '';
 
-      // Ex: "Mercredi 15/12 — Digital Reveil 7h" ou "2026-12-15 - Soleil"
       const dashSplit = cleaned.match(/^.+?(?:—|–|\s-\s|\|)\s*(.+)$/);
       if (dashSplit && dashSplit[1] && dashSplit[1].trim().length >= 2) {
         return dashSplit[1].trim().slice(0, 35);
       }
 
-      // Si la ligne ne contient pas de date explicite et pas de liste de numéros de tirage
       if (!lineDate) {
         const nums = parseNums(cleaned);
         if (
@@ -1231,13 +1246,16 @@ Machine : 11 - 81 - 62 - 73 - 8"></textarea>
         return;
       }
 
+      const detectedDate = (parsed[0] && parsed[0].date) || defaultDate;
+      state.batchDate = detectedDate;
+
       const seenDraftKeys = new Set();
       const assembled = [];
       let orderCounter = 1;
 
       for (const item of parsed) {
         const candidate = {
-          date: item.date || defaultDate,
+          date: detectedDate,
           sourceImageIndex: sourceIndex,
           label: item.label || `Tirage #${orderCounter}`,
           gagnants: item.gagnants.slice(0, 5),
@@ -1255,7 +1273,7 @@ Machine : 11 - 81 - 62 - 73 - 8"></textarea>
       }
 
       state.pendingDraftDraws = assembled;
-      st.textContent = `${assembled.length} tirage(s) extrait(s) avec leurs noms de jeux (Bloc/Image ${sourceIndex}) — vérifiez l'aperçu puis confirmez.`;
+      st.textContent = `${assembled.length} tirage(s) extrait(s) pour la date commune ${detectedDate} — vérifiez puis confirmez.`;
       renderEditableDraftPreview();
     }
 
@@ -1622,21 +1640,22 @@ Machine : 11 - 81 - 62 - 73 - 8"></textarea>
     }
 
     function syncDraftInputsToState() {
+      const batchInput = document.getElementById('batchCommonDateInput');
+      if (batchInput && /^\d{4}-\d{2}-\d{2}$/.test(batchInput.value.trim())) {
+        state.batchDate = batchInput.value.trim();
+      }
+
       const rows = Array.from(document.querySelectorAll('[data-draft-id]'));
       const mapByTempId = new Map();
       for (const item of state.pendingDraftDraws) {
-        mapByTempId.set(item.tempId, { ...item });
+        mapByTempId.set(item.tempId, { ...item, date: state.batchDate });
       }
       for (const el of rows) {
         const tempId = el.getAttribute('data-draft-id');
         const field = el.getAttribute('data-field');
         const rec = mapByTempId.get(tempId);
         if (!rec) continue;
-        if (field === 'date') {
-          if (/^\d{4}-\d{2}-\d{2}$/.test(el.value.trim())) {
-            rec.date = el.value.trim();
-          }
-        } else if (field === 'label') {
+        if (field === 'label') {
           rec.label = el.value.trim() || `Tirage #${rec.orderIndex}`;
         } else if (field === 'gagnants') {
           rec.gagnants = parseNums(el.value).slice(0, 5);
@@ -1645,6 +1664,17 @@ Machine : 11 - 81 - 62 - 73 - 8"></textarea>
         }
       }
       state.pendingDraftDraws = Array.from(mapByTempId.values());
+    }
+
+    function applyCommonDateToBatch() {
+      const batchInput = document.getElementById('batchCommonDateInput');
+      if (!batchInput || !/^\d{4}-\d{2}-\d{2}$/.test(batchInput.value.trim())) {
+        return showToast('Choisissez une date valide.', true);
+      }
+      state.batchDate = batchInput.value.trim();
+      syncDraftInputsToState();
+      renderEditableDraftPreview();
+      showToast(`Date ${state.batchDate} appliquée à tous les tirages du lot.`);
     }
 
     function removeDraftRow(tempId) {
@@ -1664,8 +1694,14 @@ Machine : 11 - 81 - 62 - 73 - 8"></textarea>
 
       prev.innerHTML = `
         <div class="insight-box">
-          <div class="kicker">APERÇU MODIFIABLE AVANT ENREGISTREMENT (${items.length} TIRAGES) — IMAGE 2 = SUITE DE L'IMAGE 1</div>
-          <div class="muted" style="margin-top:4px;">La 2e image est traitée comme la suite de la 1re (et ainsi de suite) : ordre d'assemblage conservé, avec date et nom de jeu vérifiables et modifiables.</div>
+          <div class="kicker">APERÇU MODIFIABLE (${items.length} TIRAGES) — DATE COMMUNE POUR TOUT LE LOT</div>
+          <div class="batch-date-bar">
+            <div>
+              <label for="batchCommonDateInput" style="margin-top:0;">Date unique pour tous les tirages ci-dessous</label>
+              <input id="batchCommonDateInput" type="date" value="${escapeHtml(state.batchDate)}" />
+            </div>
+            <button type="button" class="btn blue" style="margin-top:0;" onclick="applyCommonDateToBatch()">Appliquer à tous</button>
+          </div>
           ${items.map((d) => {
             const srcLabel = d.sourceImageIndex > 1
               ? `Image ${d.sourceImageIndex} (suite de l'image ${d.sourceImageIndex - 1})`
@@ -1673,14 +1709,10 @@ Machine : 11 - 81 - 62 - 73 - 8"></textarea>
             return `
             <div class="draft-row">
               <div class="draft-row-top">
-                <span class="muted" style="font-weight:700;">#${d.orderIndex} • Source : ${escapeHtml(srcLabel)}</span>
+                <span class="muted" style="font-weight:700;">#${d.orderIndex} • ${escapeHtml(srcLabel)}</span>
                 <button type="button" class="btn danger" onclick="removeDraftRow('${d.tempId}')">Supprimer</button>
               </div>
-              <div class="grid-4">
-                <div>
-                  <label>Date</label>
-                  <input type="date" data-draft-id="${d.tempId}" data-field="date" value="${escapeHtml(d.date || '')}" />
-                </div>
+              <div class="grid-3">
                 <div>
                   <label>Jeu</label>
                   <input type="text" data-draft-id="${d.tempId}" data-field="label" value="${escapeHtml(d.label || '')}" />
@@ -1719,12 +1751,17 @@ Machine : 11 - 81 - 62 - 73 - 8"></textarea>
       if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
       syncDraftInputsToState();
 
+      const chosenDate = state.batchDate;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(chosenDate || ''))) {
+        return showToast('Choisissez une date valide pour le lot.', true);
+      }
+
       const orderedAssembled = [...state.pendingDraftDraws]
         .sort((a, b) => a.orderIndex - b.orderIndex)
-        .filter(r => r.gagnants && r.gagnants.length === 5 && /^\d{4}-\d{2}-\d{2}$/.test(String(r.date || '')));
+        .filter(r => r.gagnants && r.gagnants.length === 5);
 
       if (!orderedAssembled.length) {
-        return showToast('Chaque tirage doit avoir une date valide et 5 numéros Gagnants.', true);
+        return showToast('Chaque tirage doit avoir 5 numéros Gagnants.', true);
       }
 
       const slotCounterByDate = new Map();
@@ -1734,13 +1771,12 @@ Machine : 11 - 81 - 62 - 73 - 8"></textarea>
       }
 
       const preparedDraws = orderedAssembled.map((r, idx) => {
-        const dt = String(r.date).trim();
-        const nextSlot = (slotCounterByDate.get(dt) || 0) + 1;
-        slotCounterByDate.set(dt, nextSlot);
+        const nextSlot = (slotCounterByDate.get(chosenDate) || 0) + 1;
+        slotCounterByDate.set(chosenDate, nextSlot);
 
         return normalizeDrawRecord({
           id: `draw_${Date.now()}_${idx + 1}`,
-          date: dt,
+          date: chosenDate,
           slot: nextSlot,
           label: r.label,
           gagnants: r.gagnants,
@@ -1801,10 +1837,10 @@ Machine : 11 - 81 - 62 - 73 - 8"></textarea>
 
       const summaryHtml = `
         <div class="insight-box">
-          <div class="kicker">ENREGISTRÉ (${addedCount} TIRAGE(S) — HTTP ${resStatus} • ${escapeHtml(dbMode.toUpperCase())})</div>
+          <div class="kicker">ENREGISTRÉ (${addedCount} TIRAGE(S) — DATE : ${escapeHtml(chosenDate)} • HTTP ${resStatus} • ${escapeHtml(dbMode.toUpperCase())})</div>
           ${uniqueNewDraws.map(d => `
             <div style="margin-top:6px; padding-bottom:6px; border-bottom:1px solid var(--border);">
-              <div><strong>#${d.slot} — ${escapeHtml(d.label)}</strong> <span class="muted">(${escapeHtml(d.date)})</span></div>
+              <div><strong>#${d.slot} — ${escapeHtml(d.label)}</strong></div>
               <div style="font-size:13px; color:#34d399; font-weight:700;">Gagnants : ${formatNumsDash(d.gagnants)}</div>
               <div style="font-size:13px; color:#60a5fa; font-weight:700;">Machine : ${formatNumsDash(d.machine)}</div>
             </div>
@@ -1818,7 +1854,7 @@ Machine : 11 - 81 - 62 - 73 - 8"></textarea>
 
       getDraftPreviewContainer().innerHTML = summaryHtml;
 
-      const statusMsg = `${uniqueNewDraws.length} tirage(s) ajouté(s)${trueDuplicates.length ? ` (${trueDuplicates.length} doublon(s) ignoré(s))` : ''}.`;
+      const statusMsg = `${uniqueNewDraws.length} tirage(s) ajouté(s) à la date ${chosenDate}${trueDuplicates.length ? ` (${trueDuplicates.length} doublon(s) ignoré(s))` : ''}.`;
       if (state.activeDraftTarget === 'image') {
         document.getElementById('updateImgStatus').textContent = statusMsg;
       } else {
@@ -1829,41 +1865,32 @@ Machine : 11 - 81 - 62 - 73 - 8"></textarea>
       renderVisitorHistory();
       runAutoPatternEngine();
       renderAdminDraws();
-      showToast('Résultats enregistrés avec leurs dates et noms de jeux !');
+      showToast('Résultats enregistrés avec la date commune !');
     }
 
     async function validateAndUpdateFromImage() {
       if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
       const files = Array.from(document.getElementById('updateImgFiles').files || []);
-      const fallbackDate = document.getElementById('updateImgDate').value || new Date().toISOString().slice(0, 10);
+      const commonDate = document.getElementById('updateImgDate').value || new Date().toISOString().slice(0, 10);
       if (!files.length) return showToast('Choisissez au moins une image de résultats.', true);
 
       state.activeDraftTarget = 'image';
+      state.batchDate = commonDate;
       document.getElementById('pastePreview').innerHTML = '';
 
       const st = document.getElementById('updateImgStatus');
       document.getElementById('updateImgPreview').innerHTML = '';
 
-      let rollingDate = fallbackDate;
       const perImageBundles = [];
-      const dateSummaryPerImage = [];
 
       for (let i = 0; i < files.length; i++) {
         const suiteHint = i > 0 ? ` (suite de l'image ${i})` : '';
         st.textContent = `Lecture image ${i + 1}/${files.length}${suiteHint}...`;
         const file = files[i];
-        const dateProbe = await detectExplicitDateFromImageFile(file, rollingDate);
-        const imageDate = dateProbe.foundDate || rollingDate;
-        if (dateProbe.foundDate) {
-          rollingDate = dateProbe.foundDate;
-        }
-        dateSummaryPerImage.push(`Img ${i + 1}${i > 0 ? ' (suite)' : ''}: ${imageDate}`);
-
         const out = await Tesseract.recognize(file, 'fra');
-        const fromImageBottomUp = parseOcrLinesBottomUp(out.data || {}, imageDate);
+        const fromImageBottomUp = parseOcrLinesBottomUp(out.data || {}, commonDate);
         perImageBundles.push({
           imageIndex: i + 1,
-          imageDate,
           draws: fromImageBottomUp
         });
       }
@@ -1875,7 +1902,7 @@ Machine : 11 - 81 - 62 - 73 - 8"></textarea>
       for (const bundle of perImageBundles) {
         for (const item of bundle.draws) {
           const candidate = {
-            date: bundle.imageDate,
+            date: commonDate,
             sourceImageIndex: bundle.imageIndex,
             label: item.label || `Tirage #${orderCounter}`,
             gagnants: item.gagnants.slice(0, 5),
@@ -1894,12 +1921,12 @@ Machine : 11 - 81 - 62 - 73 - 8"></textarea>
       }
 
       if (!assembled.length) {
-        st.textContent = `${dateSummaryPerImage.join(' • ')} — Aucun tirage complet (5 gagnants) détecté. Utilisez Copier-Coller ou Manuel.`;
+        st.textContent = `Aucun tirage complet (5 gagnants) détecté. Utilisez Copier-Coller ou Manuel.`;
         return;
       }
 
       state.pendingDraftDraws = assembled;
-      st.textContent = `${dateSummaryPerImage.join(' • ')} • ${assembled.length} tirage(s) préparé(s) (image 2 = suite de l'image 1) — vérifiez l'aperçu puis confirmez.`;
+      st.textContent = `${assembled.length} tirage(s) préparé(s) pour la date ${commonDate} (image 2 = suite de l'image 1) — vérifiez puis confirmez.`;
       renderEditableDraftPreview();
     }
 
