@@ -809,13 +809,17 @@
     }
 
     function parseNums(str) {
-      return (String(str || '').match(/\b([1-9]|[1-8][0-9]|90)\b/g) || []).map(Number);
+      // Accepte 1–90 avec ou sans zéro devant (02, 2, 09, 9, 10…90)
+      return (String(str || '').match(/\b(0?[1-9]|[1-8][0-9]|90)\b/g) || []).map(Number);
     }
 
     function parseMachineFive(str) {
-      const nums = parseNums(str);
-      if (nums.length >= 5) return nums.slice(0, 5);
-      return [...EMPTY_MACHINE];
+      // Accepte aussi 00 pour machine vide
+      const raw = (String(str || '').match(/\b(0?\d|[1-8][0-9]|90)\b/g) || [])
+        .map(Number)
+        .filter(n => n >= 0 && n <= 90);
+      if (raw.length >= 5) return raw.slice(0, 5);
+      return [...EMPTY_MACHINE]; // [0,0,0,0,0]
     }
 
     function isValidDateParts(y, m, d) {
@@ -1021,10 +1025,10 @@
         }
 
         if (lower.includes('machine')) {
-          const nums = parseNums(line);
+          const nums = parseMachineFive(line);
           const foundOrLast = topToBottom[topToBottom.length - 1];
           if (foundOrLast) {
-            foundOrLast.machine = nums.length >= 5 ? nums.slice(0, 5) : [...EMPTY_MACHINE];
+            foundOrLast.machine = nums;
           }
           currentLabel = '';
           continue;
