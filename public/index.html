@@ -560,14 +560,13 @@
 
             <label for="pasteRawText">Collez ici les tirages (dates, jeux, gagnants, machine)</label>
             <textarea id="pasteRawText" style="min-height:130px;" placeholder="Exemple :
-Date : 2026-12-16
-Digital Reveil 7h
-Gagnants : 60 - 06 - 05 - 37 - 35
+Mercredi 15/12 — Digital Reveil 7h
+Gagnants : 60 - 6 - 5 - 37 - 35
 Machine : 38 - 13 - 55 - 28 - 22
 
-Soleil
-Gagnants : 86 - 46 - 70 - 04 - 30
-Machine : 11 - 81 - 62 - 73 - 08"></textarea>
+Mercredi 15/12 — Soleil
+Gagnants : 86 - 46 - 70 - 4 - 30
+Machine : 11 - 81 - 62 - 73 - 8"></textarea>
 
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <button class="btn blue" onclick="parsePastedTextToDraft()">Analyser le copier-coller &amp; préparer l'aperçu</button>
@@ -976,6 +975,33 @@ Machine : 11 - 81 - 62 - 73 - 08"></textarea>
       return null;
     }
 
+    function extractGameLabelFromLine(line, lineDate) {
+      const cleaned = String(line || '').trim();
+      if (!cleaned) return '';
+      const lower = cleaned.toLowerCase();
+      if (lower.includes('gagnant') || lower.includes('machine')) return '';
+
+      // Ex: "Mercredi 15/12 — Digital Reveil 7h" ou "2026-12-15 - Soleil"
+      const dashSplit = cleaned.match(/^.+?(?:—|–|\s-\s|\|)\s*(.+)$/);
+      if (dashSplit && dashSplit[1] && dashSplit[1].trim().length >= 2) {
+        return dashSplit[1].trim().slice(0, 35);
+      }
+
+      // Si la ligne ne contient pas de date explicite et pas de liste de numéros de tirage
+      if (!lineDate) {
+        const nums = parseNums(cleaned);
+        if (
+          nums.length < 5 &&
+          !/^\d+$/.test(cleaned) &&
+          !/^(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+\d{1,2}\/\d{1,2}\s*$/i.test(cleaned)
+        ) {
+          return cleaned.slice(0, 35);
+        }
+      }
+
+      return '';
+    }
+
     async function cropTopLeftDateCanvas(file) {
       return new Promise((resolve) => {
         const img = new Image();
@@ -1120,6 +1146,19 @@ Machine : 11 - 81 - 62 - 73 - 08"></textarea>
         }
 
         const lower = line.toLowerCase();
+        const extractedLabel = extractGameLabelFromLine(line, lineDate);
+
+        if (extractedLabel) {
+          if (current && current.gagnants && current.gagnants.length === 5) {
+            finalizeCurrent();
+          }
+          if (!current) {
+            current = { date: activeDate, machine: [...EMPTY_MACHINE], gagnants: null, label: extractedLabel };
+          } else if (!current.label) {
+            current.label = extractedLabel;
+          }
+          continue;
+        }
 
         if (lower.includes('machine')) {
           const machNums = parseMachineFive(line);
@@ -1135,7 +1174,7 @@ Machine : 11 - 81 - 62 - 73 - 08"></textarea>
         if (lower.includes('gagnant')) {
           const nums = parseNums(line);
           if (nums.length >= 5) {
-            if (current && current.gagnants) {
+            if (current && current.gagnants && current.gagnants.length === 5) {
               finalizeCurrent();
               current = { date: activeDate, machine: [...EMPTY_MACHINE], gagnants: nums.slice(0, 5), label: '' };
             } else {
@@ -1149,27 +1188,14 @@ Machine : 11 - 81 - 62 - 73 - 08"></textarea>
 
         const bareNums = parseNums(line);
         if (bareNums.length >= 5) {
-          if (current && current.gagnants) finalizeCurrent();
+          if (current && current.gagnants && current.gagnants.length === 5) finalizeCurrent();
           if (!current) current = { date: activeDate, machine: [...EMPTY_MACHINE], gagnants: null, label: '' };
           current.gagnants = bareNums.slice(0, 5);
           if (!current.date) current.date = activeDate;
           if (bareNums.length >= 10) current.machine = bareNums.slice(5, 10);
           const labelPart = line.replace(/[\d\s-]+/g, '').trim();
-          if (labelPart && !current.label) current.label = labelPart.slice(0, 28);
+          if (labelPart && !current.label) current.label = labelPart.slice(0, 35);
           continue;
-        }
-
-        if (
-          !lineDate &&
-          line.length >= 2 &&
-          !/^\d+$/.test(line) &&
-          !/^(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)/i.test(line)
-        ) {
-          if (current && !current.label) {
-            current.label = line.slice(0, 28);
-          } else if (!current) {
-            current = { date: activeDate, machine: [...EMPTY_MACHINE], gagnants: null, label: line.slice(0, 28) };
-          }
         }
       }
 
@@ -1229,7 +1255,7 @@ Machine : 11 - 81 - 62 - 73 - 08"></textarea>
       }
 
       state.pendingDraftDraws = assembled;
-      st.textContent = `${assembled.length} tirage(s) extrait(s) depuis le copier-coller (Bloc/Image ${sourceIndex}) — vérifiez dates & numéros puis confirmez.`;
+      st.textContent = `${assembled.length} tirage(s) extrait(s) avec leurs noms de jeux (Bloc/Image ${sourceIndex}) — vérifiez l'aperçu puis confirmez.`;
       renderEditableDraftPreview();
     }
 
@@ -1639,7 +1665,7 @@ Machine : 11 - 81 - 62 - 73 - 08"></textarea>
       prev.innerHTML = `
         <div class="insight-box">
           <div class="kicker">APERÇU MODIFIABLE AVANT ENREGISTREMENT (${items.length} TIRAGES) — IMAGE 2 = SUITE DE L'IMAGE 1</div>
-          <div class="muted" style="margin-top:4px;">La 2e image est traitée comme la suite de la 1re (et ainsi de suite) : ordre d'assemblage conservé, avec date vérifiable et modifiable.</div>
+          <div class="muted" style="margin-top:4px;">La 2e image est traitée comme la suite de la 1re (et ainsi de suite) : ordre d'assemblage conservé, avec date et nom de jeu vérifiables et modifiables.</div>
           ${items.map((d) => {
             const srcLabel = d.sourceImageIndex > 1
               ? `Image ${d.sourceImageIndex} (suite de l'image ${d.sourceImageIndex - 1})`
@@ -1803,7 +1829,7 @@ Machine : 11 - 81 - 62 - 73 - 08"></textarea>
       renderVisitorHistory();
       runAutoPatternEngine();
       renderAdminDraws();
-      showToast('Résultats enregistrés avec leurs dates respectives !');
+      showToast('Résultats enregistrés avec leurs dates et noms de jeux !');
     }
 
     async function validateAndUpdateFromImage() {
