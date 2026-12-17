@@ -733,8 +733,12 @@
       return dedupeAndSortDraws(list);
     }
 
+    // Tri décroissant exact (du plus récent / ordre le plus élevé en haut vers le plus ancien en bas)
     function sortDrawsDesc(list) {
-      return dedupeAndSortDraws(list).reverse();
+      return dedupeAndSortDraws(list).sort((a, b) =>
+        String(b.date).localeCompare(String(a.date)) ||
+        Number(b.slot || 0) - Number(a.slot || 0)
+      );
     }
 
     function formatNumsDash(nums) {
@@ -1491,7 +1495,8 @@
         return;
       }
 
-      const displayOrder = [...items].reverse();
+      // Ordre exact demandé : Ordre #10 en haut jusqu'à Ordre #1 en bas
+      const displayOrder = [...items].sort((a, b) => b.orderIndex - a.orderIndex);
 
       prev.innerHTML = `
         <div class="insight-box">
@@ -1537,26 +1542,31 @@
       if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
       syncDraftInputsToState();
 
-      const orderedFinal = [...state.pendingDraftDraws]
-        .sort((a, b) => a.orderIndex - b.orderIndex)
+      // Conserve l'ordre décroissant exact de l'aperçu (Ordre #10 en premier, puis #9, ..., jusqu'à #1)
+      const orderedAsPreview = [...state.pendingDraftDraws]
+        .sort((a, b) => b.orderIndex - a.orderIndex)
         .filter(r => r.gagnants && r.gagnants.length === 5);
 
-      if (!orderedFinal.length) {
+      if (!orderedAsPreview.length) {
         return showToast('Chaque tirage doit contenir 5 numéros Gagnants.', true);
       }
 
-      const finalDayDate = orderedFinal[0].date;
+      const finalDayDate = orderedAsPreview[0].date;
       const slotCounterByDate = new Map();
       for (const d of state.draws) {
         const dt = String(d.date || '');
         slotCounterByDate.set(dt, Math.max(slotCounterByDate.get(dt) || 0, Number(d.slot) || 0));
       }
 
-      let nextSlot = (slotCounterByDate.get(finalDayDate) || 0) + 1;
-      const preparedDraws = orderedFinal.map((r, idx) => normalizeDrawRecord({
+      // On attribue des slots décroissants à partir de maxSlot + orderedAsPreview.length afin que
+      // sortDrawsDesc place le 1er élément de l'aperçu (Ordre #10) tout en haut et le dernier (Ordre #1) tout en bas.
+      const baseMaxSlot = slotCounterByDate.get(finalDayDate) || 0;
+      let nextSlot = baseMaxSlot + orderedAsPreview.length;
+
+      const preparedDraws = orderedAsPreview.map((r, idx) => normalizeDrawRecord({
         id: `draw_${Date.now()}_${idx + 1}`,
         date: r.date,
-        slot: nextSlot++,
+        slot: nextSlot--,
         label: r.label,
         gagnants: r.gagnants,
         machine: normalizeMachineArray(r.machine)
@@ -1610,7 +1620,7 @@
         <div class="insight-box">
           <div class="kicker">ENREGISTRÉ (${uniqueNewDraws.length} TIRAGE(S) — HTTP ${resStatus})</div>
           <div class="muted" style="margin-top:4px;">Réponse serveur : ${JSON.stringify(resData)}</div>
-          ${sortDrawsDesc(uniqueNewDraws).map(d => `
+          ${uniqueNewDraws.map(d => `
             <div style="margin-top:5px;">
               <strong>${d.date} — ${d.label}</strong> : Gagnants ${formatNumsDash(d.gagnants)} • Machine ${formatNumsDash(d.machine)}
             </div>
@@ -1624,7 +1634,7 @@
       renderVisitorHistory();
       runAutoPatternEngine();
       renderAdminDraws();
-      showToast('Résultats enregistrés sans doublon !');
+      showToast('Résultats enregistrés dans l’ordre exact !');
     }
 
     async function validateAndUpdateFromImage() {
