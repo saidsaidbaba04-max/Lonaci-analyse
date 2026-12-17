@@ -243,6 +243,14 @@
       margin-top: 10px;
     }
 
+    .draft-row {
+      background: rgba(7, 14, 24, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      margin-top: 8px;
+    }
+
     .history-head {
       display: flex;
       justify-content: space-between;
@@ -336,6 +344,12 @@
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
       gap: 12px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 8px;
     }
 
     .chip-row {
@@ -523,11 +537,11 @@
 
           <!-- OPTION IMAGE -->
           <div id="panelUpdateImage">
-            <label for="updateImgFiles">Importer une ou plusieurs captures des résultats (image sans date = plus ancienne, image avec date = plus récente)</label>
+            <label for="updateImgFiles">Captures de la liste qui défile (ordre d'envoi respecté ; chaque image est lue de bas en haut)</label>
             <input id="updateImgFiles" type="file" accept="image/*" multiple />
             <label for="updateImgDate">Date de repli (si aucune capture n'affiche de date)</label>
             <input id="updateImgDate" type="date" />
-            <button class="btn blue" onclick="validateAndUpdateFromImage()">Valider, analyser l'image &amp; mettre à jour</button>
+            <button class="btn blue" onclick="validateAndUpdateFromImage()">Extraire &amp; préparer l'aperçu modifiable</button>
             <div id="updateImgStatus" class="muted" style="margin-top:8px;"></div>
             <div id="updateImgPreview"></div>
           </div>
@@ -550,7 +564,7 @@
                 <input id="drawGagnants" type="text" placeholder="ex. 29 - 31 - 86 - 27 - 30" />
               </div>
               <div>
-                <label for="drawMachine">5 Machine (optionnel)</label>
+                <label for="drawMachine">5 Machine (optionnel -> 00-00-00-00-00 si vide)</label>
                 <input id="drawMachine" type="text" placeholder="ex. 76 - 87 - 38 - 6 - 79" />
               </div>
             </div>
@@ -621,6 +635,8 @@
   <div id="toast" class="toast"></div>
 
   <script>
+    const EMPTY_MACHINE = [0, 0, 0, 0, 0];
+
     const state = {
       draws: [],
       schemas: [],
@@ -637,7 +653,8 @@
       aiEnabled: localStorage.getItem('lotopro_ai_enabled') === 'true',
       visitorDaysLimit: 2,
       lastSchemaSuggestion: null,
-      anticipatedNumbers: []
+      anticipatedNumbers: [],
+      pendingDraftDraws: []
     };
 
     const MONTHS_FR = {
@@ -655,7 +672,6 @@
       window._toastT = setTimeout(() => { el.style.display = 'none'; }, 3200);
     }
 
-    // Ordre chronologique réel (du plus ancien au plus récent dans la journée)
     function sortDrawsAsc(list) {
       return [...list].sort((a, b) =>
         String(a.date).localeCompare(String(b.date)) ||
@@ -663,12 +679,16 @@
       );
     }
 
-    // Affichage du plus récent au plus ancien (dernier tirage de la journée = slot le plus grand en haut)
     function sortDrawsDesc(list) {
       return [...list].sort((a, b) =>
         String(b.date).localeCompare(String(a.date)) ||
         Number(b.slot || 0) - Number(a.slot || 0)
       );
+    }
+
+    function formatNumsDash(nums) {
+      if (!Array.isArray(nums) || !nums.length) return '00 - 00 - 00 - 00 - 00';
+      return nums.map(n => String(Number(n) || 0).padStart(2, '0')).join(' - ');
     }
 
     function formatFrenchDayHeading(isoDate) {
@@ -782,6 +802,12 @@
 
     function parseNums(str) {
       return (String(str || '').match(/\b([1-9]|[1-8][0-9]|90)\b/g) || []).map(Number);
+    }
+
+    function parseMachineFive(str) {
+      const nums = parseNums(str);
+      if (nums.length >= 5) return nums.slice(0, 5);
+      return [...EMPTY_MACHINE];
     }
 
     function isValidDateParts(y, m, d) {
@@ -934,7 +960,7 @@
 
     function normalizeDrawKey(d) {
       const dt = String(d.date || '').trim();
-      const gag = (d.gagnants || []).slice(0, 5).map(Number).sort((a, b) => a - b).join('-');
+      const gag = (d.gagnants || []).slice(0, 5).map(Number).join('-');
       return `${dt}__${gag}`;
     }
 
@@ -962,10 +988,9 @@
       });
     }
 
-    // Extrait les tirages en conservant exactement l'ordre donné dans l'image (du plus ancien au plus récent)
-    function parseOcrTextToDraws(text, detectedDate, startSlot = 1) {
+    function parseOcrTextToDrawsReversed(text, detectedDate) {
       const lines = String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      const found = [];
+      const topToBottom = [];
       let currentLabel = '';
 
       for (let i = 0; i < lines.length; i++) {
@@ -975,12 +1000,11 @@
         if (lower.includes('gagnant')) {
           const nums = parseNums(line);
           if (nums.length >= 5) {
-            found.push({
+            topToBottom.push({
               date: detectedDate,
-              slot: startSlot + found.length,
-              label: currentLabel || `Tirage #${startSlot + found.length}`,
+              label: currentLabel || `Tirage`,
               gagnants: nums.slice(0, 5),
-              machine: []
+              machine: [...EMPTY_MACHINE]
             });
           }
           continue;
@@ -988,8 +1012,9 @@
 
         if (lower.includes('machine')) {
           const nums = parseNums(line);
-          if (nums.length >= 5 && found.length > 0) {
-            found[found.length - 1].machine = nums.slice(0, 5);
+          const foundOrLast = topToBottom[topToBottom.length - 1];
+          if (foundOrLast) {
+            foundOrLast.machine = nums.length >= 5 ? nums.slice(0, 5) : [...EMPTY_MACHINE];
           }
           currentLabel = '';
           continue;
@@ -998,12 +1023,11 @@
         const nums = parseNums(line);
         if (nums.length >= 5) {
           const labelPart = line.replace(/[\d\s-]+/g, '').trim();
-          found.push({
+          topToBottom.push({
             date: detectedDate,
-            slot: startSlot + found.length,
-            label: labelPart || currentLabel || `Tirage #${startSlot + found.length}`,
+            label: labelPart || currentLabel || `Tirage`,
             gagnants: nums.slice(0, 5),
-            machine: nums.slice(5, 10)
+            machine: nums.length >= 10 ? nums.slice(5, 10) : [...EMPTY_MACHINE]
           });
           currentLabel = '';
         } else if (line.length >= 2 && !/^\d+$/.test(line) && !/\d{1,2}\/\d{1,2}/.test(line)) {
@@ -1011,7 +1035,12 @@
         }
       }
 
-      return found;
+      return topToBottom.reverse().map(item => ({
+        ...item,
+        machine: Array.isArray(item.machine) && item.machine.length === 5
+          ? item.machine
+          : [...EMPTY_MACHINE]
+      }));
     }
 
     async function loadAllData() {
@@ -1145,7 +1174,7 @@
       const filteredDraws = descDraws.filter(d => {
         if (!allowedDates.includes(d.date)) return false;
         if (!q) return true;
-        const hay = `${d.date} ${d.label || ''} ${(d.gagnants || []).join(' ')} ${(d.machine || []).join(' ')}`.toLowerCase();
+        const hay = `${d.date} ${d.label || ''} ${(d.gagnants || []).join(' ')} ${formatNumsDash(d.machine)}`.toLowerCase();
         return hay.includes(q);
       });
 
@@ -1167,10 +1196,8 @@
           ${drawsOfDay.map(d => `
             <div class="draw-sheet">
               <div class="draw-game-title">${d.label || `Créneau #${d.slot}`}</div>
-              <div class="line-gagnants">Gagnants: ${(d.gagnants || []).join(' - ')}</div>
-              ${d.machine && d.machine.length
-                ? `<div class="line-machine">Machine: ${d.machine.join(' - ')}</div>`
-                : ''}
+              <div class="line-gagnants">Gagnants: ${formatNumsDash(d.gagnants)}</div>
+              <div class="line-machine">Machine: ${formatNumsDash(d.machine)}</div>
             </div>
           `).join('')}
         </div>
@@ -1370,114 +1397,105 @@
       showToast('Pronostic publié côté Visiteur !');
     }
 
-    // Pour 2 images d'un même jour :
-    // - image sans date = plus ancienne (slots les plus bas)
-    // - image avec date = plus récente (slots plus élevés)
-    // L'affichage trie ensuite par slot décroissant : le dernier tirage de la journée (ex. 23h) est en haut.
-    async function validateAndUpdateFromImage() {
-      if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
-      const files = Array.from(document.getElementById('updateImgFiles').files || []);
-      const fallbackDate = document.getElementById('updateImgDate').value || new Date().toISOString().slice(0, 10);
-      if (!files.length) return showToast('Choisissez au moins une image de résultats.', true);
-
-      const st = document.getElementById('updateImgStatus');
+    function renderEditableDraftPreview() {
       const prev = document.getElementById('updateImgPreview');
-      prev.innerHTML = '';
-
-      const scannedFiles = [];
-      let detectedDayDate = null;
-
-      for (let i = 0; i < files.length; i++) {
-        st.textContent = `Lecture date image ${i + 1}/${files.length}...`;
-        const dateProbe = await detectExplicitDateFromImageFile(files[i], detectedDayDate || fallbackDate);
-        if (dateProbe.foundDate && !detectedDayDate) {
-          detectedDayDate = dateProbe.foundDate;
-        }
-        scannedFiles.push({
-          file: files[i],
-          originalIndex: i,
-          hasExplicitDate: Boolean(dateProbe.foundDate),
-          explicitDate: dateProbe.foundDate || null,
-          hint: dateProbe.rawHint
-        });
+      const items = state.pendingDraftDraws || [];
+      if (!items.length) {
+        prev.innerHTML = '';
+        return;
       }
 
-      const finalDayDate = detectedDayDate || fallbackDate;
+      // Affiche du dernier élément reconstitué (en haut) au premier (en bas), tout en gardant l'ordre d'assemblage
+      const displayOrder = [...items].reverse();
 
-      // Sans date (plus ancienne dans la journée) avant avec date (plus récente dans la journée)
-      const orderedItems = [...scannedFiles].sort((a, b) => {
-        if (a.hasExplicitDate !== b.hasExplicitDate) {
-          return a.hasExplicitDate ? 1 : -1;
+      prev.innerHTML = `
+        <div class="insight-box">
+          <div class="kicker">APERÇU MODIFIABLE AVANT ENREGISTREMENT (${items.length} TIRAGES) — DU DERNIER AU PREMIER</div>
+          <div class="muted" style="margin-top:4px;">Vérifiez ou corrigez le nom, les 5 Gagnants ou les 5 Machine (00-00-00-00-00 si absent) avant de valider.</div>
+          ${displayOrder.map((d) => `
+            <div class="draft-row">
+              <div class="grid-3">
+                <div>
+                  <label>Jeu (ordre #${d.orderIndex})</label>
+                  <input type="text" data-draft-id="${d.tempId}" data-field="label" value="${String(d.label || '').replace(/"/g, '&quot;')}" />
+                </div>
+                <div>
+                  <label>5 Gagnants</label>
+                  <input type="text" data-draft-id="${d.tempId}" data-field="gagnants" value="${formatNumsDash(d.gagnants)}" />
+                </div>
+                <div>
+                  <label>5 Machine</label>
+                  <input type="text" data-draft-id="${d.tempId}" data-field="machine" value="${formatNumsDash(d.machine)}" />
+                </div>
+              </div>
+            </div>
+          `).join('')}
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+            <button class="btn" onclick="confirmSaveDraftDraws()">Confirmer et enregistrer ces résultats</button>
+            <button class="btn ghost" onclick="cancelDraftDraws()">Annuler</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function cancelDraftDraws() {
+      state.pendingDraftDraws = [];
+      document.getElementById('updateImgPreview').innerHTML = '';
+      document.getElementById('updateImgStatus').textContent = 'Aperçu annulé.';
+    }
+
+    async function confirmSaveDraftDraws() {
+      if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
+      const rows = Array.from(document.querySelectorAll('[data-draft-id]'));
+      const mapByTempId = new Map();
+
+      for (const item of state.pendingDraftDraws) {
+        mapByTempId.set(item.tempId, { ...item });
+      }
+
+      for (const el of rows) {
+        const tempId = el.getAttribute('data-draft-id');
+        const field = el.getAttribute('data-field');
+        const rec = mapByTempId.get(tempId);
+        if (!rec) continue;
+        if (field === 'label') {
+          rec.label = el.value.trim() || `Tirage #${rec.orderIndex}`;
+        } else if (field === 'gagnants') {
+          rec.gagnants = parseNums(el.value).slice(0, 5);
+        } else if (field === 'machine') {
+          rec.machine = parseMachineFive(el.value);
         }
-        return a.originalIndex - b.originalIndex;
-      });
+      }
 
-      const extractedDraws = [];
-      const detectedHints = [];
+      const orderedFinal = Array.from(mapByTempId.values())
+        .sort((a, b) => a.orderIndex - b.orderIndex)
+        .filter(r => r.gagnants && r.gagnants.length === 5);
+
+      if (!orderedFinal.length) {
+        return showToast('Chaque tirage doit contenir 5 numéros Gagnants.', true);
+      }
+
+      const finalDayDate = orderedFinal[0].date;
       const slotCounterByDate = new Map();
-
       for (const d of state.draws) {
         const dt = String(d.date || '');
         slotCounterByDate.set(dt, Math.max(slotCounterByDate.get(dt) || 0, Number(d.slot) || 0));
       }
 
-      for (let i = 0; i < orderedItems.length; i++) {
-        const entry = orderedItems[i];
-        st.textContent = `Extraction tirages (${i + 1}/${orderedItems.length})...`;
-        const roleLabel = entry.hasExplicitDate
-          ? `Image plus récente (${finalDayDate})`
-          : `Image plus ancienne (${finalDayDate})`;
-        detectedHints.push(roleLabel);
-
-        const currentSlotBase = (slotCounterByDate.get(finalDayDate) || 0) + 1;
-        let imageDraws = [];
-        let gotFromAi = false;
-
-        if (state.aiEnabled) {
-          try {
-            const imageBase64 = await fileToBase64(entry.file);
-            const aiRes = await fetch('/api/parse-image', {
-              method: 'POST',
-              headers: adminHeaders(),
-              body: JSON.stringify({
-                imageBase64,
-                mimeType: entry.file.type || 'image/jpeg',
-                fallbackDate: finalDayDate
-              })
-            });
-            const aiData = await aiRes.json();
-            if (aiRes.ok && Array.isArray(aiData.draws) && aiData.draws.length) {
-              imageDraws = aiData.draws.map((d, idx) => ({
-                ...d,
-                date: finalDayDate,
-                slot: currentSlotBase + idx
-              }));
-              gotFromAi = true;
-            }
-          } catch (_) {}
-        }
-
-        if (!gotFromAi) {
-          const out = await Tesseract.recognize(entry.file, 'fra');
-          imageDraws = parseOcrTextToDraws(out.data.text || '', finalDayDate, currentSlotBase);
-        }
-
-        slotCounterByDate.set(finalDayDate, currentSlotBase + imageDraws.length - 1);
-        extractedDraws.push(...imageDraws);
-      }
-
-      const dateLabel = detectedHints.join(' • ');
-
-      if (!extractedDraws.length) {
-        st.textContent = `${dateLabel} — Aucun tirage complet (5 gagnants) détecté. Utilisez l’option Manuel si besoin.`;
-        return;
-      }
+      let nextSlot = (slotCounterByDate.get(finalDayDate) || 0) + 1;
+      const preparedDraws = orderedFinal.map(r => ({
+        date: r.date,
+        slot: nextSlot++,
+        label: r.label,
+        gagnants: r.gagnants,
+        machine: r.machine && r.machine.length === 5 ? r.machine : [...EMPTY_MACHINE]
+      }));
 
       const existingKeys = new Set(state.draws.map(normalizeDrawKey));
       const uniqueNewDraws = [];
       const trueDuplicates = [];
 
-      for (const d of extractedDraws) {
+      for (const d of preparedDraws) {
         const key = normalizeDrawKey(d);
         if (!existingKeys.has(key)) {
           existingKeys.add(key);
@@ -1488,9 +1506,7 @@
       }
 
       if (!uniqueNewDraws.length) {
-        const dupDates = [...new Set(trueDuplicates.map(x => x.date))].join(', ');
-        st.textContent = `${dateLabel} — Doublon confirmé (même date ${dupDates} et mêmes gagnants déjà enregistrés).`;
-        showToast('Doublon confirmé sur la même date : ignoré.');
+        showToast('Doublon confirmé sur la même date : aucun nouvel ajout.', true);
         return;
       }
 
@@ -1499,24 +1515,66 @@
         headers: adminHeaders(),
         body: JSON.stringify({ draws: uniqueNewDraws })
       });
-      if (!res.ok) return showToast('Erreur lors de la mise à jour des résultats.', true);
+      if (!res.ok) return showToast('Erreur lors de l’enregistrement des résultats.', true);
 
-      const skippedCount = trueDuplicates.length;
-      st.textContent = `${dateLabel} • ${uniqueNewDraws.length} tirage(s) ajouté(s)${skippedCount ? ` (${skippedCount} doublon(s) même date+gagnants ignoré(s))` : ''}.`;
-      const previewSorted = sortDrawsDesc(uniqueNewDraws);
-      prev.innerHTML = `
-        <div class="insight-box">
-          <div class="kicker">RÉSULTATS AJOUTÉS (${uniqueNewDraws.length}) — DU PLUS RÉCENT AU PLUS ANCIEN</div>
-          ${previewSorted.map(d => `
-            <div style="margin-top:6px;">
-              <strong>${d.date} — ${d.label}</strong> : Gagnants ${d.gagnants.join(' - ')}
-              ${d.machine && d.machine.length ? ` • Machine ${d.machine.join(' - ')}` : ''}
-            </div>
-          `).join('')}
-        </div>
-      `;
-      showToast('Historique mis à jour du plus récent au plus ancien !');
+      state.pendingDraftDraws = [];
+      document.getElementById('updateImgPreview').innerHTML = '';
+      document.getElementById('updateImgStatus').textContent =
+        `${uniqueNewDraws.length} tirage(s) enregistré(s)${trueDuplicates.length ? ` (${trueDuplicates.length} doublon(s) ignoré(s))` : ''}.`;
+      showToast('Résultats enregistrés et analysés !');
       await loadAllData();
+    }
+
+    async function validateAndUpdateFromImage() {
+      if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
+      const files = Array.from(document.getElementById('updateImgFiles').files || []);
+      const fallbackDate = document.getElementById('updateImgDate').value || new Date().toISOString().slice(0, 10);
+      if (!files.length) return showToast('Choisissez au moins une image de résultats.', true);
+
+      const st = document.getElementById('updateImgStatus');
+      document.getElementById('updateImgPreview').innerHTML = '';
+
+      let detectedDayDate = null;
+      const perImageDraws = [];
+
+      for (let i = 0; i < files.length; i++) {
+        st.textContent = `Lecture image ${i + 1}/${files.length} (ordre d'envoi)...`;
+        const file = files[i];
+        const dateProbe = await detectExplicitDateFromImageFile(file, detectedDayDate || fallbackDate);
+        if (dateProbe.foundDate && !detectedDayDate) {
+          detectedDayDate = dateProbe.foundDate;
+        }
+
+        const out = await Tesseract.recognize(file, 'fra');
+        const reversedFromImage = parseOcrTextToDrawsReversed(out.data.text || '', '__PENDING_DATE__');
+        perImageDraws.push(reversedFromImage);
+      }
+
+      const finalDayDate = detectedDayDate || fallbackDate;
+      const assembled = [];
+      let orderCounter = 1;
+
+      for (const imgList of perImageDraws) {
+        for (const item of imgList) {
+          assembled.push({
+            tempId: `draft_${Date.now()}_${orderCounter}`,
+            orderIndex: orderCounter++,
+            date: finalDayDate,
+            label: item.label || `Tirage #${orderCounter - 1}`,
+            gagnants: item.gagnants.slice(0, 5),
+            machine: item.machine && item.machine.length === 5 ? item.machine : [...EMPTY_MACHINE]
+          });
+        }
+      }
+
+      if (!assembled.length) {
+        st.textContent = `Date ${finalDayDate} — Aucun tirage complet (5 gagnants) détecté. Utilisez l’option Manuel si besoin.`;
+        return;
+      }
+
+      state.pendingDraftDraws = assembled;
+      st.textContent = `Date ${finalDayDate} • ${assembled.length} tirage(s) extrait(s) — vérifiez l'aperçu puis confirmez.`;
+      renderEditableDraftPreview();
     }
 
     async function addAdminDraw() {
@@ -1524,7 +1582,7 @@
       const date = document.getElementById('drawDate').value;
       const label = document.getElementById('drawLabel').value.trim();
       const gagnants = parseNums(document.getElementById('drawGagnants').value).slice(0, 5);
-      const machine = parseNums(document.getElementById('drawMachine').value).slice(0, 5);
+      const machine = parseMachineFive(document.getElementById('drawMachine').value);
 
       if (!date || !label || gagnants.length !== 5) {
         return showToast('Indiquez la date, le nom du tirage et 5 numéros Gagnants.', true);
@@ -1816,10 +1874,8 @@
           <div class="history-head">
             <div>
               <strong>${d.date} — ${d.label || ''}</strong>
-              <div style="margin-top:4px; font-size:13px; color:#34d399; font-weight:700;">Gagnants : ${(d.gagnants || []).join(' - ')}</div>
-              ${d.machine && d.machine.length
-                ? `<div style="margin-top:2px; font-size:13px; color:#60a5fa; font-weight:700;">Machine : ${d.machine.join(' - ')}</div>`
-                : ''}
+              <div style="margin-top:4px; font-size:13px; color:#34d399; font-weight:700;">Gagnants : ${formatNumsDash(d.gagnants)}</div>
+              <div style="margin-top:2px; font-size:13px; color:#60a5fa; font-weight:700;">Machine : ${formatNumsDash(d.machine)}</div>
             </div>
             <button class="btn danger" onclick="deleteAdminDraw('${d.id}')">Supprimer</button>
           </div>
