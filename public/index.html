@@ -251,6 +251,14 @@
       margin-top: 8px;
     }
 
+    .draft-row-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
     .history-head {
       display: flex;
       justify-content: space-between;
@@ -960,8 +968,10 @@
 
     function normalizeDrawKey(d) {
       const dt = String(d.date || '').trim();
+      const lbl = String(d.label || '').trim().toLowerCase();
       const gag = (d.gagnants || []).slice(0, 5).map(Number).join('-');
-      return `${dt}__${gag}`;
+      const mach = (d.machine || []).slice(0, 5).map(Number).join('-');
+      return `${dt}__${lbl}__${gag}__${mach}`;
     }
 
     function reverseNum(n) {
@@ -1397,6 +1407,35 @@
       showToast('Pronostic publié côté Visiteur !');
     }
 
+    function syncDraftInputsToState() {
+      const rows = Array.from(document.querySelectorAll('[data-draft-id]'));
+      const mapByTempId = new Map();
+      for (const item of state.pendingDraftDraws) {
+        mapByTempId.set(item.tempId, { ...item });
+      }
+      for (const el of rows) {
+        const tempId = el.getAttribute('data-draft-id');
+        const field = el.getAttribute('data-field');
+        const rec = mapByTempId.get(tempId);
+        if (!rec) continue;
+        if (field === 'label') {
+          rec.label = el.value.trim() || `Tirage #${rec.orderIndex}`;
+        } else if (field === 'gagnants') {
+          rec.gagnants = parseNums(el.value).slice(0, 5);
+        } else if (field === 'machine') {
+          rec.machine = parseMachineFive(el.value);
+        }
+      }
+      state.pendingDraftDraws = Array.from(mapByTempId.values());
+    }
+
+    function removeDraftRow(tempId) {
+      syncDraftInputsToState();
+      state.pendingDraftDraws = state.pendingDraftDraws.filter(item => item.tempId !== tempId);
+      renderEditableDraftPreview();
+      showToast('Ligne retirée de l’aperçu.');
+    }
+
     function renderEditableDraftPreview() {
       const prev = document.getElementById('updateImgPreview');
       const items = state.pendingDraftDraws || [];
@@ -1405,18 +1444,21 @@
         return;
       }
 
-      // Affiche du dernier élément reconstitué (en haut) au premier (en bas), tout en gardant l'ordre d'assemblage
       const displayOrder = [...items].reverse();
 
       prev.innerHTML = `
         <div class="insight-box">
           <div class="kicker">APERÇU MODIFIABLE AVANT ENREGISTREMENT (${items.length} TIRAGES) — DU DERNIER AU PREMIER</div>
-          <div class="muted" style="margin-top:4px;">Vérifiez ou corrigez le nom, les 5 Gagnants ou les 5 Machine (00-00-00-00-00 si absent) avant de valider.</div>
+          <div class="muted" style="margin-top:4px;">Vérifiez, corrigez ou supprimez une ligne (00-00-00-00-00 si Machine absente) avant de valider.</div>
           ${displayOrder.map((d) => `
             <div class="draft-row">
+              <div class="draft-row-top">
+                <span class="muted" style="font-weight:700;">Ordre #${d.orderIndex}</span>
+                <button type="button" class="btn danger" onclick="removeDraftRow('${d.tempId}')">Supprimer</button>
+              </div>
               <div class="grid-3">
                 <div>
-                  <label>Jeu (ordre #${d.orderIndex})</label>
+                  <label>Jeu</label>
                   <input type="text" data-draft-id="${d.tempId}" data-field="label" value="${String(d.label || '').replace(/"/g, '&quot;')}" />
                 </div>
                 <div>
@@ -1446,28 +1488,9 @@
 
     async function confirmSaveDraftDraws() {
       if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
-      const rows = Array.from(document.querySelectorAll('[data-draft-id]'));
-      const mapByTempId = new Map();
+      syncDraftInputsToState();
 
-      for (const item of state.pendingDraftDraws) {
-        mapByTempId.set(item.tempId, { ...item });
-      }
-
-      for (const el of rows) {
-        const tempId = el.getAttribute('data-draft-id');
-        const field = el.getAttribute('data-field');
-        const rec = mapByTempId.get(tempId);
-        if (!rec) continue;
-        if (field === 'label') {
-          rec.label = el.value.trim() || `Tirage #${rec.orderIndex}`;
-        } else if (field === 'gagnants') {
-          rec.gagnants = parseNums(el.value).slice(0, 5);
-        } else if (field === 'machine') {
-          rec.machine = parseMachineFive(el.value);
-        }
-      }
-
-      const orderedFinal = Array.from(mapByTempId.values())
+      const orderedFinal = [...state.pendingDraftDraws]
         .sort((a, b) => a.orderIndex - b.orderIndex)
         .filter(r => r.gagnants && r.gagnants.length === 5);
 
@@ -1506,7 +1529,7 @@
       }
 
       if (!uniqueNewDraws.length) {
-        showToast('Doublon confirmé sur la même date : aucun nouvel ajout.', true);
+        showToast('Tous ces tirages sont déjà enregistrés avec les mêmes valeurs.', true);
         return;
       }
 
@@ -1518,9 +1541,18 @@
       if (!res.ok) return showToast('Erreur lors de l’enregistrement des résultats.', true);
 
       state.pendingDraftDraws = [];
-      document.getElementById('updateImgPreview').innerHTML = '';
+      document.getElementById('updateImgPreview').innerHTML = `
+        <div class="insight-box">
+          <div class="kicker">ENREGISTRÉ AVEC SUCCÈS (${uniqueNewDraws.length} TIRAGE(S))</div>
+          ${sortDrawsDesc(uniqueNewDraws).map(d => `
+            <div style="margin-top:5px;">
+              <strong>${d.date} — ${d.label}</strong> : Gagnants ${formatNumsDash(d.gagnants)} • Machine ${formatNumsDash(d.machine)}
+            </div>
+          `).join('')}
+        </div>
+      `;
       document.getElementById('updateImgStatus').textContent =
-        `${uniqueNewDraws.length} tirage(s) enregistré(s)${trueDuplicates.length ? ` (${trueDuplicates.length} doublon(s) ignoré(s))` : ''}.`;
+        `${uniqueNewDraws.length} tirage(s) ajouté(s)${trueDuplicates.length ? ` (${trueDuplicates.length} doublon(s) exact(s) ignoré(s))` : ''}.`;
       showToast('Résultats enregistrés et analysés !');
       await loadAllData();
     }
@@ -1595,7 +1627,7 @@
       const newDraw = { date, slot: sameDayMaxSlot + 1, label, gagnants, machine };
       const existingKeys = new Set(state.draws.map(normalizeDrawKey));
       if (existingKeys.has(normalizeDrawKey(newDraw))) {
-        return showToast(`Doublon confirmé : même date (${date}) et mêmes gagnants déjà enregistrés.`, true);
+        return showToast(`Doublon confirmé : même tirage déjà enregistré sur ${date}.`, true);
       }
 
       const res = await fetch('/api/draws', {
