@@ -458,7 +458,7 @@
 
       <div class="card">
         <div class="kicker">RÉSULTATS TIRAGES</div>
-        <div class="card-title">Résultats des tirages (dernier tirage de la journée en haut)</div>
+        <div class="card-title">Résultats des tirages (date la plus récente en haut, dernier tirage en haut)</div>
 
         <div class="grid-2">
           <div>
@@ -576,13 +576,13 @@
 
             <label for="pasteRawText">Collez ici les tirages (jeux, gagnants, machine)</label>
             <textarea id="pasteRawText" style="min-height:130px;" placeholder="Exemple :
-Mercredi 15/12 — Digital Reveil 7h
-Gagnants : 60 - 6 - 5 - 37 - 35
-Machine : 38 - 13 - 55 - 28 - 22
+Jeudi 17/12 — Digital Reveil 7h
+Gagnants : 30 - 43 - 59 - 86 - 70
+Machine : 38 - 62 - 89 - 76 - 50
 
-Mercredi 15/12 — Soleil
-Gagnants : 86 - 46 - 70 - 4 - 30
-Machine : 11 - 81 - 62 - 73 - 8"></textarea>
+Jeudi 17/12 — Soleil
+Gagnants : 45 - 36 - 66 - 82 - 70
+Machine : 02 - 72 - 69 - 84 - 78"></textarea>
 
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <button class="btn blue" onclick="parsePastedTextToDraft()">Analyser le copier-coller &amp; préparer l'aperçu</button>
@@ -783,6 +783,37 @@ Machine : 11 - 81 - 62 - 73 - 8"></textarea>
         }
       }
       return Array.from(map.values());
+    }
+
+    function getChronologicalDraws(list) {
+      const unique = dedupePreserveOrder(list);
+      const withPos = unique.map((d, idx) => ({ d, idx }));
+      withPos.sort((a, b) => {
+        if (a.d.date !== b.d.date) {
+          return String(a.d.date).localeCompare(String(b.d.date));
+        }
+        const sa = Number(a.d.slot || 0);
+        const sb = Number(b.d.slot || 0);
+        if (sa > 0 && sb > 0 && sa !== sb) return sa - sb;
+        return a.idx - b.idx;
+      });
+      return withPos.map(x => x.d);
+    }
+
+    function getLatestFirstDraws(list) {
+      const chron = getChronologicalDraws(list);
+      const byDate = new Map();
+      for (const d of chron) {
+        if (!byDate.has(d.date)) byDate.set(d.date, []);
+        byDate.get(d.date).push(d);
+      }
+      const sortedDatesDesc = Array.from(byDate.keys()).sort((a, b) => String(b).localeCompare(String(a)));
+      const out = [];
+      for (const dt of sortedDatesDesc) {
+        const dayDrawsDesc = [...byDate.get(dt)].reverse();
+        out.push(...dayDrawsDesc);
+      }
+      return out;
     }
 
     function formatNumsDash(nums) {
@@ -1015,79 +1046,6 @@ Machine : 11 - 81 - 62 - 73 - 8"></textarea>
       }
 
       return '';
-    }
-
-    async function cropTopLeftDateCanvas(file) {
-      return new Promise((resolve) => {
-        const img = new Image();
-        const url = URL.createObjectURL(file);
-        img.onload = () => {
-          try {
-            const sx = 0;
-            const sy = Math.floor(img.height * 0.04);
-            const sw = Math.floor(img.width * 0.80);
-            const sh = Math.floor(img.height * 0.20);
-
-            const canvas = document.createElement('canvas');
-            const scale = 2.5;
-            canvas.width = Math.max(1, Math.floor(sw * scale));
-            canvas.height = Math.max(1, Math.floor(sh * scale));
-            const ctx = canvas.getContext('2d');
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
-
-            const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-            const data = imgData.data;
-            for (let i = 0; i < data.length; i += 4) {
-              const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-              const v = lum < 170 ? 0 : 255;
-              data[i] = v;
-              data[i + 1] = v;
-              data[i + 2] = v;
-            }
-            ctx.putImageData(imgData, 0, 0);
-            URL.revokeObjectURL(url);
-            resolve(canvas);
-          } catch (_) {
-            URL.revokeObjectURL(url);
-            resolve(null);
-          }
-        };
-        img.onerror = () => {
-          URL.revokeObjectURL(url);
-          resolve(null);
-        };
-        img.src = url;
-      });
-    }
-
-    async function detectExplicitDateFromImageFile(file, referenceDate) {
-      const base = /^\d{4}-\d{2}-\d{2}$/.test(String(referenceDate || ''))
-        ? String(referenceDate)
-        : new Date().toISOString().slice(0, 10);
-
-      try {
-        const fullOut = await Tesseract.recognize(file, 'fra');
-        const foundFull = extractDateFromText(fullOut.data.text || '', base);
-        if (foundFull) {
-          return { foundDate: foundFull, rawHint: foundFull };
-        }
-      } catch (_) {}
-
-      const cropCanvas = await cropTopLeftDateCanvas(file);
-      if (cropCanvas) {
-        try {
-          const cropOut = await Tesseract.recognize(cropCanvas, 'fra');
-          const cropText = (cropOut.data.text || '').trim();
-          const foundCrop = extractDateFromText(cropText, base);
-          if (foundCrop) {
-            return { foundDate: foundCrop, rawHint: `${cropText} -> ${foundCrop}` };
-          }
-        } catch (_) {}
-      }
-
-      return { foundDate: null, rawHint: 'Sans date' };
     }
 
     function normalizeDrawKey(d) {
@@ -1340,12 +1298,13 @@ Machine : 11 - 81 - 62 - 73 - 8"></textarea>
       const sel = document.getElementById('visitorDateSelect');
       if (!sel) return;
       const prevVal = sel.value || 'recent2';
-      const uniqueDates = [...new Set(state.draws.map(d => d.date))];
+      const sortedDatesDesc = [...new Set(state.draws.map(d => d.date))]
+        .sort((a, b) => String(b).localeCompare(String(a)));
 
       sel.innerHTML = `
         <option value="recent2">2 derniers jours récents (par défaut)</option>
         <option value="all">Tous les jours disponibles</option>
-        ${uniqueDates.map(dt => `<option value="${dt}">${formatFrenchDayHeading(dt)}</option>`).join('')}
+        ${sortedDatesDesc.map(dt => `<option value="${dt}">${formatFrenchDayHeading(dt)}</option>`).join('')}
       `;
       if (Array.from(sel.options).some(o => o.value === prevVal)) {
         sel.value = prevVal;
@@ -1401,19 +1360,19 @@ Machine : 11 - 81 - 62 - 73 - 8"></textarea>
       const listEl = document.getElementById('visitorHistoryList');
       const moreWrap = document.getElementById('visitorMoreWrap');
 
-      const orderedDraws = dedupePreserveOrder(state.draws);
-      const allDates = [...new Set(orderedDraws.map(d => d.date))];
+      const latestFirstDraws = getLatestFirstDraws(state.draws);
+      const allDatesDesc = [...new Set(latestFirstDraws.map(d => d.date))];
 
-      let allowedDates = allDates;
+      let allowedDates = allDatesDesc;
       if (q) {
-        allowedDates = selVal && selVal !== 'recent2' && selVal !== 'all' ? [selVal] : allDates;
+        allowedDates = selVal && selVal !== 'recent2' && selVal !== 'all' ? [selVal] : allDatesDesc;
       } else if (selVal && selVal !== 'recent2' && selVal !== 'all') {
         allowedDates = [selVal];
       } else if (selVal !== 'all') {
-        allowedDates = allDates.slice(0, state.visitorDaysLimit);
+        allowedDates = allDatesDesc.slice(0, state.visitorDaysLimit);
       }
 
-      const filteredDraws = orderedDraws.filter(d => {
+      const filteredDraws = latestFirstDraws.filter(d => {
         if (!allowedDates.includes(d.date)) return false;
         if (!q) return true;
         const hay = `${d.date} ${d.label || ''} ${(d.gagnants || []).join(' ')} ${formatNumsDash(d.machine)}`.toLowerCase();
@@ -1432,24 +1391,20 @@ Machine : 11 - 81 - 62 - 73 - 8"></textarea>
         grouped.get(d.date).push(d);
       }
 
-      // Dernier tirage de la journée en haut (ex. 23h en haut, 7h vers le bas)
-      listEl.innerHTML = Array.from(grouped.entries()).map(([dt, drawsOfDay]) => {
-        const latestFirstDraws = [...drawsOfDay].reverse();
-        return `
-          <div class="day-group">
-            <div class="day-heading">${formatFrenchDayHeading(dt)}</div>
-            ${latestFirstDraws.map(d => `
-              <div class="draw-sheet">
-                <div class="draw-game-title">${escapeHtml(d.label || `Créneau #${d.slot}`)}</div>
-                <div class="line-gagnants">Gagnants: ${formatNumsDash(d.gagnants)}</div>
-                <div class="line-machine">Machine: ${formatNumsDash(d.machine)}</div>
-              </div>
-            `).join('')}
-          </div>
-        `;
-      }).join('');
+      listEl.innerHTML = Array.from(grouped.entries()).map(([dt, drawsOfDay]) => `
+        <div class="day-group">
+          <div class="day-heading">${formatFrenchDayHeading(dt)}</div>
+          ${drawsOfDay.map(d => `
+            <div class="draw-sheet">
+              <div class="draw-game-title">${escapeHtml(d.label || `Créneau #${d.slot}`)}</div>
+              <div class="line-gagnants">Gagnants: ${formatNumsDash(d.gagnants)}</div>
+              <div class="line-machine">Machine: ${formatNumsDash(d.machine)}</div>
+            </div>
+          `).join('')}
+        </div>
+      `).join('');
 
-      const hasMoreOlder = !q && (selVal === 'recent2') && (allDates.length > allowedDates.length);
+      const hasMoreOlder = !q && (selVal === 'recent2') && (allDatesDesc.length > allowedDates.length);
       moreWrap.style.display = hasMoreOlder ? 'block' : 'none';
     }
 
@@ -1467,7 +1422,7 @@ Machine : 11 - 81 - 62 - 73 - 8"></textarea>
       const alertBody = document.getElementById('autoPatternAlertBody');
       if (!alertBody) return;
 
-      const chronDraws = dedupePreserveOrder(state.draws);
+      const chronDraws = getChronologicalDraws(state.draws);
       if (chronDraws.length < 2) {
         alertBody.textContent = 'Ajoutez au moins 2 tirages pour détecter les schémas automatiquement.';
         return;
@@ -2034,7 +1989,7 @@ Machine : 11 - 81 - 62 - 73 - 8"></textarea>
 
       const followerCounts = new Map();
       let pastMatchDraws = 0;
-      const chronDraws = dedupePreserveOrder(state.draws);
+      const chronDraws = getChronologicalDraws(state.draws);
       for (let i = 0; i < chronDraws.length - 1; i++) {
         const pool = [...(chronDraws[i].gagnants || []), ...(chronDraws[i].machine || [])];
         if (nums.some(n => pool.includes(n))) {
@@ -2136,7 +2091,7 @@ Machine : 11 - 81 - 62 - 73 - 8"></textarea>
       const pattern = document.getElementById('searchPatternSelect').value;
       const kw = (document.getElementById('searchKeywordInput').value || '').trim().toLowerCase();
 
-      const chronDraws = dedupePreserveOrder(state.draws);
+      const chronDraws = getChronologicalDraws(state.draws);
       let html = '';
 
       if (numQ >= 1 && numQ <= 90) {
@@ -2247,7 +2202,7 @@ Machine : 11 - 81 - 62 - 73 - 8"></textarea>
 
     function renderAdminDraws() {
       const el = document.getElementById('adminDrawsList');
-      const cleanDraws = dedupePreserveOrder(state.draws);
+      const cleanDraws = getLatestFirstDraws(state.draws);
       if (!cleanDraws.length) {
         el.innerHTML = '<div class="muted">Aucun tirage enregistré.</div>';
         return;
