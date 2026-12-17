@@ -539,8 +539,8 @@
 
         <!-- ALERTE & ANTICIPATION AUTOMATIQUE -->
         <div id="autoPatternAlertCard" class="alert-card">
-          <div class="kicker">SIGNAL &amp; ANTICIPATION AUTOMATIQUE (GAGNANTS • HISTORIQUE ÉQUITABLE)</div>
-          <div class="card-title">Schémas détectés, suivi des 10 derniers numéros &amp; Top 5 gagnants</div>
+          <div class="kicker">SIGNAL &amp; ANTICIPATION AUTOMATIQUE (GAGNANTS • 10 DERNIERS NUMÉROS)</div>
+          <div class="card-title">Schémas détectés, enchaînements &amp; Top 5 des plus joués</div>
           <div id="autoPatternAlertBody" class="muted">Analyse de l'historique en cours...</div>
         </div>
 
@@ -1464,10 +1464,6 @@ Machine : 26 - 03 - 17 - 10 - 83"></textarea>
       document.getElementById('pronoNote').value = p.note || '';
     }
 
-    // Analyse équitable sur tout l'historique (100% Gagnants, sans Machine)
-    // 1. Détecte +10, -10, +1, -1, revers (25 <-> 52) et répétitions (X -> X)
-    // 2. Calcule pour chacun des 10 derniers numéros gagnants quel numéro a le plus joué au prochain jeu gagnant (T+1)
-    // 3. Affiche le classement des 5 premiers numéros gagnants les plus joués avec leur compteur
     function runAutoPatternEngine() {
       const alertBody = document.getElementById('autoPatternAlertBody');
       if (!alertBody) return;
@@ -1479,42 +1475,89 @@ Machine : 26 - 03 - 17 - 10 - 83"></textarea>
       }
 
       const stats = {
-        plus10: { count: 0, examples: [], thirdGameWinners: new Map() },
-        minus10: { count: 0, examples: [], thirdGameWinners: new Map() },
-        plus1: { count: 0, examples: [], thirdGameWinners: new Map() },
-        minus1: { count: 0, examples: [], thirdGameWinners: new Map() },
-        revers: { count: 0, examples: [], thirdGameWinners: new Map() },
-        repeat: { count: 0, examples: [], thirdGameWinners: new Map() }
+        plus10: { count: 0, examples: [], nextWinners: new Map() },
+        minus10: { count: 0, examples: [], nextWinners: new Map() },
+        plus1: { count: 0, examples: [], nextWinners: new Map() },
+        minus1: { count: 0, examples: [], nextWinners: new Map() },
+        revers: { count: 0, examples: [], nextWinners: new Map() },
+        repeat: { count: 0, examples: [], nextWinners: new Map() }
       };
 
-      const thirdGameFreq = new Map();
-      const overallWinnerFreq = new Map();
-      const nextWinnerByNum = new Map();
+      const candidateScores = new Map();
+      const pairTransitionScores = new Map();
+      const pairMatchDetails = [];
 
-      for (const d of chronDraws) {
-        for (const g of (d.gagnants || [])) {
-          overallWinnerFreq.set(g, (overallWinnerFreq.get(g) || 0) + 1);
+      // Suivi spécifique 10 (tirage i) -> 75 (tirage i+1) -> gagnants du 3e tirage (i+2)
+      const seq10To75ThirdDraw = new Map();
+      let seq10To75Occurrences = 0;
+
+      // Suivi global des numéros gagnants qui suivent un numéro donné
+      const followersAfterNumber = new Map();
+
+      const prevDraw = chronDraws[chronDraws.length - 2];
+      const currDraw = chronDraws[chronDraws.length - 1];
+      const lastTwoDrawsWinners = [...(prevDraw.gagnants || []), ...(currDraw.gagnants || [])];
+
+      function addScore(num, weight = 1) {
+        if (!Number.isFinite(num) || num < 1 || num > 90) return;
+        candidateScores.set(num, (candidateScores.get(num) || 0) + weight);
+      }
+
+      function recordFollowingWinners(bucket, followers, weight = 1) {
+        for (const w of followers) {
+          bucket.nextWinners.set(w, (bucket.nextWinners.get(w) || 0) + weight);
+          addScore(w, weight);
         }
       }
 
-      function recordThirdGame(bucket, thirdWinners) {
-        for (const w of thirdWinners) {
-          bucket.thirdGameWinners.set(w, (bucket.thirdGameWinners.get(w) || 0) + 1);
-          thirdGameFreq.set(w, (thirdGameFreq.get(w) || 0) + 1);
+      function recordNumberFollower(triggerNum, nextNum, weight = 1) {
+        if (!Number.isFinite(triggerNum) || !Number.isFinite(nextNum) || nextNum < 1 || nextNum > 90) return;
+        if (!followersAfterNumber.has(triggerNum)) {
+          followersAfterNumber.set(triggerNum, new Map());
         }
+        const m = followersAfterNumber.get(triggerNum);
+        m.set(nextNum, (m.get(nextNum) || 0) + weight);
       }
 
       for (let i = 0; i < chronDraws.length - 1; i++) {
         const gA = chronDraws[i].gagnants || [];
         const gB = chronDraws[i + 1].gagnants || [];
-        const gThird = (i + 2 < chronDraws.length) ? (chronDraws[i + 2].gagnants || []) : [];
+        const gAfter = (i + 2 < chronDraws.length) ? (chronDraws[i + 2].gagnants || []) : [];
 
-        // Suivi T -> T+1 strictement sur les Gagnants
+        const followPool = gAfter.length ? gAfter : gB;
         for (const numA of gA) {
-          if (!nextWinnerByNum.has(numA)) nextWinnerByNum.set(numA, new Map());
-          const followerMap = nextWinnerByNum.get(numA);
-          for (const numB of gB) {
-            followerMap.set(numB, (followerMap.get(numB) || 0) + 1);
+          for (const nxt of followPool) {
+            recordNumberFollower(numA, nxt, 1);
+          }
+        }
+
+        // Cas précis : 10 dans le tirage i et 75 dans le tirage i+1 -> gagnants du 3e tirage (i+2)
+        if (gA.includes(10) && gB.includes(75) && gAfter.length > 0) {
+          seq10To75Occurrences += 1;
+          for (const nxt of gAfter) {
+            seq10To75ThirdDraw.set(nxt, (seq10To75ThirdDraw.get(nxt) || 0) + 1);
+            addScore(nxt, 2);
+          }
+        }
+
+        // Croisement avec les 10 derniers numéros gagnants (2 derniers tirages)
+        const matchedA = gA.filter(n => lastTwoDrawsWinners.includes(n));
+        const matchedB = gB.filter(n => lastTwoDrawsWinners.includes(n));
+        if (matchedA.length > 0 && matchedB.length > 0 && gAfter.length > 0) {
+          for (const a of matchedA) {
+            for (const b of matchedB) {
+              if (a !== b) {
+                const pairKey = `${String(a).padStart(2, '0')} → ${String(b).padStart(2, '0')}`;
+                pairTransitionScores.set(pairKey, (pairTransitionScores.get(pairKey) || 0) + 1);
+                for (const nxt of gAfter) {
+                  addScore(nxt, 1);
+                }
+                pairMatchDetails.push({
+                  pairKey,
+                  followers: [...gAfter]
+                });
+              }
+            }
           }
         }
 
@@ -1535,7 +1578,7 @@ Machine : 26 - 03 - 17 - 10 - 83"></textarea>
         if (hitPlus10) {
           stats.plus10.count += 1;
           stats.plus10.examples.push(hitPlus10);
-          recordThirdGame(stats.plus10, gThird);
+          recordFollowingWinners(stats.plus10, gAfter, 1);
         }
 
         // -10
@@ -1555,7 +1598,7 @@ Machine : 26 - 03 - 17 - 10 - 83"></textarea>
         if (hitMinus10) {
           stats.minus10.count += 1;
           stats.minus10.examples.push(hitMinus10);
-          recordThirdGame(stats.minus10, gThird);
+          recordFollowingWinners(stats.minus10, gAfter, 1);
         }
 
         // +1
@@ -1575,7 +1618,7 @@ Machine : 26 - 03 - 17 - 10 - 83"></textarea>
         if (hitPlus1) {
           stats.plus1.count += 1;
           stats.plus1.examples.push(hitPlus1);
-          recordThirdGame(stats.plus1, gThird);
+          recordFollowingWinners(stats.plus1, gAfter, 1);
         }
 
         // -1
@@ -1595,10 +1638,10 @@ Machine : 26 - 03 - 17 - 10 - 83"></textarea>
         if (hitMinus1) {
           stats.minus1.count += 1;
           stats.minus1.examples.push(hitMinus1);
-          recordThirdGame(stats.minus1, gThird);
+          recordFollowingWinners(stats.minus1, gAfter, 1);
         }
 
-        // Revers (ex. 25 <-> 52) dans les Gagnants
+        // Revers (ex. 25 <-> 52)
         let hitRevers = null;
         for (const a of gA) {
           const revA = reverseNum(a);
@@ -1619,92 +1662,100 @@ Machine : 26 - 03 - 17 - 10 - 83"></textarea>
         if (hitRevers) {
           stats.revers.count += 1;
           stats.revers.examples.push(hitRevers);
-          recordThirdGame(stats.revers, gThird);
+          recordFollowingWinners(stats.revers, gAfter, 1);
         }
 
-        // Répétition directe dans les Gagnants (X -> X)
+        // Répétition (X -> X)
         const repeatedG = [...new Set(gB.filter(n => gA.includes(n)))];
         if (repeatedG.length) {
           stats.repeat.count += 1;
           stats.repeat.examples.push(repeatedG.map(n => `${n}→${n}`).join(', '));
-          recordThirdGame(stats.repeat, gThird);
+          recordFollowingWinners(stats.repeat, gAfter, 1);
         }
       }
 
-      const prevDraw = chronDraws[chronDraws.length - 2];
-      const currDraw = chronDraws[chronDraws.length - 1];
-      const prevG = prevDraw.gagnants || [];
-      const currG = currDraw.gagnants || [];
-
-      const activeProjections = new Set();
-      for (const n of currG) {
-        if (n + 10 <= 90) activeProjections.add(n + 10);
-        if (n - 10 >= 1) activeProjections.add(n - 10);
-        if (n + 1 <= 90) activeProjections.add(n + 1);
-        if (n - 1 >= 1) activeProjections.add(n - 1);
-        const rev = reverseNum(n);
-        if (rev !== null) activeProjections.add(rev);
-      }
-      for (const a of prevG) {
-        for (const b of currG) {
-          const step = b - a;
-          if ([1, -1, 10, -10].includes(step)) {
-            const nextVal = b + step;
-            if (nextVal >= 1 && nextVal <= 90) activeProjections.add(nextVal);
-          }
-        }
-      }
-
+      // Schémas mémorisés actifs sur les 10 derniers numéros gagnants
       const matchedSavedSchemas = state.schemas.filter(s =>
-        Array.isArray(s.triggers) && s.triggers.some(t => currG.includes(Number(t)))
+        Array.isArray(s.triggers) && s.triggers.some(t => lastTwoDrawsWinners.includes(Number(t)))
       );
       for (const sch of matchedSavedSchemas) {
         for (const tgt of (sch.targets || [])) {
-          thirdGameFreq.set(Number(tgt), (thirdGameFreq.get(Number(tgt)) || 0) + 1);
+          addScore(Number(tgt), 1);
         }
       }
 
-      const topThirdGame = Array.from(thirdGameFreq.entries())
-        .sort((x, y) => {
-          if (y[1] !== x[1]) return y[1] - x[1];
-          const xProj = activeProjections.has(x[0]) ? 1 : 0;
-          const yProj = activeProjections.has(y[0]) ? 1 : 0;
-          if (yProj !== xProj) return yProj - xProj;
-          return x[0] - y[0];
-        })
-        .slice(0, 5)
-        .map(([n]) => n);
-
-      // 10 derniers numéros gagnants enregistrés (les plus récents en premier)
-      const recentWinnerStream = [];
-      for (let i = chronDraws.length - 1; i >= 0 && recentWinnerStream.length < 10; i--) {
-        for (const n of (chronDraws[i].gagnants || [])) {
-          recentWinnerStream.push(n);
-          if (recentWinnerStream.length === 10) break;
-        }
-      }
-
-      const last10RowsHtml = recentWinnerStream.map(num => {
-        const mapForNum = nextWinnerByNum.get(num);
-        const bestFollower = mapForNum
-          ? Array.from(mapForNum.entries()).sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]
-          : null;
-        const numLabel = String(num).padStart(2, '0');
-        if (bestFollower) {
-          const nextLabel = String(bestFollower[0]).padStart(2, '0');
-          return `<div class="next-stat-row">Lorsque <strong>${numLabel}</strong> est sorti → numéro le plus joué au prochain jeu gagnant : <strong>${nextLabel}</strong> (<strong>${bestFollower[1]}x</strong>)</div>`;
-        }
-        return `<div class="next-stat-row">Lorsque <strong>${numLabel}</strong> est sorti → pas encore de jeu gagnant suivant enregistré</div>`;
-      }).join('');
-
-      // Classement des 5 premiers numéros gagnants les plus joués avec leur nombre à côté
-      const top5MostPlayedWinners = Array.from(overallWinnerFreq.entries())
+      const top5Ranked = Array.from(candidateScores.entries())
         .sort((a, b) => b[1] - a[1] || a[0] - b[0])
         .slice(0, 5);
 
-      state.anticipatedNumbers = topThirdGame.length
-        ? topThirdGame
-        : top5MostPlayedWinners.map(([n]) => n);
+      state.anticipatedNumbers = top5Ranked.map(([n]) => n);
+
+      const top10To75Entries = Array.from(seq10To75ThirdDraw.entries())
+        .sort((a, b) => b[1] - a[1] || a[0] - b[0])
+        .slice(0, 5);
+
+      const seq10To75Html = `
+        <div class="kicker" style="margin-top:12px;">SUIVI SPÉCIFIQUE : 10 → 75 → 3E TIRAGE (GAGNANTS)</div>
+        ${seq10To75Occurrences > 0
+          ? `<div class="next-stat-row">Enchaînement <strong>10 → 75</strong> vu <strong>${seq10To75Occurrences}</strong> fois • Plus joués au 3e tirage : <strong>${top10To75Entries.map(([n, c]) => `${String(n).padStart(2, '0')}(${c}x)`).join(' ')}</strong></div>`
+          : '<div class="muted">Aucun cas 10 (tirage T) suivi de 75 (tirage T+1) avec un 3e tirage dans l\'historique actuel.</div>'}
+      `;
+
+      // Les 5 derniers tirages gagnants : pour chaque numéro gagnant, classement des 5 premiers suivants
+      const last5Draws = [...chronDraws].slice(-5).reverse();
+      const top5FromLast5Followers = new Map();
+
+      const last5FollowersHtml = last5Draws.map(draw => {
+        const winners = (draw.gagnants || []).slice(0, 5);
+        const lineStr = formatNumsDash(winners);
+        const perBallHtml = winners.map(num => {
+          const fMap = followersAfterNumber.get(num);
+          const sortedFollowers = fMap
+            ? Array.from(fMap.entries()).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 5)
+            : [];
+
+          for (const [fn, fc] of sortedFollowers) {
+            top5FromLast5Followers.set(fn, (top5FromLast5Followers.get(fn) || 0) + fc);
+          }
+
+          const followersText = sortedFollowers.length
+            ? sortedFollowers.map(([fn, fc], idx) => `#${idx + 1} ${String(fn).padStart(2, '0')}(${fc}x)`).join(' • ')
+            : '—';
+          return `<div style="margin-top:3px;">• <strong>${String(num).padStart(2, '0')}</strong> → Top 5 suivants : <strong>${followersText}</strong></div>`;
+        }).join('');
+
+        return `
+          <div class="next-stat-row">
+            <div><strong>${escapeHtml(draw.date)} — ${escapeHtml(draw.label || 'Tirage')}</strong> : <span style="color:#34d399; font-weight:800;">${lineStr}</span></div>
+            <div style="margin-top:4px; font-size:12px;">${perBallHtml}</div>
+          </div>
+        `;
+      }).join('');
+
+      const rankedTop5Last5 = Array.from(top5FromLast5Followers.entries())
+        .sort((a, b) => b[1] - a[1] || a[0] - b[0])
+        .slice(0, 5);
+
+      const topPairsHtml = Array.from(pairTransitionScores.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 4)
+        .map(([pair, cnt]) => {
+          const followersForPair = new Map();
+          for (const item of pairMatchDetails) {
+            if (item.pairKey === pair) {
+              for (const f of item.followers) {
+                followersForPair.set(f, (followersForPair.get(f) || 0) + 1);
+              }
+            }
+          }
+          const bestNext = Array.from(followersForPair.entries())
+            .sort((x, y) => y[1] - x[1] || x[0] - y[0])
+            .slice(0, 3)
+            .map(([num, c]) => `${String(num).padStart(2, '0')}(${c}x)`)
+            .join(' ');
+          return `<div class="next-stat-row">Enchaînement <strong>${pair}</strong> (${cnt}x dans l'historique) → suivants gagnants : <strong>${bestNext || '—'}</strong></div>`;
+        })
+        .join('');
 
       const lines = [];
       const descriptors = [
@@ -1720,13 +1771,13 @@ Machine : 26 - 03 - 17 - 10 - 83"></textarea>
         const b = stats[key];
         if (b.count > 0) {
           const ex = [...new Set(b.examples)].slice(-2).join(', ');
-          const top3ForRule = Array.from(b.thirdGameWinners.entries())
+          const top3ForRule = Array.from(b.nextWinners.entries())
             .sort((a, c) => c[1] - a[1] || a[0] - c[0])
             .slice(0, 3)
             .map(([num, cnt]) => `${String(num).padStart(2, '0')}(${cnt}x)`)
             .join(' ');
           lines.push(
-            `• <strong>${label}</strong> (${ex}) : <strong>${b.count}</strong> cas • 3e jeu fréquents : <strong>${top3ForRule || '—'}</strong>`
+            `• <strong>${label}</strong> (${ex}) : <strong>${b.count}</strong> cas • suivants fréquents : <strong>${top3ForRule || '—'}</strong>`
           );
         }
       }
@@ -1736,18 +1787,30 @@ Machine : 26 - 03 - 17 - 10 - 83"></textarea>
       }
 
       alertBody.innerHTML = `
-        <div>${lines.length ? lines.map(l => `<div style="margin-top:6px;">${l}</div>`).join('') : 'Aucun schéma détecté sur les Gagnants de l’historique.'}</div>
+        <div class="kicker">10 DERNIERS NUMÉROS GAGNANTS (2 DERNIERS TIRAGES)</div>
+        ${renderBalls(lastTwoDrawsWinners)}
 
-        <div class="kicker" style="margin-top:12px;">STATISTIQUES PAR NUMÉRO (10 DERNIERS NUMÉROS GAGNANTS → PROCHAIN JEU GAGNANT)</div>
-        <div class="next-stat-list">${last10RowsHtml || '<div class="muted">Aucun numéro disponible.</div>'}</div>
+        <div class="kicker" style="margin-top:12px;">CLASSEMENT DES 5 PLUS JOUÉS SELON L'HISTORIQUE (GAGNANTS)</div>
+        ${top5Ranked.length
+          ? renderRankedBalls(top5Ranked)
+          : '<div class="muted">Ajoutez d\'autres tirages pour établir le classement historique.</div>'}
 
-        <div class="kicker" style="margin-top:12px;">TOP 5 NUMÉROS GAGNANTS LES PLUS JOUÉS</div>
-        ${renderRankedBalls(top5MostPlayedWinners)}
+        <div class="kicker" style="margin-top:12px;">CLASSEMENT DES 5 PREMIERS SUIVANTS (SUR LES 5 DERNIERS TIRAGES)</div>
+        ${rankedTop5Last5.length
+          ? renderRankedBalls(rankedTop5Last5)
+          : '<div class="muted">Pas encore assez d\'historique sur les 5 derniers tirages.</div>'}
 
-        <div class="kicker" style="margin-top:12px;">CHIFFRES GAGNANTS LES PLUS FRÉQUENTS AU 3E JEU (SUR TOUT L'HISTORIQUE)</div>
-        ${topThirdGame.length
-          ? renderBalls(topThirdGame)
-          : '<div class="muted">Ajoutez d\'autres tirages dans l\'historique pour observer les sorties au 3e jeu.</div>'}
+        ${seq10To75Html}
+
+        <div class="kicker" style="margin-top:12px;">5 DERNIERS TIRAGES GAGNANTS — NUMÉROS SUIVANTS PAR NUMÉRO</div>
+        <div class="next-stat-list">${last5FollowersHtml}</div>
+
+        ${topPairsHtml
+          ? `<div class="kicker" style="margin-top:12px;">ENCHAÎNEMENTS DÉTECTÉS SUR LES 2 DERNIERS TIRAGES</div><div class="next-stat-list">${topPairsHtml}</div>`
+          : ''}
+
+        <div class="kicker" style="margin-top:12px;">SCHÉMAS DÉTECTÉS (+10, -10, +1, -1, REVERS, RÉPÉTITION)</div>
+        <div>${lines.length ? lines.map(l => `<div style="margin-top:6px;">${l}</div>`).join('') : '<div class="muted">Aucun schéma détecté sur les Gagnants de l’historique.</div>'}</div>
       `;
     }
 
@@ -1759,7 +1822,7 @@ Machine : 26 - 03 - 17 - 10 - 83"></textarea>
       document.getElementById('pronoTwoSur').value = nums.slice(0, 2).join('-');
       document.getElementById('pronoPerm').value = nums.slice(0, 4).join('-');
       document.getElementById('pronoNote').value =
-        `3e jeu fréquents (Gagnants) -> cibles ${nums.slice(0, 4).join(' - ')}.`;
+        `Analyse 10 derniers gagnants & schémas -> cibles ${nums.slice(0, 4).join(' - ')}.`;
       showToast('Chiffres anticipés placés dans le Pronostic du jour.');
     }
 
