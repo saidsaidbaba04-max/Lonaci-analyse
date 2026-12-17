@@ -458,7 +458,7 @@
 
       <div class="card">
         <div class="kicker">RÉSULTATS TIRAGES</div>
-        <div class="card-title">Résultats des tirages (ordre d'assemblage conservé)</div>
+        <div class="card-title">Résultats des tirages (dernier tirage de la journée en haut)</div>
 
         <div class="grid-2">
           <div>
@@ -1432,18 +1432,22 @@ Machine : 11 - 81 - 62 - 73 - 8"></textarea>
         grouped.get(d.date).push(d);
       }
 
-      listEl.innerHTML = Array.from(grouped.entries()).map(([dt, drawsOfDay]) => `
-        <div class="day-group">
-          <div class="day-heading">${formatFrenchDayHeading(dt)}</div>
-          ${drawsOfDay.map(d => `
-            <div class="draw-sheet">
-              <div class="draw-game-title">${escapeHtml(d.label || `Créneau #${d.slot}`)}</div>
-              <div class="line-gagnants">Gagnants: ${formatNumsDash(d.gagnants)}</div>
-              <div class="line-machine">Machine: ${formatNumsDash(d.machine)}</div>
-            </div>
-          `).join('')}
-        </div>
-      `).join('');
+      // Dernier tirage de la journée en haut (ex. 23h en haut, 7h vers le bas)
+      listEl.innerHTML = Array.from(grouped.entries()).map(([dt, drawsOfDay]) => {
+        const latestFirstDraws = [...drawsOfDay].reverse();
+        return `
+          <div class="day-group">
+            <div class="day-heading">${formatFrenchDayHeading(dt)}</div>
+            ${latestFirstDraws.map(d => `
+              <div class="draw-sheet">
+                <div class="draw-game-title">${escapeHtml(d.label || `Créneau #${d.slot}`)}</div>
+                <div class="line-gagnants">Gagnants: ${formatNumsDash(d.gagnants)}</div>
+                <div class="line-machine">Machine: ${formatNumsDash(d.machine)}</div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }).join('');
 
       const hasMoreOlder = !q && (selVal === 'recent2') && (allDates.length > allowedDates.length);
       moreWrap.style.display = hasMoreOlder ? 'block' : 'none';
