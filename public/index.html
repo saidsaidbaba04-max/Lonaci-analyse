@@ -441,7 +441,7 @@
 
       <div class="card">
         <div class="kicker">RÉSULTATS TIRAGES</div>
-        <div class="card-title">2 derniers jours récents (du plus récent à l'ancien)</div>
+        <div class="card-title">Résultats des tirages (ordre d'assemblage conservé)</div>
 
         <div class="grid-2">
           <div>
@@ -706,7 +706,8 @@
       return `${dt}__${lbl}__${gag}`;
     }
 
-    function dedupeAndSortDraws(list) {
+    // Dédoublonne en conservant l'ordre exact d'assemblage (sans re-tri qui casserait l'ordre des captures)
+    function dedupePreserveOrder(list) {
       const map = new Map();
       for (const raw of (list || [])) {
         const norm = normalizeDrawRecord(raw);
@@ -723,22 +724,7 @@
           }
         }
       }
-      return Array.from(map.values()).sort((a, b) =>
-        String(a.date).localeCompare(String(b.date)) ||
-        Number(a.slot || 0) - Number(b.slot || 0)
-      );
-    }
-
-    function sortDrawsAsc(list) {
-      return dedupeAndSortDraws(list);
-    }
-
-    // Tri décroissant exact (du plus récent / ordre le plus élevé en haut vers le plus ancien en bas)
-    function sortDrawsDesc(list) {
-      return dedupeAndSortDraws(list).sort((a, b) =>
-        String(b.date).localeCompare(String(a.date)) ||
-        Number(b.slot || 0) - Number(a.slot || 0)
-      );
+      return Array.from(map.values());
     }
 
     function formatNumsDash(nums) {
@@ -1043,6 +1029,7 @@
       });
     }
 
+    // Lit l'image de bas en haut : le dernier tirage affiché dans l'image devient le premier de la liste
     function parseOcrTextToDrawsReversed(text, detectedDate) {
       const lines = String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       const topToBottom = [];
@@ -1057,7 +1044,7 @@
           if (nums.length >= 5) {
             topToBottom.push({
               date: detectedDate,
-              label: currentLabel || `Tirage`,
+              label: currentLabel || 'Tirage',
               gagnants: nums.slice(0, 5),
               machine: [...EMPTY_MACHINE]
             });
@@ -1080,7 +1067,7 @@
           const labelPart = line.replace(/[\d\s-]+/g, '').trim();
           topToBottom.push({
             date: detectedDate,
-            label: labelPart || currentLabel || `Tirage`,
+            label: labelPart || currentLabel || 'Tirage',
             gagnants: nums.slice(0, 5),
             machine: nums.length >= 10 ? nums.slice(5, 10) : [...EMPTY_MACHINE]
           });
@@ -1102,8 +1089,8 @@
         const res = await fetch('/api/data');
         if (res.ok) {
           const data = await res.json();
-          const serverDraws = dedupeAndSortDraws(data.draws || []);
-          const cachedDraws = dedupeAndSortDraws(cached.draws || []);
+          const serverDraws = dedupePreserveOrder(data.draws || []);
+          const cachedDraws = dedupePreserveOrder(cached.draws || []);
 
           if (serverDraws.length > 0) {
             state.draws = serverDraws;
@@ -1122,7 +1109,7 @@
           }));
         }
       } catch (_) {
-        state.draws = dedupeAndSortDraws(cached.draws || []);
+        state.draws = dedupePreserveOrder(cached.draws || []);
         state.schemas = cached.schemas || [];
         if (cached.dailyProno) state.dailyProno = { ...state.dailyProno, ...cached.dailyProno };
       }
@@ -1159,7 +1146,7 @@
       const sel = document.getElementById('visitorDateSelect');
       if (!sel) return;
       const prevVal = sel.value || 'recent2';
-      const uniqueDates = [...new Set(sortDrawsDesc(state.draws).map(d => d.date))];
+      const uniqueDates = [...new Set(state.draws.map(d => d.date))];
 
       sel.innerHTML = `
         <option value="recent2">2 derniers jours récents (par défaut)</option>
@@ -1220,19 +1207,19 @@
       const listEl = document.getElementById('visitorHistoryList');
       const moreWrap = document.getElementById('visitorMoreWrap');
 
-      const descDraws = sortDrawsDesc(state.draws);
-      const allDatesDesc = [...new Set(descDraws.map(d => d.date))];
+      const orderedDraws = dedupePreserveOrder(state.draws);
+      const allDates = [...new Set(orderedDraws.map(d => d.date))];
 
-      let allowedDates = allDatesDesc;
+      let allowedDates = allDates;
       if (q) {
-        allowedDates = selVal && selVal !== 'recent2' && selVal !== 'all' ? [selVal] : allDatesDesc;
+        allowedDates = selVal && selVal !== 'recent2' && selVal !== 'all' ? [selVal] : allDates;
       } else if (selVal && selVal !== 'recent2' && selVal !== 'all') {
         allowedDates = [selVal];
       } else if (selVal !== 'all') {
-        allowedDates = allDatesDesc.slice(0, state.visitorDaysLimit);
+        allowedDates = allDates.slice(0, state.visitorDaysLimit);
       }
 
-      const filteredDraws = descDraws.filter(d => {
+      const filteredDraws = orderedDraws.filter(d => {
         if (!allowedDates.includes(d.date)) return false;
         if (!q) return true;
         const hay = `${d.date} ${d.label || ''} ${(d.gagnants || []).join(' ')} ${formatNumsDash(d.machine)}`.toLowerCase();
@@ -1264,7 +1251,7 @@
         </div>
       `).join('');
 
-      const hasMoreOlder = !q && (selVal === 'recent2') && (allDatesDesc.length > allowedDates.length);
+      const hasMoreOlder = !q && (selVal === 'recent2') && (allDates.length > allowedDates.length);
       moreWrap.style.display = hasMoreOlder ? 'block' : 'none';
     }
 
@@ -1282,7 +1269,7 @@
       const alertBody = document.getElementById('autoPatternAlertBody');
       if (!alertBody) return;
 
-      const chronDraws = sortDrawsAsc(state.draws);
+      const chronDraws = dedupePreserveOrder(state.draws);
       if (chronDraws.length < 2) {
         alertBody.textContent = 'Ajoutez au moins 2 tirages pour détecter les schémas automatiquement.';
         return;
@@ -1495,17 +1482,14 @@
         return;
       }
 
-      // Ordre exact demandé : Ordre #10 en haut jusqu'à Ordre #1 en bas
-      const displayOrder = [...items].sort((a, b) => b.orderIndex - a.orderIndex);
-
       prev.innerHTML = `
         <div class="insight-box">
-          <div class="kicker">APERÇU MODIFIABLE AVANT ENREGISTREMENT (${items.length} TIRAGES) — DU DERNIER AU PREMIER</div>
-          <div class="muted" style="margin-top:4px;">Vérifiez, corrigez ou supprimez une ligne (00-00-00-00-00 si Machine absente) avant de valider.</div>
-          ${displayOrder.map((d) => `
+          <div class="kicker">APERÇU MODIFIABLE AVANT ENREGISTREMENT (${items.length} TIRAGES) — ORDRE D'ASSEMBLAGE</div>
+          <div class="muted" style="margin-top:4px;">Chaque image est lue de bas en haut puis assemblée dans l'ordre d'envoi (00-00-00-00-00 si Machine absente).</div>
+          ${items.map((d) => `
             <div class="draft-row">
               <div class="draft-row-top">
-                <span class="muted" style="font-weight:700;">Ordre #${d.orderIndex}</span>
+                <span class="muted" style="font-weight:700;">#${d.orderIndex}</span>
                 <button type="button" class="btn danger" onclick="removeDraftRow('${d.tempId}')">Supprimer</button>
               </div>
               <div class="grid-3">
@@ -1542,31 +1526,27 @@
       if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
       syncDraftInputsToState();
 
-      // Conserve l'ordre décroissant exact de l'aperçu (Ordre #10 en premier, puis #9, ..., jusqu'à #1)
-      const orderedAsPreview = [...state.pendingDraftDraws]
-        .sort((a, b) => b.orderIndex - a.orderIndex)
+      // Conserve l'ordre exact d'assemblage (Image 1 lue de bas en haut, puis Image 2 lue de bas en haut)
+      const orderedAssembled = [...state.pendingDraftDraws]
+        .sort((a, b) => a.orderIndex - b.orderIndex)
         .filter(r => r.gagnants && r.gagnants.length === 5);
 
-      if (!orderedAsPreview.length) {
+      if (!orderedAssembled.length) {
         return showToast('Chaque tirage doit contenir 5 numéros Gagnants.', true);
       }
 
-      const finalDayDate = orderedAsPreview[0].date;
+      const finalDayDate = orderedAssembled[0].date;
       const slotCounterByDate = new Map();
       for (const d of state.draws) {
         const dt = String(d.date || '');
         slotCounterByDate.set(dt, Math.max(slotCounterByDate.get(dt) || 0, Number(d.slot) || 0));
       }
 
-      // On attribue des slots décroissants à partir de maxSlot + orderedAsPreview.length afin que
-      // sortDrawsDesc place le 1er élément de l'aperçu (Ordre #10) tout en haut et le dernier (Ordre #1) tout en bas.
-      const baseMaxSlot = slotCounterByDate.get(finalDayDate) || 0;
-      let nextSlot = baseMaxSlot + orderedAsPreview.length;
-
-      const preparedDraws = orderedAsPreview.map((r, idx) => normalizeDrawRecord({
+      let nextSlot = (slotCounterByDate.get(finalDayDate) || 0) + 1;
+      const preparedDraws = orderedAssembled.map((r, idx) => normalizeDrawRecord({
         id: `draw_${Date.now()}_${idx + 1}`,
         date: r.date,
-        slot: nextSlot--,
+        slot: nextSlot++,
         label: r.label,
         gagnants: r.gagnants,
         machine: normalizeMachineArray(r.machine)
@@ -1606,7 +1586,8 @@
         resData = { offline: true };
       }
 
-      state.draws = dedupeAndSortDraws([...state.draws, ...uniqueNewDraws]);
+      // Place les nouveaux tirages validés en tête dans leur ordre d'assemblage exact
+      state.draws = dedupePreserveOrder([...uniqueNewDraws, ...state.draws]);
       localStorage.setItem('lotopro_full_cache', JSON.stringify({
         draws: state.draws,
         schemas: state.schemas,
@@ -1634,7 +1615,7 @@
       renderVisitorHistory();
       runAutoPatternEngine();
       renderAdminDraws();
-      showToast('Résultats enregistrés dans l’ordre exact !');
+      showToast('Résultats enregistrés dans l’ordre d’assemblage !');
     }
 
     async function validateAndUpdateFromImage() {
@@ -1650,7 +1631,7 @@
       const perImageDraws = [];
 
       for (let i = 0; i < files.length; i++) {
-        st.textContent = `Lecture image ${i + 1}/${files.length} (ordre d'envoi)...`;
+        st.textContent = `Lecture image ${i + 1}/${files.length} (de bas en haut)...`;
         const file = files[i];
         const dateProbe = await detectExplicitDateFromImageFile(file, detectedDayDate || fallbackDate);
         if (dateProbe.foundDate && !detectedDayDate) {
@@ -1667,6 +1648,7 @@
       const assembled = [];
       let orderCounter = 1;
 
+      // Assemble chaque image (déjà inversée de bas en haut) dans l'ordre d'envoi
       for (const imgList of perImageDraws) {
         for (const item of imgList) {
           const candidate = {
@@ -1693,7 +1675,7 @@
       }
 
       state.pendingDraftDraws = assembled;
-      st.textContent = `Date ${finalDayDate} • ${assembled.length} tirage(s) extrait(s) — vérifiez l'aperçu puis confirmez.`;
+      st.textContent = `Date ${finalDayDate} • ${assembled.length} tirage(s) assemblé(s) — vérifiez l'aperçu puis confirmez.`;
       renderEditableDraftPreview();
     }
 
@@ -1726,7 +1708,7 @@
         });
       } catch (_) {}
 
-      state.draws = dedupeAndSortDraws([...state.draws, newDraw]);
+      state.draws = dedupePreserveOrder([newDraw, ...state.draws]);
       localStorage.setItem('lotopro_full_cache', JSON.stringify({
         draws: state.draws,
         schemas: state.schemas,
@@ -1797,7 +1779,7 @@
 
       const followerCounts = new Map();
       let pastMatchDraws = 0;
-      const chronDraws = sortDrawsAsc(state.draws);
+      const chronDraws = dedupePreserveOrder(state.draws);
       for (let i = 0; i < chronDraws.length - 1; i++) {
         const pool = [...(chronDraws[i].gagnants || []), ...(chronDraws[i].machine || [])];
         if (nums.some(n => pool.includes(n))) {
@@ -1899,7 +1881,7 @@
       const pattern = document.getElementById('searchPatternSelect').value;
       const kw = (document.getElementById('searchKeywordInput').value || '').trim().toLowerCase();
 
-      const chronDraws = sortDrawsAsc(state.draws);
+      const chronDraws = dedupePreserveOrder(state.draws);
       let html = '';
 
       if (numQ >= 1 && numQ <= 90) {
@@ -1926,7 +1908,7 @@
         `;
       }
 
-      const filtered = sortDrawsDesc(chronDraws).filter(d => {
+      const filtered = chronDraws.filter(d => {
         const realIdx = chronDraws.findIndex(x => x.id === d.id);
         const prevPool = realIdx > 0 ? [...(chronDraws[realIdx - 1].gagnants || []), ...(chronDraws[realIdx - 1].machine || [])] : [];
         const prevMach = realIdx > 0 ? (chronDraws[realIdx - 1].machine || []) : [];
@@ -1994,7 +1976,7 @@
         });
       } catch (_) {}
 
-      state.draws = dedupeAndSortDraws(state.draws.filter(d => String(d.id) !== String(id)));
+      state.draws = dedupePreserveOrder(state.draws.filter(d => String(d.id) !== String(id)));
       localStorage.setItem('lotopro_full_cache', JSON.stringify({
         draws: state.draws,
         schemas: state.schemas,
@@ -2010,7 +1992,7 @@
 
     function renderAdminDraws() {
       const el = document.getElementById('adminDrawsList');
-      const cleanDraws = sortDrawsDesc(state.draws);
+      const cleanDraws = dedupePreserveOrder(state.draws);
       if (!cleanDraws.length) {
         el.innerHTML = '<div class="muted">Aucun tirage enregistré.</div>';
         return;
