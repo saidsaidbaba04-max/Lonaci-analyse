@@ -655,8 +655,7 @@
       window._toastT = setTimeout(() => { el.style.display = 'none'; }, 3200);
     }
 
-    // Ordre chronologique strictement basé sur la date puis l'ordre (slot) de la journée :
-    // slot croissant = du plus ancien (début de journée) au plus récent (fin de journée)
+    // Ordre chronologique réel (du plus ancien au plus récent dans la journée)
     function sortDrawsAsc(list) {
       return [...list].sort((a, b) =>
         String(a.date).localeCompare(String(b.date)) ||
@@ -664,8 +663,7 @@
       );
     }
 
-    // Affichage du plus récent au plus ancien : dates décroissantes, puis slot décroissant
-    // (le dernier tirage de la journée avec le plus grand slot est en haut)
+    // Affichage du plus récent au plus ancien (dernier tirage de la journée = slot le plus grand en haut)
     function sortDrawsDesc(list) {
       return [...list].sort((a, b) =>
         String(b.date).localeCompare(String(a.date)) ||
@@ -868,9 +866,9 @@
         img.onload = () => {
           try {
             const sx = 0;
-            const sy = Math.floor(img.height * 0.06);
-            const sw = Math.floor(img.width * 0.72);
-            const sh = Math.floor(img.height * 0.18);
+            const sy = Math.floor(img.height * 0.04);
+            const sw = Math.floor(img.width * 0.80);
+            const sh = Math.floor(img.height * 0.20);
 
             const canvas = document.createElement('canvas');
             const scale = 2.5;
@@ -964,6 +962,7 @@
       });
     }
 
+    // Extrait les tirages en conservant exactement l'ordre donné dans l'image (du plus ancien au plus récent)
     function parseOcrTextToDraws(text, detectedDate, startSlot = 1) {
       const lines = String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       const found = [];
@@ -1165,7 +1164,7 @@
       listEl.innerHTML = Array.from(grouped.entries()).map(([dt, drawsOfDay]) => `
         <div class="day-group">
           <div class="day-heading">${formatFrenchDayHeading(dt)}</div>
-          ${sortDrawsDesc(drawsOfDay).map(d => `
+          ${drawsOfDay.map(d => `
             <div class="draw-sheet">
               <div class="draw-game-title">${d.label || `Créneau #${d.slot}`}</div>
               <div class="line-gagnants">Gagnants: ${(d.gagnants || []).join(' - ')}</div>
@@ -1371,10 +1370,10 @@
       showToast('Pronostic publié côté Visiteur !');
     }
 
-    // Ordre des captures d'un même jour :
-    // 1. Image sans date = partie la plus ancienne (slots plus bas)
-    // 2. Image avec date = partie la plus récente (slots plus hauts)
-    // L'affichage trie ensuite par slot décroissant (du plus récent au plus ancien).
+    // Pour 2 images d'un même jour :
+    // - image sans date = plus ancienne (slots les plus bas)
+    // - image avec date = plus récente (slots plus élevés)
+    // L'affichage trie ensuite par slot décroissant : le dernier tirage de la journée (ex. 23h) est en haut.
     async function validateAndUpdateFromImage() {
       if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
       const files = Array.from(document.getElementById('updateImgFiles').files || []);
@@ -1405,6 +1404,7 @@
 
       const finalDayDate = detectedDayDate || fallbackDate;
 
+      // Sans date (plus ancienne dans la journée) avant avec date (plus récente dans la journée)
       const orderedItems = [...scannedFiles].sort((a, b) => {
         if (a.hasExplicitDate !== b.hasExplicitDate) {
           return a.hasExplicitDate ? 1 : -1;
@@ -1426,7 +1426,7 @@
         st.textContent = `Extraction tirages (${i + 1}/${orderedItems.length})...`;
         const roleLabel = entry.hasExplicitDate
           ? `Image plus récente (${finalDayDate})`
-          : `Image plus ancienne (suite ${finalDayDate})`;
+          : `Image plus ancienne (${finalDayDate})`;
         detectedHints.push(roleLabel);
 
         const currentSlotBase = (slotCounterByDate.get(finalDayDate) || 0) + 1;
