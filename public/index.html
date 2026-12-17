@@ -257,6 +257,7 @@
       align-items: center;
       gap: 8px;
       margin-bottom: 6px;
+      flex-wrap: wrap;
     }
 
     .history-head {
@@ -354,9 +355,9 @@
       gap: 12px;
     }
 
-    .grid-3 {
+    .grid-4 {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
       gap: 8px;
     }
 
@@ -670,6 +671,14 @@
       mai: '05', juin: '06', juillet: '07', aout: '08', 'août': '08',
       septembre: '09', octobre: '10', novembre: '11', decembre: '12', 'décembre': '12'
     };
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
 
     function showToast(msg, isError = false) {
       const el = document.getElementById('toast');
@@ -1278,7 +1287,7 @@
           <div class="day-heading">${formatFrenchDayHeading(dt)}</div>
           ${drawsOfDay.map(d => `
             <div class="draw-sheet">
-              <div class="draw-game-title">${d.label || `Créneau #${d.slot}`}</div>
+              <div class="draw-game-title">${escapeHtml(d.label || `Créneau #${d.slot}`)}</div>
               <div class="line-gagnants">Gagnants: ${formatNumsDash(d.gagnants)}</div>
               <div class="line-machine">Machine: ${formatNumsDash(d.machine)}</div>
             </div>
@@ -1425,7 +1434,7 @@
         lines.push(`• Passage Machine → Gagnants : <strong>${machToWinNow.join(', ')}</strong>`);
       }
       if (matchedSavedSchemas.length) {
-        lines.push(`• Schéma mémorisé actif : <strong>${matchedSavedSchemas.map(s => s.title).join(' • ')}</strong>`);
+        lines.push(`• Schéma mémorisé actif : <strong>${matchedSavedSchemas.map(s => escapeHtml(s.title)).join(' • ')}</strong>`);
       }
 
       alertBody.innerHTML = `
@@ -1491,7 +1500,11 @@
         const field = el.getAttribute('data-field');
         const rec = mapByTempId.get(tempId);
         if (!rec) continue;
-        if (field === 'label') {
+        if (field === 'date') {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(el.value.trim())) {
+            rec.date = el.value.trim();
+          }
+        } else if (field === 'label') {
           rec.label = el.value.trim() || `Tirage #${rec.orderIndex}`;
         } else if (field === 'gagnants') {
           rec.gagnants = parseNums(el.value).slice(0, 5);
@@ -1519,18 +1532,22 @@
 
       prev.innerHTML = `
         <div class="insight-box">
-          <div class="kicker">APERÇU MODIFIABLE AVANT ENREGISTREMENT (${items.length} TIRAGES) — ORDRE D'ASSEMBLAGE</div>
-          <div class="muted" style="margin-top:4px;">Chaque image est lue de bas en haut puis assemblée dans l'ordre d'envoi (00-00-00-00-00 si Machine absente).</div>
+          <div class="kicker">APERÇU MODIFIABLE AVANT ENREGISTREMENT (${items.length} TIRAGES) — DATES PAR IMAGE VÉRIFIABLES</div>
+          <div class="muted" style="margin-top:4px;">Chaque image est lue de bas en haut puis assemblée dans l'ordre d'envoi, avec sa date détectée (modifiable si besoin).</div>
           ${items.map((d) => `
             <div class="draft-row">
               <div class="draft-row-top">
-                <span class="muted" style="font-weight:700;">#${d.orderIndex}</span>
+                <span class="muted" style="font-weight:700;">#${d.orderIndex} • Source : Image ${escapeHtml(String(d.sourceImageIndex || 1))}</span>
                 <button type="button" class="btn danger" onclick="removeDraftRow('${d.tempId}')">Supprimer</button>
               </div>
-              <div class="grid-3">
+              <div class="grid-4">
+                <div>
+                  <label>Date</label>
+                  <input type="date" data-draft-id="${d.tempId}" data-field="date" value="${escapeHtml(d.date || '')}" />
+                </div>
                 <div>
                   <label>Jeu</label>
-                  <input type="text" data-draft-id="${d.tempId}" data-field="label" value="${String(d.label || '').replace(/"/g, '&quot;')}" />
+                  <input type="text" data-draft-id="${d.tempId}" data-field="label" value="${escapeHtml(d.label || '')}" />
                 </div>
                 <div>
                   <label>5 Gagnants</label>
@@ -1563,28 +1580,32 @@
 
       const orderedAssembled = [...state.pendingDraftDraws]
         .sort((a, b) => a.orderIndex - b.orderIndex)
-        .filter(r => r.gagnants && r.gagnants.length === 5);
+        .filter(r => r.gagnants && r.gagnants.length === 5 && /^\d{4}-\d{2}-\d{2}$/.test(String(r.date || '')));
 
       if (!orderedAssembled.length) {
-        return showToast('Chaque tirage doit contenir 5 numéros Gagnants.', true);
+        return showToast('Chaque tirage doit avoir une date valide et 5 numéros Gagnants.', true);
       }
 
-      const finalDayDate = orderedAssembled[0].date;
       const slotCounterByDate = new Map();
       for (const d of state.draws) {
         const dt = String(d.date || '');
         slotCounterByDate.set(dt, Math.max(slotCounterByDate.get(dt) || 0, Number(d.slot) || 0));
       }
 
-      let nextSlot = (slotCounterByDate.get(finalDayDate) || 0) + 1;
-      const preparedDraws = orderedAssembled.map((r, idx) => normalizeDrawRecord({
-        id: `draw_${Date.now()}_${idx + 1}`,
-        date: r.date,
-        slot: nextSlot++,
-        label: r.label,
-        gagnants: r.gagnants,
-        machine: normalizeMachineArray(r.machine)
-      }));
+      const preparedDraws = orderedAssembled.map((r, idx) => {
+        const dt = String(r.date).trim();
+        const nextSlot = (slotCounterByDate.get(dt) || 0) + 1;
+        slotCounterByDate.set(dt, nextSlot);
+
+        return normalizeDrawRecord({
+          id: `draw_${Date.now()}_${idx + 1}`,
+          date: dt,
+          slot: nextSlot,
+          label: r.label,
+          gagnants: r.gagnants,
+          machine: normalizeMachineArray(r.machine)
+        });
+      });
 
       const existingKeys = new Set(state.draws.map(normalizeDrawKey));
       const uniqueNewDraws = [];
@@ -1630,15 +1651,27 @@
       state.pendingDraftDraws = [];
       document.getElementById('headerSummary').textContent =
         `${state.draws.length} tirages • ${state.schemas.length} schémas`;
+
+      const addedCount = (resData && typeof resData.addedCount === 'number')
+        ? resData.addedCount
+        : uniqueNewDraws.length;
+      const dbMode = (resData && resData.dbMode) ? String(resData.dbMode) : 'local';
+      const formattedJson = escapeHtml(JSON.stringify(resData, null, 2));
+
       document.getElementById('updateImgPreview').innerHTML = `
         <div class="insight-box">
-          <div class="kicker">ENREGISTRÉ (${uniqueNewDraws.length} TIRAGE(S) — HTTP ${resStatus})</div>
-          <div class="muted" style="margin-top:4px;">Réponse serveur : ${JSON.stringify(resData)}</div>
+          <div class="kicker">ENREGISTRÉ (${addedCount} TIRAGE(S) — HTTP ${resStatus} • ${escapeHtml(dbMode.toUpperCase())})</div>
           ${uniqueNewDraws.map(d => `
-            <div style="margin-top:5px;">
-              <strong>${d.date} — ${d.label}</strong> : Gagnants ${formatNumsDash(d.gagnants)} • Machine ${formatNumsDash(d.machine)}
+            <div style="margin-top:6px; padding-bottom:6px; border-bottom:1px solid var(--border);">
+              <div><strong>#${d.slot} — ${escapeHtml(d.label)}</strong> <span class="muted">(${escapeHtml(d.date)})</span></div>
+              <div style="font-size:13px; color:#34d399; font-weight:700;">Gagnants : ${formatNumsDash(d.gagnants)}</div>
+              <div style="font-size:13px; color:#60a5fa; font-weight:700;">Machine : ${formatNumsDash(d.machine)}</div>
             </div>
           `).join('')}
+          <details style="margin-top:8px;">
+            <summary class="muted" style="cursor:pointer; font-weight:700;">Voir la réponse JSON complète</summary>
+            <pre style="margin-top:8px; padding:10px; border-radius:10px; background:#070e18; border:1px solid var(--border); overflow-x:auto; font-size:11px; line-height:1.4; color:#cbd5e1;">${formattedJson}</pre>
+          </details>
         </div>
       `;
       document.getElementById('updateImgStatus').textContent =
@@ -1648,7 +1681,7 @@
       renderVisitorHistory();
       runAutoPatternEngine();
       renderAdminDraws();
-      showToast('Résultats enregistrés dans l’ordre exact demandé !');
+      showToast('Résultats enregistrés avec leurs dates respectives !');
     }
 
     async function validateAndUpdateFromImage() {
@@ -1660,31 +1693,38 @@
       const st = document.getElementById('updateImgStatus');
       document.getElementById('updateImgPreview').innerHTML = '';
 
-      let detectedDayDate = null;
-      const perImageDraws = [];
+      let rollingDate = fallbackDate;
+      const perImageBundles = [];
+      const dateSummaryPerImage = [];
 
       for (let i = 0; i < files.length; i++) {
-        st.textContent = `Lecture image ${i + 1}/${files.length} (de bas en haut)...`;
+        st.textContent = `Lecture image ${i + 1}/${files.length} (date + bas en haut)...`;
         const file = files[i];
-        const dateProbe = await detectExplicitDateFromImageFile(file, detectedDayDate || fallbackDate);
-        if (dateProbe.foundDate && !detectedDayDate) {
-          detectedDayDate = dateProbe.foundDate;
+        const dateProbe = await detectExplicitDateFromImageFile(file, rollingDate);
+        const imageDate = dateProbe.foundDate || rollingDate;
+        if (dateProbe.foundDate) {
+          rollingDate = dateProbe.foundDate;
         }
+        dateSummaryPerImage.push(`Img ${i + 1}: ${imageDate}`);
 
         const out = await Tesseract.recognize(file, 'fra');
-        const fromImageBottomUp = parseOcrLinesBottomUp(out.data || {}, '__PENDING_DATE__');
-        perImageDraws.push(fromImageBottomUp);
+        const fromImageBottomUp = parseOcrLinesBottomUp(out.data || {}, imageDate);
+        perImageBundles.push({
+          imageIndex: i + 1,
+          imageDate,
+          draws: fromImageBottomUp
+        });
       }
 
-      const finalDayDate = detectedDayDate || fallbackDate;
       const seenDraftKeys = new Set();
       const assembled = [];
       let orderCounter = 1;
 
-      for (const imgList of perImageDraws) {
-        for (const item of imgList) {
+      for (const bundle of perImageBundles) {
+        for (const item of bundle.draws) {
           const candidate = {
-            date: finalDayDate,
+            date: bundle.imageDate,
+            sourceImageIndex: bundle.imageIndex,
             label: item.label || `Tirage #${orderCounter}`,
             gagnants: item.gagnants.slice(0, 5),
             machine: normalizeMachineArray(item.machine)
@@ -1702,12 +1742,12 @@
       }
 
       if (!assembled.length) {
-        st.textContent = `Date ${finalDayDate} — Aucun tirage complet (5 gagnants) détecté. Utilisez l’option Manuel si besoin.`;
+        st.textContent = `${dateSummaryPerImage.join(' • ')} — Aucun tirage complet (5 gagnants) détecté. Utilisez l’option Manuel si besoin.`;
         return;
       }
 
       state.pendingDraftDraws = assembled;
-      st.textContent = `Date ${finalDayDate} • ${assembled.length} tirage(s) assemblé(s) (bas en haut, puis ordre d'envoi) — vérifiez l'aperçu puis confirmez.`;
+      st.textContent = `${dateSummaryPerImage.join(' • ')} • ${assembled.length} tirage(s) préparé(s) — vérifiez les dates dans l'aperçu puis confirmez.`;
       renderEditableDraftPreview();
     }
 
@@ -1881,11 +1921,11 @@
           <div class="kicker">NUMÉROS &amp; ÉCARTS LOCAUX</div>
           ${nums.length ? renderBalls(nums.slice(0, 12)) : '<div class="muted">Aucun chiffre brut OCR lu.</div>'}
           <div class="chip-row">
-            <span class="chip">Écarts : ${stepsText || 'aucun'}</span>
+            <span class="chip">Écarts : ${escapeHtml(stepsText || 'aucun')}</span>
             <span class="chip">Historique : ${pastMatchDraws} match(s)</span>
           </div>
           ${aiSummary
-            ? `<div class="kicker" style="margin-top:10px;">AVIS IA</div><div class="muted" style="color:var(--text);">${aiSummary}</div>`
+            ? `<div class="kicker" style="margin-top:10px;">AVIS IA</div><div class="muted" style="color:var(--text);">${escapeHtml(aiSummary)}</div>`
             : ''}
           <div class="kicker" style="margin-top:10px;">CIBLES PROPOSÉES</div>
           ${renderBalls(targets)}
@@ -1970,7 +2010,7 @@
             <div class="kicker">RÉSULTATS DE RECHERCHE (${filtered.length})</div>
             ${filtered.slice(0, 8).map(d => `
               <div style="margin-top:6px;">
-                <strong>${d.date} — ${d.label || ''}</strong> — Gagnants : <strong>${(d.gagnants || []).join(' - ')}</strong>
+                <strong>${escapeHtml(d.date)} — ${escapeHtml(d.label || '')}</strong> — Gagnants : <strong>${formatNumsDash(d.gagnants)}</strong>
               </div>
             `).join('') || '<div class="muted">Aucun tirage correspondant.</div>'}
           </div>
@@ -1990,7 +2030,7 @@
         <div class="history-item">
           <div class="history-head">
             <div>
-              <strong>${s.title}</strong>
+              <strong>${escapeHtml(s.title)}</strong>
               <div class="muted">Déclencheurs : ${(s.triggers || []).join(' - ')} • Cibles : ${(s.targets || []).join(' - ')}</div>
             </div>
             ${renderBalls(s.targets)}
@@ -2033,7 +2073,7 @@
         <div class="history-item">
           <div class="history-head">
             <div>
-              <strong>${d.date} — ${d.label || ''}</strong>
+              <strong>${escapeHtml(d.date)} — ${escapeHtml(d.label || '')}</strong>
               <div style="margin-top:4px; font-size:13px; color:#34d399; font-weight:700;">Gagnants : ${formatNumsDash(d.gagnants)}</div>
               <div style="margin-top:2px; font-size:13px; color:#60a5fa; font-weight:700;">Machine : ${formatNumsDash(d.machine)}</div>
             </div>
