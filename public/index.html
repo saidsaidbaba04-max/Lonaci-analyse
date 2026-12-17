@@ -326,14 +326,14 @@
 
     .sub-tabs {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(3, 1fr);
       gap: 8px;
       margin-top: 8px;
       margin-bottom: 10px;
     }
 
     .sub-tab {
-      padding: 10px;
+      padding: 10px 8px;
       border-radius: 11px;
       border: 1px solid var(--border);
       background: var(--card-2);
@@ -534,18 +534,51 @@
           </div>
         </div>
 
-        <!-- 2. MISE À JOUR DES RÉSULTATS (OPTION IMAGE OU MANUEL) -->
+        <!-- 2. MISE À JOUR DES RÉSULTATS (COPIER-COLLER / IMAGE / MANUEL) -->
         <div class="card" style="border-color: var(--blue);">
           <div class="kicker">MISE À JOUR DES RÉSULTATS</div>
-          <div class="card-title">Choisir Image ou Manuel puis valider pour analyser &amp; mettre à jour</div>
+          <div class="card-title">Copier-coller, Image ou Manuel puis valider pour analyser &amp; mettre à jour</div>
 
           <div class="sub-tabs">
-            <button id="tabUpdateImage" class="sub-tab active" onclick="switchUpdateTab('image')">Option Image (Capture / Photo)</button>
+            <button id="tabUpdatePaste" class="sub-tab active" onclick="switchUpdateTab('paste')">Option Copier-Coller</button>
+            <button id="tabUpdateImage" class="sub-tab" onclick="switchUpdateTab('image')">Option Image</button>
             <button id="tabUpdateManual" class="sub-tab" onclick="switchUpdateTab('manual')">Option Manuel</button>
           </div>
 
+          <!-- OPTION COPIER-COLLER -->
+          <div id="panelUpdatePaste">
+            <label for="pasteDefaultDate">Date par défaut (utilisée si aucune date n'est écrite dans le texte collé)</label>
+            <input id="pasteDefaultDate" type="date" />
+
+            <label for="pasteSourceIndex">Numéro de bloc / image (la 2e image/bloc est la suite de la 1re)</label>
+            <select id="pasteSourceIndex">
+              <option value="1">Bloc / Image 1</option>
+              <option value="2">Bloc / Image 2 (suite de l'image 1)</option>
+              <option value="3">Bloc / Image 3 (suite de l'image 2)</option>
+              <option value="4">Bloc / Image 4 (suite de l'image 3)</option>
+            </select>
+
+            <label for="pasteRawText">Collez ici les tirages (dates, jeux, gagnants, machine)</label>
+            <textarea id="pasteRawText" style="min-height:130px;" placeholder="Exemple :
+Date : 2026-12-16
+Digital Reveil 7h
+Gagnants : 60 - 06 - 05 - 37 - 35
+Machine : 38 - 13 - 55 - 28 - 22
+
+Soleil
+Gagnants : 86 - 46 - 70 - 04 - 30
+Machine : 11 - 81 - 62 - 73 - 08"></textarea>
+
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn blue" onclick="parsePastedTextToDraft()">Analyser le copier-coller &amp; préparer l'aperçu</button>
+              <button class="btn ghost" onclick="document.getElementById('pasteRawText').value = ''">Vider le texte</button>
+            </div>
+            <div id="pasteStatus" class="muted" style="margin-top:8px;"></div>
+            <div id="pastePreview"></div>
+          </div>
+
           <!-- OPTION IMAGE -->
-          <div id="panelUpdateImage">
+          <div id="panelUpdateImage" style="display:none;">
             <label for="updateImgFiles">Captures de la liste qui défile (la 2e image est la suite de la 1re — ordre d'envoi respecté ; chaque image est lue de bas en haut)</label>
             <input id="updateImgFiles" type="file" accept="image/*" multiple />
             <label for="updateImgDate">Date de repli (si aucune capture n'affiche de date)</label>
@@ -663,7 +696,8 @@
       visitorDaysLimit: 2,
       lastSchemaSuggestion: null,
       anticipatedNumbers: [],
-      pendingDraftDraws: []
+      pendingDraftDraws: [],
+      activeDraftTarget: 'paste'
     };
 
     const MONTHS_FR = {
@@ -773,11 +807,17 @@
     }
 
     function switchUpdateTab(mode) {
-      const isImg = mode === 'image';
-      document.getElementById('tabUpdateImage').classList.toggle('active', isImg);
-      document.getElementById('tabUpdateManual').classList.toggle('active', !isImg);
-      document.getElementById('panelUpdateImage').style.display = isImg ? 'block' : 'none';
-      document.getElementById('panelUpdateManual').style.display = isImg ? 'none' : 'block';
+      document.getElementById('tabUpdatePaste').classList.toggle('active', mode === 'paste');
+      document.getElementById('tabUpdateImage').classList.toggle('active', mode === 'image');
+      document.getElementById('tabUpdateManual').classList.toggle('active', mode === 'manual');
+
+      document.getElementById('panelUpdatePaste').style.display = mode === 'paste' ? 'block' : 'none';
+      document.getElementById('panelUpdateImage').style.display = mode === 'image' ? 'block' : 'none';
+      document.getElementById('panelUpdateManual').style.display = mode === 'manual' ? 'block' : 'none';
+    }
+
+    function getDraftPreviewContainer() {
+      return document.getElementById(state.activeDraftTarget === 'image' ? 'updateImgPreview' : 'pastePreview');
     }
 
     function openVisitorView() {
@@ -890,7 +930,7 @@
         .replace(/[zZ]/g, '2');
     }
 
-    function extractDateFromOcrText(text, fallbackDate) {
+    function extractDateFromText(text, fallbackDate) {
       const raw = String(text || '');
       const cleaned = sanitizeDateOcr(raw);
       const base = /^\d{4}-\d{2}-\d{2}$/.test(String(fallbackDate || ''))
@@ -988,7 +1028,7 @@
 
       try {
         const fullOut = await Tesseract.recognize(file, 'fra');
-        const foundFull = extractDateFromOcrText(fullOut.data.text || '', base);
+        const foundFull = extractDateFromText(fullOut.data.text || '', base);
         if (foundFull) {
           return { foundDate: foundFull, rawHint: foundFull };
         }
@@ -999,7 +1039,7 @@
         try {
           const cropOut = await Tesseract.recognize(cropCanvas, 'fra');
           const cropText = (cropOut.data.text || '').trim();
-          const foundCrop = extractDateFromOcrText(cropText, base);
+          const foundCrop = extractDateFromText(cropText, base);
           if (foundCrop) {
             return { foundDate: foundCrop, rawHint: `${cropText} -> ${foundCrop}` };
           }
@@ -1056,14 +1096,15 @@
         .reverse();
     }
 
-    function buildDrawEntriesFromBottomUpLines(linesBottomToTop, detectedDate) {
+    function buildDrawEntriesFromLines(linesList, detectedDate) {
       const entries = [];
       let current = null;
+      let activeDate = detectedDate;
 
       function finalizeCurrent() {
         if (current && Array.isArray(current.gagnants) && current.gagnants.length === 5) {
           entries.push({
-            date: detectedDate,
+            date: current.date || activeDate,
             label: current.label || 'Tirage',
             gagnants: current.gagnants.slice(0, 5),
             machine: normalizeMachineArray(current.machine)
@@ -1072,12 +1113,22 @@
         current = null;
       }
 
-      for (const line of linesBottomToTop) {
+      for (const line of linesList) {
+        const lineDate = extractDateFromText(line, activeDate);
+        if (lineDate) {
+          activeDate = lineDate;
+        }
+
         const lower = line.toLowerCase();
 
         if (lower.includes('machine')) {
-          finalizeCurrent();
-          current = { machine: parseMachineFive(line), gagnants: null, label: '' };
+          const machNums = parseMachineFive(line);
+          if (current && current.gagnants && (!current.machine || current.machine.every(n => n === 0))) {
+            current.machine = machNums;
+          } else {
+            finalizeCurrent();
+            current = { date: activeDate, machine: machNums, gagnants: null, label: '' };
+          }
           continue;
         }
 
@@ -1086,10 +1137,11 @@
           if (nums.length >= 5) {
             if (current && current.gagnants) {
               finalizeCurrent();
-              current = { machine: [...EMPTY_MACHINE], gagnants: nums.slice(0, 5), label: '' };
+              current = { date: activeDate, machine: [...EMPTY_MACHINE], gagnants: nums.slice(0, 5), label: '' };
             } else {
-              if (!current) current = { machine: [...EMPTY_MACHINE], gagnants: null, label: '' };
+              if (!current) current = { date: activeDate, machine: [...EMPTY_MACHINE], gagnants: null, label: '' };
               current.gagnants = nums.slice(0, 5);
+              if (!current.date) current.date = activeDate;
             }
           }
           continue;
@@ -1098,8 +1150,9 @@
         const bareNums = parseNums(line);
         if (bareNums.length >= 5) {
           if (current && current.gagnants) finalizeCurrent();
-          if (!current) current = { machine: [...EMPTY_MACHINE], gagnants: null, label: '' };
+          if (!current) current = { date: activeDate, machine: [...EMPTY_MACHINE], gagnants: null, label: '' };
           current.gagnants = bareNums.slice(0, 5);
+          if (!current.date) current.date = activeDate;
           if (bareNums.length >= 10) current.machine = bareNums.slice(5, 10);
           const labelPart = line.replace(/[\d\s-]+/g, '').trim();
           if (labelPart && !current.label) current.label = labelPart.slice(0, 28);
@@ -1107,13 +1160,15 @@
         }
 
         if (
+          !lineDate &&
           line.length >= 2 &&
           !/^\d+$/.test(line) &&
-          !/\d{1,2}\/\d{1,2}/.test(line) &&
           !/^(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)/i.test(line)
         ) {
           if (current && !current.label) {
             current.label = line.slice(0, 28);
+          } else if (!current) {
+            current = { date: activeDate, machine: [...EMPTY_MACHINE], gagnants: null, label: line.slice(0, 28) };
           }
         }
       }
@@ -1124,7 +1179,58 @@
 
     function parseOcrLinesBottomUp(ocrData, detectedDate) {
       const linesBottomToTop = getLinesBottomToTop(ocrData);
-      return buildDrawEntriesFromBottomUpLines(linesBottomToTop, detectedDate);
+      return buildDrawEntriesFromLines(linesBottomToTop, detectedDate);
+    }
+
+    function parsePastedTextToDraft() {
+      if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
+      const rawText = document.getElementById('pasteRawText').value || '';
+      const defaultDate = document.getElementById('pasteDefaultDate').value || new Date().toISOString().slice(0, 10);
+      const sourceIndex = Number(document.getElementById('pasteSourceIndex').value || 1);
+      const st = document.getElementById('pasteStatus');
+
+      if (!rawText.trim()) {
+        return showToast('Collez d’abord les tirages dans la zone de texte.', true);
+      }
+
+      state.activeDraftTarget = 'paste';
+      document.getElementById('updateImgPreview').innerHTML = '';
+
+      const linesTopDown = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const parsed = buildDrawEntriesFromLines(linesTopDown, defaultDate);
+
+      if (!parsed.length) {
+        st.textContent = 'Aucun tirage complet (5 numéros gagnants) détecté dans le texte collé.';
+        document.getElementById('pastePreview').innerHTML = '';
+        return;
+      }
+
+      const seenDraftKeys = new Set();
+      const assembled = [];
+      let orderCounter = 1;
+
+      for (const item of parsed) {
+        const candidate = {
+          date: item.date || defaultDate,
+          sourceImageIndex: sourceIndex,
+          label: item.label || `Tirage #${orderCounter}`,
+          gagnants: item.gagnants.slice(0, 5),
+          machine: normalizeMachineArray(item.machine)
+        };
+        const k = drawLogicalKey(candidate);
+        if (seenDraftKeys.has(k)) continue;
+        seenDraftKeys.add(k);
+
+        assembled.push({
+          tempId: `draft_${Date.now()}_${orderCounter}`,
+          orderIndex: orderCounter++,
+          ...candidate
+        });
+      }
+
+      state.pendingDraftDraws = assembled;
+      st.textContent = `${assembled.length} tirage(s) extrait(s) depuis le copier-coller (Bloc/Image ${sourceIndex}) — vérifiez dates & numéros puis confirmez.`;
+      renderEditableDraftPreview();
     }
 
     async function loadAllData() {
@@ -1523,7 +1629,7 @@
     }
 
     function renderEditableDraftPreview() {
-      const prev = document.getElementById('updateImgPreview');
+      const prev = getDraftPreviewContainer();
       const items = state.pendingDraftDraws || [];
       if (!items.length) {
         prev.innerHTML = '';
@@ -1533,7 +1639,7 @@
       prev.innerHTML = `
         <div class="insight-box">
           <div class="kicker">APERÇU MODIFIABLE AVANT ENREGISTREMENT (${items.length} TIRAGES) — IMAGE 2 = SUITE DE L'IMAGE 1</div>
-          <div class="muted" style="margin-top:4px;">La 2e image est traitée comme la suite de la 1re (et ainsi de suite) : chaque image est lue de bas en haut, avec sa date vérifiable et modifiable.</div>
+          <div class="muted" style="margin-top:4px;">La 2e image est traitée comme la suite de la 1re (et ainsi de suite) : ordre d'assemblage conservé, avec date vérifiable et modifiable.</div>
           ${items.map((d) => {
             const srcLabel = d.sourceImageIndex > 1
               ? `Image ${d.sourceImageIndex} (suite de l'image ${d.sourceImageIndex - 1})`
@@ -1575,8 +1681,12 @@
 
     function cancelDraftDraws() {
       state.pendingDraftDraws = [];
-      document.getElementById('updateImgPreview').innerHTML = '';
-      document.getElementById('updateImgStatus').textContent = 'Aperçu annulé.';
+      getDraftPreviewContainer().innerHTML = '';
+      if (state.activeDraftTarget === 'image') {
+        document.getElementById('updateImgStatus').textContent = 'Aperçu annulé.';
+      } else {
+        document.getElementById('pasteStatus').textContent = 'Aperçu annulé.';
+      }
     }
 
     async function confirmSaveDraftDraws() {
@@ -1663,7 +1773,7 @@
       const dbMode = (resData && resData.dbMode) ? String(resData.dbMode) : 'local';
       const formattedJson = escapeHtml(JSON.stringify(resData, null, 2));
 
-      document.getElementById('updateImgPreview').innerHTML = `
+      const summaryHtml = `
         <div class="insight-box">
           <div class="kicker">ENREGISTRÉ (${addedCount} TIRAGE(S) — HTTP ${resStatus} • ${escapeHtml(dbMode.toUpperCase())})</div>
           ${uniqueNewDraws.map(d => `
@@ -1679,8 +1789,15 @@
           </details>
         </div>
       `;
-      document.getElementById('updateImgStatus').textContent =
-        `${uniqueNewDraws.length} tirage(s) ajouté(s)${trueDuplicates.length ? ` (${trueDuplicates.length} doublon(s) ignoré(s))` : ''}.`;
+
+      getDraftPreviewContainer().innerHTML = summaryHtml;
+
+      const statusMsg = `${uniqueNewDraws.length} tirage(s) ajouté(s)${trueDuplicates.length ? ` (${trueDuplicates.length} doublon(s) ignoré(s))` : ''}.`;
+      if (state.activeDraftTarget === 'image') {
+        document.getElementById('updateImgStatus').textContent = statusMsg;
+      } else {
+        document.getElementById('pasteStatus').textContent = statusMsg;
+      }
 
       populateVisitorDateSelect();
       renderVisitorHistory();
@@ -1694,6 +1811,9 @@
       const files = Array.from(document.getElementById('updateImgFiles').files || []);
       const fallbackDate = document.getElementById('updateImgDate').value || new Date().toISOString().slice(0, 10);
       if (!files.length) return showToast('Choisissez au moins une image de résultats.', true);
+
+      state.activeDraftTarget = 'image';
+      document.getElementById('pastePreview').innerHTML = '';
 
       const st = document.getElementById('updateImgStatus');
       document.getElementById('updateImgPreview').innerHTML = '';
@@ -1748,7 +1868,7 @@
       }
 
       if (!assembled.length) {
-        st.textContent = `${dateSummaryPerImage.join(' • ')} — Aucun tirage complet (5 gagnants) détecté. Utilisez l’option Manuel si besoin.`;
+        st.textContent = `${dateSummaryPerImage.join(' • ')} — Aucun tirage complet (5 gagnants) détecté. Utilisez Copier-Coller ou Manuel.`;
         return;
       }
 
@@ -2093,6 +2213,7 @@
     document.getElementById('pronoDate').value = todayStr;
     document.getElementById('drawDate').value = todayStr;
     document.getElementById('updateImgDate').value = todayStr;
+    document.getElementById('pasteDefaultDate').value = todayStr;
     loadAllData();
   </script>
 </body>
