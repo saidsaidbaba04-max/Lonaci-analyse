@@ -117,6 +117,20 @@
       margin-top: 8px;
     }
 
+    .batch-date-bar {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-top: 8px;
+    }
+
+    .batch-date-bar > div { flex: 1 1 180px; }
+
     .prono-value { font-size: 15px; font-weight: 800; color: #6ee7b7; }
     .line-gagnants { font-size: 14px; font-weight: 800; color: #34d399; }
     .line-machine { font-size: 13px; font-weight: 700; color: #60a5fa; }
@@ -335,9 +349,10 @@
           </div>
         </div>
 
-        <!-- AJOUT RÉSULTATS -->
+        <!-- MISE À JOUR DES RÉSULTATS -->
         <div class="card" style="border-color: var(--blue);">
-          <div class="card-title">Ajouter des résultats</div>
+          <div class="kicker">MISE À JOUR DES RÉSULTATS</div>
+          <div class="card-title">Copier-coller, Image ou Manuel puis valider</div>
           <div class="sub-tabs">
             <button id="tabUpdatePaste" class="sub-tab active" onclick="switchUpdateTab('paste')">Copier-Coller</button>
             <button id="tabUpdateImage" class="sub-tab" onclick="switchUpdateTab('image')">Image</button>
@@ -345,21 +360,31 @@
           </div>
 
           <div id="panelUpdatePaste">
-            <label for="pasteDefaultDate">Date</label>
+            <label for="pasteDefaultDate">Date par défaut pour tout le collage</label>
             <input id="pasteDefaultDate" type="date" />
+            <label for="pasteSourceIndex">Numéro de bloc / image (la 2e image/bloc est la suite de la 1re)</label>
+            <select id="pasteSourceIndex">
+              <option value="1">Bloc / Image 1</option>
+              <option value="2">Bloc / Image 2 (suite de l'image 1)</option>
+              <option value="3">Bloc / Image 3 (suite de l'image 2)</option>
+              <option value="4">Bloc / Image 4 (suite de l'image 3)</option>
+            </select>
             <label for="pasteRawText">Texte des tirages</label>
             <textarea id="pasteRawText" style="min-height:110px;" placeholder="Jeudi 17/12 — Monni&#10;Gagnants : 53 - 68 - 69 - 73 - 78&#10;Machine : 26 - 03 - 17 - 10 - 83"></textarea>
-            <button class="btn blue" onclick="parsePastedTextToDraft()">Préparer l'aperçu</button>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn blue" onclick="parsePastedTextToDraft()">Analyser &amp; préparer l'aperçu</button>
+              <button class="btn ghost" onclick="document.getElementById('pasteRawText').value = ''">Vider</button>
+            </div>
             <div id="pasteStatus" class="muted" style="margin-top:6px;"></div>
             <div id="pastePreview"></div>
           </div>
 
           <div id="panelUpdateImage" style="display:none;">
-            <label for="updateImgFiles">Captures (lues de bas en haut)</label>
+            <label for="updateImgFiles">Captures de la liste (la 2e image est la suite de la 1re ; chaque image est lue de bas en haut)</label>
             <input id="updateImgFiles" type="file" accept="image/*" multiple />
-            <label for="updateImgDate">Date</label>
+            <label for="updateImgDate">Date commune appliquée aux captures</label>
             <input id="updateImgDate" type="date" />
-            <button class="btn blue" onclick="validateAndUpdateFromImage()">Extraire l'aperçu</button>
+            <button class="btn blue" onclick="validateAndUpdateFromImage()">Extraire &amp; préparer l'aperçu</button>
             <div id="updateImgStatus" class="muted" style="margin-top:6px;"></div>
             <div id="updateImgPreview"></div>
           </div>
@@ -385,7 +410,7 @@
                 <input id="drawMachine" type="text" placeholder="ex. 26 - 03 - 17 - 10 - 83" />
               </div>
             </div>
-            <button class="btn" onclick="addAdminDraw()">Enregistrer</button>
+            <button class="btn" onclick="addAdminDraw()">Valider &amp; mettre à jour</button>
           </div>
         </div>
 
@@ -422,6 +447,12 @@
       activeDraftTarget: 'paste'
     };
 
+    const MONTHS_FR = {
+      janvier: '01', fevrier: '02', 'février': '02', mars: '03', avril: '04',
+      mai: '05', juin: '06', juillet: '07', aout: '08', 'août': '08',
+      septembre: '09', octobre: '10', novembre: '11', decembre: '12', 'décembre': '12'
+    };
+
     function escapeHtml(str) {
       return String(str || '')
         .replace(/&/g, '&amp;')
@@ -436,7 +467,7 @@
       el.style.borderColor = isError ? 'var(--red)' : 'var(--green)';
       el.style.display = 'block';
       clearTimeout(window._toastT);
-      window._toastT = setTimeout(() => { el.style.display = 'none'; }, 2800);
+      window._toastT = setTimeout(() => { el.style.display = 'none'; }, 3000);
     }
 
     function normalizeMachine(m) {
@@ -444,9 +475,9 @@
       return m.slice(0, 5).map(n => (Number.isFinite(Number(n)) && Number(n) >= 0 && Number(n) <= 90) ? Number(n) : 0);
     }
 
-    function normalizeDraw(d) {
+    function normalizeDraw(d, fallbackId = '') {
       return {
-        id: d.id || d._id || ('draw_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)),
+        id: d.id || d._id || fallbackId || ('draw_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)),
         date: String(d.date || '').trim(),
         slot: Number(d.slot || 0),
         label: String(d.label || '').trim(),
@@ -465,7 +496,16 @@
         const d = normalizeDraw(raw);
         if (!d.date || d.gagnants.length !== 5) continue;
         const k = drawKey(d);
-        if (!map.has(k)) map.set(k, d);
+        const existing = map.get(k);
+        if (!existing) {
+          map.set(k, d);
+        } else {
+          const existingHasMachine = (existing.machine || []).some(n => Number(n) > 0);
+          const normHasMachine = (d.machine || []).some(n => Number(n) > 0);
+          if (!existingHasMachine && normHasMachine) {
+            map.set(k, { ...d, id: existing.id });
+          }
+        }
       }
       return Array.from(map.values());
     }
@@ -508,6 +548,144 @@
     function parseMachineFive(str) {
       const raw = (String(str || '').match(/\b(0?\d|[1-8][0-9]|90)\b/g) || []).map(Number).filter(n => n >= 0 && n <= 90);
       return raw.length >= 5 ? raw.slice(0, 5) : [...EMPTY_MACHINE];
+    }
+
+    function isValidDateParts(y, m, d) {
+      const year = Number(y), month = Number(m), day = Number(d);
+      if (year < 2000 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return false;
+      const dt = new Date(Date.UTC(year, month - 1, day));
+      return dt.getUTCFullYear() === year && (dt.getUTCMonth() + 1) === month && dt.getUTCDate() === day;
+    }
+
+    function resolveYearForMonthDay(monthNum, fallbackDate) {
+      const base = /^\d{4}-\d{2}-\d{2}$/.test(String(fallbackDate || '')) ? String(fallbackDate) : new Date().toISOString().slice(0, 10);
+      const baseYear = Number(base.slice(0, 4)) || new Date().getFullYear();
+      const baseMonth = Number(base.slice(5, 7)) || (new Date().getMonth() + 1);
+      if (baseMonth === 1 && monthNum === 12) return String(baseYear - 1);
+      return String(baseYear);
+    }
+
+    function extractDateFromText(text, fallbackDate) {
+      const raw = String(text || '');
+      const base = /^\d{4}-\d{2}-\d{2}$/.test(String(fallbackDate || '')) ? String(fallbackDate) : new Date().toISOString().slice(0, 10);
+      const isoMatch = raw.match(/\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b/);
+      if (isoMatch && isValidDateParts(isoMatch[1], isoMatch[2], isoMatch[3])) {
+        return `${isoMatch[1]}-${String(isoMatch[2]).padStart(2, '0')}-${String(isoMatch[3]).padStart(2, '0')}`;
+      }
+      const dmyFull = raw.match(/\b(\d{1,2})\s*[/-]\s*(\d{1,2})\s*[/-]\s*(20\d{2})\b/);
+      if (dmyFull && isValidDateParts(dmyFull[3], dmyFull[2], dmyFull[1])) {
+        return `${dmyFull[3]}-${String(dmyFull[2]).padStart(2, '0')}-${String(dmyFull[1]).padStart(2, '0')}`;
+      }
+      const frMonth = raw.toLowerCase().match(/(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)?\s*(\d{1,2})\s+(janvier|fevrier|février|mars|avril|mai|juin|juillet|aout|août|septembre|octobre|novembre|decembre|décembre)(?:\s+(20\d{2}))?/);
+      if (frMonth) {
+        const day = Number(frMonth[1]);
+        const monthStr = MONTHS_FR[frMonth[2]];
+        const year = frMonth[3] || resolveYearForMonthDay(Number(monthStr), base);
+        if (monthStr && isValidDateParts(year, monthStr, day)) return `${year}-${monthStr}-${String(day).padStart(2, '0')}`;
+      }
+      const dm = raw.match(/(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)?\s*(\d{1,2})\s*[/-]\s*(\d{1,2})(?!\s*[/-]\s*20\d{2})/i);
+      if (dm) {
+        const day = Number(dm[1]), month = Number(dm[2]);
+        const year = resolveYearForMonthDay(month, base);
+        if (isValidDateParts(year, month, day)) return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      }
+      return null;
+    }
+
+    function extractGameLabelFromLine(line, lineDate) {
+      const cleaned = String(line || '').trim();
+      if (!cleaned) return '';
+      const lower = cleaned.toLowerCase();
+      if (lower.includes('gagnant') || lower.includes('machine')) return '';
+      const dashSplit = cleaned.match(/^.+?(?:—|–|\s-\s|\|)\s*(.+)$/);
+      if (dashSplit && dashSplit[1] && dashSplit[1].trim().length >= 2) {
+        return dashSplit[1].trim().slice(0, 35);
+      }
+      if (!lineDate && parseNums(cleaned).length < 5 && !/^\d+$/.test(cleaned)) {
+        return cleaned.slice(0, 35);
+      }
+      return '';
+    }
+
+    function buildDrawEntriesFromLines(linesList, detectedDate) {
+      const entries = [];
+      let current = null;
+      let activeDate = detectedDate;
+
+      function finalizeCurrent() {
+        if (current && Array.isArray(current.gagnants) && current.gagnants.length === 5) {
+          entries.push({
+            date: current.date || activeDate,
+            label: current.label || 'Tirage',
+            gagnants: current.gagnants.slice(0, 5),
+            machine: normalizeMachine(current.machine)
+          });
+        }
+        current = null;
+      }
+
+      for (const line of linesList) {
+        const lineDate = extractDateFromText(line, activeDate);
+        if (lineDate) activeDate = lineDate;
+
+        const lower = line.toLowerCase();
+        const extractedLabel = extractGameLabelFromLine(line, lineDate);
+
+        if (extractedLabel) {
+          if (current && current.gagnants && current.gagnants.length === 5) finalizeCurrent();
+          if (!current) current = { date: activeDate, machine: [...EMPTY_MACHINE], gagnants: null, label: extractedLabel };
+          else if (!current.label) current.label = extractedLabel;
+          continue;
+        }
+
+        if (lower.includes('machine')) {
+          const machNums = parseMachineFive(line);
+          if (current && current.gagnants && (!current.machine || current.machine.every(n => n === 0))) {
+            current.machine = machNums;
+          } else {
+            finalizeCurrent();
+            current = { date: activeDate, machine: machNums, gagnants: null, label: '' };
+          }
+          continue;
+        }
+
+        if (lower.includes('gagnant')) {
+          const nums = parseNums(line);
+          if (nums.length >= 5) {
+            if (current && current.gagnants && current.gagnants.length === 5) {
+              finalizeCurrent();
+              current = { date: activeDate, machine: [...EMPTY_MACHINE], gagnants: nums.slice(0, 5), label: '' };
+            } else {
+              if (!current) current = { date: activeDate, machine: [...EMPTY_MACHINE], gagnants: null, label: '' };
+              current.gagnants = nums.slice(0, 5);
+              if (!current.date) current.date = activeDate;
+            }
+          }
+          continue;
+        }
+
+        const bareNums = parseNums(line);
+        if (bareNums.length >= 5) {
+          if (current && current.gagnants && current.gagnants.length === 5) finalizeCurrent();
+          if (!current) current = { date: activeDate, machine: [...EMPTY_MACHINE], gagnants: null, label: '' };
+          current.gagnants = bareNums.slice(0, 5);
+          if (!current.date) current.date = activeDate;
+          if (bareNums.length >= 10) current.machine = bareNums.slice(5, 10);
+          const labelPart = line.replace(/[\d\s-]+/g, '').trim();
+          if (labelPart && !current.label) current.label = labelPart.slice(0, 35);
+        }
+      }
+
+      finalizeCurrent();
+      return entries;
+    }
+
+    function parseOcrLinesBottomUp(ocrData, detectedDate) {
+      const rawLines = Array.isArray(ocrData && ocrData.lines) ? ocrData.lines : [];
+      const linesBottomToTop = rawLines.length > 0
+        ? [...rawLines].sort((a, b) => ((b.bbox && typeof b.bbox.y0 === 'number') ? b.bbox.y0 : 0) - ((a.bbox && typeof a.bbox.y0 === 'number') ? a.bbox.y0 : 0)).map(l => String(l.text || '').trim()).filter(Boolean)
+        : String((ocrData && ocrData.text) || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean).reverse();
+      return buildDrawEntriesFromLines(linesBottomToTop, detectedDate);
     }
 
     function adminHeaders() {
@@ -579,6 +757,10 @@
       document.getElementById('panelUpdateManual').style.display = mode === 'manual' ? 'block' : 'none';
     }
 
+    function getDraftPreviewContainer() {
+      return document.getElementById(state.activeDraftTarget === 'image' ? 'updateImgPreview' : 'pastePreview');
+    }
+
     function renderRankedBalls(entries) {
       if (!entries || !entries.length) return '<span class="muted">Pas encore assez de données.</span>';
       return `<div class="balls">${entries.map(([num, cnt]) => `
@@ -593,10 +775,7 @@
       const box = document.getElementById('numberFollowerResults');
       const rawVal = document.getElementById('searchNumInput')?.value || '';
       if (!box) return;
-      if (!rawVal.trim()) {
-        box.innerHTML = '';
-        return;
-      }
+      if (!rawVal.trim()) { box.innerHTML = ''; return; }
 
       const targetNum = Number(rawVal);
       if (!Number.isInteger(targetNum) || targetNum < 1 || targetNum > 90) {
@@ -616,9 +795,7 @@
             ? (chronDraws[i + 2].gagnants || []).slice(0, 5)
             : (chronDraws[i + 1].gagnants || []).slice(0, 5);
           for (const nxt of nextG) {
-            if (nxt >= 1 && nxt <= 90) {
-              followerCounts.set(nxt, (followerCounts.get(nxt) || 0) + 1);
-            }
+            if (nxt >= 1 && nxt <= 90) followerCounts.set(nxt, (followerCounts.get(nxt) || 0) + 1);
           }
         }
       }
@@ -627,10 +804,9 @@
         .sort((a, b) => b[1] - a[1] || a[0] - b[0])
         .slice(0, 5);
 
-      const paddedTarget = String(targetNum).padStart(2, '0');
       box.innerHTML = `
         <div class="insight-box">
-          <div class="kicker">QUAND ${paddedTarget} SORT (${occurrences} FOIS DANS GAGNANTS) — TOP 5 SUIVANTS</div>
+          <div class="kicker">QUAND ${String(targetNum).padStart(2, '0')} SORT (${occurrences} FOIS DANS GAGNANTS) — TOP 5 SUIVANTS</div>
           ${renderRankedBalls(top5Followers)}
         </div>
       `;
@@ -688,12 +864,14 @@
 
     function populateVisitorDateSelect() {
       const sel = document.getElementById('visitorDateSelect');
+      const prevVal = sel.value || 'recent2';
       const datesDesc = [...new Set(state.draws.map(d => d.date))].sort((a, b) => String(b).localeCompare(String(a)));
       sel.innerHTML = `
         <option value="recent2">2 derniers jours récents</option>
         <option value="all">Tous les jours</option>
         ${datesDesc.map(dt => `<option value="${dt}">${dt}</option>`).join('')}
       `;
+      if (Array.from(sel.options).some(o => o.value === prevVal)) sel.value = prevVal;
     }
 
     function onVisitorDateChange() {
@@ -802,24 +980,15 @@
         if (gA.some(num => currentWinners.has(num))) {
           const gNext = (chronDraws[i + 1].gagnants || []).slice(0, 5);
           for (const nxt of gNext) {
-            if (nxt >= 1 && nxt <= 90) {
-              nextAfterCurrentCounts.set(nxt, (nextAfterCurrentCounts.get(nxt) || 0) + 1);
-            }
+            if (nxt >= 1 && nxt <= 90) nextAfterCurrentCounts.set(nxt, (nextAfterCurrentCounts.get(nxt) || 0) + 1);
           }
         }
       }
 
-      const top5Hot = Array.from(hotCounts.entries())
-        .sort((a, b) => b[1] - a[1] || a[0] - b[0])
-        .slice(0, 5);
+      const top5Hot = Array.from(hotCounts.entries()).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 5);
+      const top5NextAfterCurrent = Array.from(nextAfterCurrentCounts.entries()).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 5);
 
-      const top5NextAfterCurrent = Array.from(nextAfterCurrentCounts.entries())
-        .sort((a, b) => b[1] - a[1] || a[0] - b[0])
-        .slice(0, 5);
-
-      state.anticipatedNumbers = top5NextAfterCurrent.length
-        ? top5NextAfterCurrent.map(([n]) => n)
-        : top5Hot.map(([n]) => n);
+      state.anticipatedNumbers = top5NextAfterCurrent.length ? top5NextAfterCurrent.map(([n]) => n) : top5Hot.map(([n]) => n);
 
       alertBody.innerHTML = `
         <div class="kicker">NUMÉROS CHAUDS DU MOMENT (5 DERNIERS GAGNANTS)</div>
@@ -857,148 +1026,253 @@
       showToast('Pronostic publié.');
     }
 
-    function buildDraftsFromLines(lines, defaultDate) {
-      const out = [];
-      let cur = null;
-      const flush = () => {
-        if (cur && cur.gagnants && cur.gagnants.length === 5) {
-          out.push({ date: defaultDate, label: cur.label || 'Tirage', gagnants: cur.gagnants.slice(0, 5), machine: normalizeMachine(cur.machine) });
-        }
-        cur = null;
-      };
-      for (const line of lines) {
-        const l = String(line || '').trim();
-        if (!l) continue;
-        const low = l.toLowerCase();
-        if (low.includes('machine')) {
-          const m = parseMachineFive(l);
-          if (cur && cur.gagnants && cur.machine.every(n => n === 0)) cur.machine = m;
-          else { flush(); cur = { label: '', gagnants: null, machine: m }; }
-        } else if (low.includes('gagnant')) {
-          const nums = parseNums(l);
-          if (nums.length >= 5) {
-            if (cur && cur.gagnants) { flush(); cur = { label: '', gagnants: nums.slice(0, 5), machine: [...EMPTY_MACHINE] }; }
-            else { if (!cur) cur = { label: '', gagnants: null, machine: [...EMPTY_MACHINE] }; cur.gagnants = nums.slice(0, 5); }
-          }
-        } else {
-          const nums = parseNums(l);
-          if (nums.length >= 5) {
-            flush();
-            const lbl = l.replace(/[\d\s-]+/g, '').trim().slice(0, 30);
-            cur = { label: lbl, gagnants: nums.slice(0, 5), machine: nums.length >= 10 ? nums.slice(5, 10) : [...EMPTY_MACHINE] };
-          } else if (!/\d/.test(l) && l.length >= 2) {
-            if (cur && cur.gagnants) flush();
-            if (!cur) cur = { label: l.slice(0, 30), gagnants: null, machine: [...EMPTY_MACHINE] };
-            else if (!cur.label) cur.label = l.slice(0, 30);
-          }
-        }
-      }
-      flush();
-      return out.map((d, idx) => ({ tempId: `draft_${Date.now()}_${idx + 1}`, orderIndex: idx + 1, ...d }));
-    }
-
     function parsePastedTextToDraft() {
       if (!state.isAdmin) return showToast('Débloquez le PIN Admin.', true);
-      const raw = document.getElementById('pasteRawText').value || '';
-      const dt = document.getElementById('pasteDefaultDate').value || new Date().toISOString().slice(0, 10);
-      if (!raw.trim()) return showToast('Collez des tirages.', true);
+      const rawText = document.getElementById('pasteRawText').value || '';
+      const defaultDate = document.getElementById('pasteDefaultDate').value || new Date().toISOString().slice(0, 10);
+      const sourceIndex = Number(document.getElementById('pasteSourceIndex').value || 1);
+      const st = document.getElementById('pasteStatus');
+
+      if (!rawText.trim()) return showToast('Collez d’abord les tirages.', true);
+
       state.activeDraftTarget = 'paste';
-      state.batchDate = dt;
       document.getElementById('updateImgPreview').innerHTML = '';
-      state.pendingDraftDraws = buildDraftsFromLines(raw.split(/\r?\n/), dt);
-      document.getElementById('pasteStatus').textContent = `${state.pendingDraftDraws.length} tirage(s) prêt(s).`;
-      renderDraftPreview();
+
+      const parsed = buildDrawEntriesFromLines(rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean), defaultDate);
+      if (!parsed.length) {
+        st.textContent = 'Aucun tirage complet (5 gagnants) détecté.';
+        document.getElementById('pastePreview').innerHTML = '';
+        return;
+      }
+
+      const detectedDate = (parsed[0] && parsed[0].date) || defaultDate;
+      state.batchDate = detectedDate;
+
+      const seenDraftKeys = new Set();
+      const assembled = [];
+      let orderCounter = 1;
+
+      for (const item of parsed) {
+        const candidate = {
+          date: detectedDate,
+          sourceImageIndex: sourceIndex,
+          label: item.label || `Tirage #${orderCounter}`,
+          gagnants: item.gagnants.slice(0, 5),
+          machine: normalizeMachine(item.machine)
+        };
+        const k = drawKey(candidate);
+        if (seenDraftKeys.has(k)) continue;
+        seenDraftKeys.add(k);
+        assembled.push({ tempId: `draft_${Date.now()}_${orderCounter}`, orderIndex: orderCounter++, ...candidate });
+      }
+
+      state.pendingDraftDraws = assembled;
+      st.textContent = `${assembled.length} tirage(s) préparé(s) pour ${detectedDate} — vérifiez puis confirmez.`;
+      renderEditableDraftPreview();
     }
 
     async function validateAndUpdateFromImage() {
       if (!state.isAdmin) return showToast('Débloquez le PIN Admin.', true);
       const files = Array.from(document.getElementById('updateImgFiles').files || []);
-      const dt = document.getElementById('updateImgDate').value || new Date().toISOString().slice(0, 10);
-      if (!files.length) return showToast('Choisissez une image.', true);
+      const commonDate = document.getElementById('updateImgDate').value || new Date().toISOString().slice(0, 10);
+      if (!files.length) return showToast('Choisissez au moins une image.', true);
+
       state.activeDraftTarget = 'image';
-      state.batchDate = dt;
+      state.batchDate = commonDate;
       document.getElementById('pastePreview').innerHTML = '';
+
       const st = document.getElementById('updateImgStatus');
-      const collected = [];
+      document.getElementById('updateImgPreview').innerHTML = '';
+
+      const perImageBundles = [];
       for (let i = 0; i < files.length; i++) {
-        st.textContent = `Lecture ${i + 1}/${files.length}...`;
+        st.textContent = `Lecture image ${i + 1}/${files.length}...`;
         const out = await Tesseract.recognize(files[i], 'fra');
-        const lines = (out.data && Array.isArray(out.data.lines) && out.data.lines.length)
-          ? [...out.data.lines].sort((a, b) => (b.bbox?.y0 || 0) - (a.bbox?.y0 || 0)).map(x => x.text)
-          : String(out.data?.text || '').split(/\r?\n/).reverse();
-        collected.push(...buildDraftsFromLines(lines, dt));
+        perImageBundles.push({
+          imageIndex: i + 1,
+          draws: parseOcrLinesBottomUp(out.data || {}, commonDate)
+        });
       }
-      state.pendingDraftDraws = collected.map((d, idx) => ({ ...d, orderIndex: idx + 1 }));
-      st.textContent = `${state.pendingDraftDraws.length} tirage(s) extrait(s).`;
-      renderDraftPreview();
+
+      const seenDraftKeys = new Set();
+      const assembled = [];
+      let orderCounter = 1;
+
+      for (const bundle of perImageBundles) {
+        for (const item of bundle.draws) {
+          const candidate = {
+            date: commonDate,
+            sourceImageIndex: bundle.imageIndex,
+            label: item.label || `Tirage #${orderCounter}`,
+            gagnants: item.gagnants.slice(0, 5),
+            machine: normalizeMachine(item.machine)
+          };
+          const k = drawKey(candidate);
+          if (seenDraftKeys.has(k)) continue;
+          seenDraftKeys.add(k);
+          assembled.push({ tempId: `draft_${Date.now()}_${orderCounter}`, orderIndex: orderCounter++, ...candidate });
+        }
+      }
+
+      if (!assembled.length) {
+        st.textContent = 'Aucun tirage complet (5 gagnants) détecté.';
+        return;
+      }
+
+      state.pendingDraftDraws = assembled;
+      st.textContent = `${assembled.length} tirage(s) préparé(s) pour ${commonDate} — vérifiez puis confirmez.`;
+      renderEditableDraftPreview();
     }
 
-    function renderDraftPreview() {
-      const target = document.getElementById(state.activeDraftTarget === 'image' ? 'updateImgPreview' : 'pastePreview');
+    function syncDraftInputsToState() {
+      const batchInput = document.getElementById('batchCommonDateInput');
+      if (batchInput && /^\d{4}-\d{2}-\d{2}$/.test(batchInput.value.trim())) {
+        state.batchDate = batchInput.value.trim();
+      }
+      const mapByTempId = new Map();
+      for (const item of state.pendingDraftDraws) {
+        mapByTempId.set(item.tempId, { ...item, date: state.batchDate });
+      }
+      for (const el of document.querySelectorAll('[data-draft-id]')) {
+        const rec = mapByTempId.get(el.getAttribute('data-draft-id'));
+        if (!rec) continue;
+        const field = el.getAttribute('data-field');
+        if (field === 'label') rec.label = el.value.trim() || `Tirage #${rec.orderIndex}`;
+        else if (field === 'gagnants') rec.gagnants = parseNums(el.value).slice(0, 5);
+        else if (field === 'machine') rec.machine = parseMachineFive(el.value);
+      }
+      state.pendingDraftDraws = Array.from(mapByTempId.values());
+    }
+
+    function applyCommonDateToBatch() {
+      const batchInput = document.getElementById('batchCommonDateInput');
+      if (!batchInput || !/^\d{4}-\d{2}-\d{2}$/.test(batchInput.value.trim())) {
+        return showToast('Choisissez une date valide.', true);
+      }
+      state.batchDate = batchInput.value.trim();
+      syncDraftInputsToState();
+      renderEditableDraftPreview();
+      showToast(`Date ${state.batchDate} appliquée.`);
+    }
+
+    function removeDraftRow(tempId) {
+      syncDraftInputsToState();
+      state.pendingDraftDraws = state.pendingDraftDraws.filter(item => item.tempId !== tempId);
+      renderEditableDraftPreview();
+    }
+
+    function renderEditableDraftPreview() {
+      const prev = getDraftPreviewContainer();
       const items = state.pendingDraftDraws || [];
-      if (!items.length) { target.innerHTML = ''; return; }
-      target.innerHTML = `
+      if (!items.length) { prev.innerHTML = ''; return; }
+
+      prev.innerHTML = `
         <div class="insight-box">
-          <label for="batchCommonDateInput">Date commune</label>
-          <input id="batchCommonDateInput" type="date" value="${escapeHtml(state.batchDate)}" onchange="state.batchDate = this.value" />
+          <div class="kicker">APERÇU MODIFIABLE (${items.length} TIRAGES)</div>
+          <div class="batch-date-bar">
+            <div>
+              <label for="batchCommonDateInput" style="margin-top:0;">Date commune pour tout le lot</label>
+              <input id="batchCommonDateInput" type="date" value="${escapeHtml(state.batchDate)}" />
+            </div>
+            <button type="button" class="btn blue" style="margin-top:0;" onclick="applyCommonDateToBatch()">Appliquer à tous</button>
+          </div>
           ${items.map(d => `
             <div class="draft-row">
               <div class="draft-row-top">
                 <strong>#${d.orderIndex}</strong>
-                <button type="button" class="btn danger" onclick="removeDraft('${d.tempId}')">Retirer</button>
+                <button type="button" class="btn danger" onclick="removeDraftRow('${d.tempId}')">Retirer</button>
               </div>
               <div class="grid-3">
-                <div><label>Jeu</label><input type="text" data-id="${d.tempId}" data-f="label" value="${escapeHtml(d.label)}" /></div>
-                <div><label>Gagnants</label><input type="text" data-id="${d.tempId}" data-f="gagnants" value="${formatNumsDash(d.gagnants)}" /></div>
-                <div><label>Machine</label><input type="text" data-id="${d.tempId}" data-f="machine" value="${formatNumsDash(d.machine)}" /></div>
+                <div><label>Jeu</label><input type="text" data-draft-id="${d.tempId}" data-field="label" value="${escapeHtml(d.label || '')}" /></div>
+                <div><label>5 Gagnants</label><input type="text" data-draft-id="${d.tempId}" data-field="gagnants" value="${formatNumsDash(d.gagnants)}" /></div>
+                <div><label>5 Machine</label><input type="text" data-draft-id="${d.tempId}" data-field="machine" value="${formatNumsDash(d.machine)}" /></div>
               </div>
             </div>
           `).join('')}
-          <button class="btn" onclick="confirmSaveDraftDraws()">Enregistrer</button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+            <button class="btn" onclick="confirmSaveDraftDraws()">Confirmer et enregistrer</button>
+            <button class="btn ghost" onclick="cancelDraftDraws()">Annuler</button>
+          </div>
         </div>
       `;
     }
 
-    function removeDraft(tempId) {
-      state.pendingDraftDraws = state.pendingDraftDraws.filter(x => x.tempId !== tempId);
-      renderDraftPreview();
+    function cancelDraftDraws() {
+      state.pendingDraftDraws = [];
+      getDraftPreviewContainer().innerHTML = '';
     }
 
     async function confirmSaveDraftDraws() {
-      const dt = document.getElementById('batchCommonDateInput')?.value || state.batchDate;
-      for (const el of document.querySelectorAll('[data-id]')) {
-        const rec = state.pendingDraftDraws.find(x => x.tempId === el.getAttribute('data-id'));
-        if (!rec) continue;
-        const f = el.getAttribute('data-f');
-        if (f === 'label') rec.label = el.value.trim() || 'Tirage';
-        if (f === 'gagnants') rec.gagnants = parseNums(el.value).slice(0, 5);
-        if (f === 'machine') rec.machine = parseMachineFive(el.value);
+      if (!state.isAdmin) return showToast('Débloquez le PIN Admin.', true);
+      syncDraftInputsToState();
+
+      const chosenDate = state.batchDate;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(chosenDate || ''))) {
+        return showToast('Date invalide.', true);
       }
-      const valid = state.pendingDraftDraws.filter(r => r.gagnants.length === 5).map((r, i) => normalizeDraw({
-        id: `draw_${Date.now()}_${i + 1}`,
-        date: dt,
-        slot: i + 1,
-        label: r.label,
-        gagnants: r.gagnants,
-        machine: r.machine
-      }));
-      if (!valid.length) return showToast('5 numéros gagnants requis.', true);
+
+      const ordered = [...state.pendingDraftDraws]
+        .sort((a, b) => a.orderIndex - b.orderIndex)
+        .filter(r => r.gagnants && r.gagnants.length === 5);
+
+      if (!ordered.length) return showToast('Chaque tirage doit avoir 5 numéros Gagnants.', true);
+
+      const slotByDate = new Map();
+      for (const d of state.draws) {
+        slotByDate.set(d.date, Math.max(slotByDate.get(d.date) || 0, Number(d.slot) || 0));
+      }
+
+      const prepared = ordered.map((r, idx) => {
+        const nextSlot = (slotByDate.get(chosenDate) || 0) + 1;
+        slotByDate.set(chosenDate, nextSlot);
+        return normalizeDraw({
+          id: `draw_${Date.now()}_${idx + 1}`,
+          date: chosenDate,
+          slot: nextSlot,
+          label: r.label,
+          gagnants: r.gagnants,
+          machine: normalizeMachine(r.machine)
+        });
+      });
+
+      const existingKeys = new Set(state.draws.map(drawKey));
+      const uniqueNew = [];
+      for (const d of prepared) {
+        const k = drawKey(d);
+        if (!existingKeys.has(k)) {
+          existingKeys.add(k);
+          uniqueNew.push(d);
+        }
+      }
+
+      if (!uniqueNew.length) return showToast('Tous ces tirages sont déjà enregistrés.', true);
 
       try {
-        await fetch('/api/draws', { method: 'POST', headers: adminHeaders(), body: JSON.stringify({ draws: valid }) });
+        await fetch('/api/draws', {
+          method: 'POST',
+          headers: adminHeaders(),
+          body: JSON.stringify({ draws: uniqueNew })
+        });
       } catch (_) {}
 
-      state.draws = dedupeDraws([...valid, ...state.draws]);
+      state.draws = dedupeDraws([...uniqueNew, ...state.draws]);
       state.pendingDraftDraws = [];
       localStorage.setItem('lotopro_full_cache', JSON.stringify({ draws: state.draws, dailyProno: state.dailyProno }));
       document.getElementById('headerSummary').textContent = `${state.draws.length} tirages`;
-      renderDraftPreview();
+
+      getDraftPreviewContainer().innerHTML = `
+        <div class="insight-box">
+          <div class="kicker">ENREGISTRÉ (${uniqueNew.length} TIRAGE(S) — ${escapeHtml(chosenDate)})</div>
+          ${uniqueNew.map(d => `<div style="margin-top:4px;"><strong>${escapeHtml(d.label)}</strong> : <span class="line-gagnants">${formatNumsDash(d.gagnants)}</span></div>`).join('')}
+        </div>
+      `;
+
       populateVisitorDateSelect();
       renderVisitorHistory();
       runAutoPatternEngine();
       runNumberFollowerSearch();
       renderAdminDraws();
-      showToast('Enregistré.');
+      showToast('Résultats mis à jour !');
     }
 
     async function addAdminDraw() {
@@ -1009,7 +1283,14 @@
       const machine = parseMachineFive(document.getElementById('drawMachine').value);
       if (!date || !label || gagnants.length !== 5) return showToast('Date, jeu et 5 gagnants requis.', true);
 
-      const d = normalizeDraw({ id: 'draw_' + Date.now(), date, slot: state.draws.length + 1, label, gagnants, machine });
+      const sameDayMaxSlot = state.draws
+        .filter(d => d.date === date)
+        .reduce((m, d) => Math.max(m, Number(d.slot || 0)), 0);
+
+      const d = normalizeDraw({ id: 'draw_' + Date.now(), date, slot: sameDayMaxSlot + 1, label, gagnants, machine });
+      const existingKeys = new Set(state.draws.map(drawKey));
+      if (existingKeys.has(drawKey(d))) return showToast('Ce tirage existe déjà.', true);
+
       try {
         await fetch('/api/draws', { method: 'POST', headers: adminHeaders(), body: JSON.stringify({ draws: [d] }) });
       } catch (_) {}
