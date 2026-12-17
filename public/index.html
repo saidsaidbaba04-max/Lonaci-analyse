@@ -706,7 +706,6 @@
       return `${dt}__${lbl}__${gag}`;
     }
 
-    // Dédoublonne en conservant l'ordre exact d'assemblage (sans re-tri qui casserait l'ordre des captures)
     function dedupePreserveOrder(list) {
       const map = new Map();
       for (const raw of (list || [])) {
@@ -1029,58 +1028,94 @@
       });
     }
 
-    // Lit l'image de bas en haut : le dernier tirage affiché dans l'image devient le premier de la liste
-    function parseOcrTextToDrawsReversed(text, detectedDate) {
-      const lines = String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      const topToBottom = [];
-      let currentLabel = '';
+    function getLinesBottomToTop(ocrData) {
+      const rawLines = Array.isArray(ocrData && ocrData.lines) ? ocrData.lines : [];
 
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i];
+      if (rawLines.length > 0) {
+        const sortedBottomToTop = [...rawLines].sort((a, b) => {
+          const ya = (a.bbox && typeof a.bbox.y0 === 'number') ? a.bbox.y0 : 0;
+          const yb = (b.bbox && typeof b.bbox.y0 === 'number') ? b.bbox.y0 : 0;
+          return yb - ya;
+        });
+        return sortedBottomToTop.map(l => String(l.text || '').trim()).filter(Boolean);
+      }
+
+      return String((ocrData && ocrData.text) || '')
+        .split(/\r?\n/)
+        .map(x => x.trim())
+        .filter(Boolean)
+        .reverse();
+    }
+
+    function buildDrawEntriesFromBottomUpLines(linesBottomToTop, detectedDate) {
+      const entries = [];
+      let current = null;
+
+      function finalizeCurrent() {
+        if (current && Array.isArray(current.gagnants) && current.gagnants.length === 5) {
+          entries.push({
+            date: detectedDate,
+            label: current.label || 'Tirage',
+            gagnants: current.gagnants.slice(0, 5),
+            machine: normalizeMachineArray(current.machine)
+          });
+        }
+        current = null;
+      }
+
+      for (const line of linesBottomToTop) {
         const lower = line.toLowerCase();
+
+        if (lower.includes('machine')) {
+          finalizeCurrent();
+          current = { machine: parseMachineFive(line), gagnants: null, label: '' };
+          continue;
+        }
 
         if (lower.includes('gagnant')) {
           const nums = parseNums(line);
           if (nums.length >= 5) {
-            topToBottom.push({
-              date: detectedDate,
-              label: currentLabel || 'Tirage',
-              gagnants: nums.slice(0, 5),
-              machine: [...EMPTY_MACHINE]
-            });
+            if (current && current.gagnants) {
+              finalizeCurrent();
+              current = { machine: [...EMPTY_MACHINE], gagnants: nums.slice(0, 5), label: '' };
+            } else {
+              if (!current) current = { machine: [...EMPTY_MACHINE], gagnants: null, label: '' };
+              current.gagnants = nums.slice(0, 5);
+            }
           }
           continue;
         }
 
-        if (lower.includes('machine')) {
-          const nums = parseMachineFive(line);
-          const foundOrLast = topToBottom[topToBottom.length - 1];
-          if (foundOrLast) {
-            foundOrLast.machine = nums;
-          }
-          currentLabel = '';
-          continue;
-        }
-
-        const nums = parseNums(line);
-        if (nums.length >= 5) {
+        const bareNums = parseNums(line);
+        if (bareNums.length >= 5) {
+          if (current && current.gagnants) finalizeCurrent();
+          if (!current) current = { machine: [...EMPTY_MACHINE], gagnants: null, label: '' };
+          current.gagnants = bareNums.slice(0, 5);
+          if (bareNums.length >= 10) current.machine = bareNums.slice(5, 10);
           const labelPart = line.replace(/[\d\s-]+/g, '').trim();
-          topToBottom.push({
-            date: detectedDate,
-            label: labelPart || currentLabel || 'Tirage',
-            gagnants: nums.slice(0, 5),
-            machine: nums.length >= 10 ? nums.slice(5, 10) : [...EMPTY_MACHINE]
-          });
-          currentLabel = '';
-        } else if (line.length >= 2 && !/^\d+$/.test(line) && !/\d{1,2}\/\d{1,2}/.test(line)) {
-          currentLabel = line.slice(0, 28);
+          if (labelPart && !current.label) current.label = labelPart.slice(0, 28);
+          continue;
+        }
+
+        if (
+          line.length >= 2 &&
+          !/^\d+$/.test(line) &&
+          !/\d{1,2}\/\d{1,2}/.test(line) &&
+          !/^(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)/i.test(line)
+        ) {
+          if (current && !current.label) {
+            current.label = line.slice(0, 28);
+          }
         }
       }
 
-      return topToBottom.reverse().map(item => ({
-        ...item,
-        machine: normalizeMachineArray(item.machine)
-      }));
+      finalizeCurrent();
+      return entries;
+    }
+
+    function parseOcrLinesBottomUp(ocrData, detectedDate) {
+      const linesBottomToTop = getLinesBottomToTop(ocrData);
+      return buildDrawEntriesFromBottomUpLines(linesBottomToTop, detectedDate);
     }
 
     async function loadAllData() {
@@ -1526,7 +1561,6 @@
       if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
       syncDraftInputsToState();
 
-      // Conserve l'ordre exact d'assemblage (Image 1 lue de bas en haut, puis Image 2 lue de bas en haut)
       const orderedAssembled = [...state.pendingDraftDraws]
         .sort((a, b) => a.orderIndex - b.orderIndex)
         .filter(r => r.gagnants && r.gagnants.length === 5);
@@ -1586,7 +1620,6 @@
         resData = { offline: true };
       }
 
-      // Place les nouveaux tirages validés en tête dans leur ordre d'assemblage exact
       state.draws = dedupePreserveOrder([...uniqueNewDraws, ...state.draws]);
       localStorage.setItem('lotopro_full_cache', JSON.stringify({
         draws: state.draws,
@@ -1615,7 +1648,7 @@
       renderVisitorHistory();
       runAutoPatternEngine();
       renderAdminDraws();
-      showToast('Résultats enregistrés dans l’ordre d’assemblage !');
+      showToast('Résultats enregistrés dans l’ordre exact demandé !');
     }
 
     async function validateAndUpdateFromImage() {
@@ -1639,8 +1672,8 @@
         }
 
         const out = await Tesseract.recognize(file, 'fra');
-        const reversedFromImage = parseOcrTextToDrawsReversed(out.data.text || '', '__PENDING_DATE__');
-        perImageDraws.push(reversedFromImage);
+        const fromImageBottomUp = parseOcrLinesBottomUp(out.data || {}, '__PENDING_DATE__');
+        perImageDraws.push(fromImageBottomUp);
       }
 
       const finalDayDate = detectedDayDate || fallbackDate;
@@ -1648,7 +1681,6 @@
       const assembled = [];
       let orderCounter = 1;
 
-      // Assemble chaque image (déjà inversée de bas en haut) dans l'ordre d'envoi
       for (const imgList of perImageDraws) {
         for (const item of imgList) {
           const candidate = {
@@ -1675,7 +1707,7 @@
       }
 
       state.pendingDraftDraws = assembled;
-      st.textContent = `Date ${finalDayDate} • ${assembled.length} tirage(s) assemblé(s) — vérifiez l'aperçu puis confirmez.`;
+      st.textContent = `Date ${finalDayDate} • ${assembled.length} tirage(s) assemblé(s) (bas en haut, puis ordre d'envoi) — vérifiez l'aperçu puis confirmez.`;
       renderEditableDraftPreview();
     }
 
