@@ -680,23 +680,66 @@
       window._toastT = setTimeout(() => { el.style.display = 'none'; }, 3200);
     }
 
-    function sortDrawsAsc(list) {
-      return [...list].sort((a, b) =>
+    function normalizeMachineArray(m) {
+      if (!Array.isArray(m) || m.length < 5) return [...EMPTY_MACHINE];
+      return m.slice(0, 5).map(n => {
+        const val = Number(n);
+        return Number.isFinite(val) && val >= 0 && val <= 90 ? val : 0;
+      });
+    }
+
+    function normalizeDrawRecord(d, fallbackId = '') {
+      return {
+        id: d.id || d._id || fallbackId || ('draw_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)),
+        date: String(d.date || '').trim(),
+        slot: Number(d.slot || 0),
+        label: String(d.label || '').trim(),
+        gagnants: (d.gagnants || []).slice(0, 5).map(Number),
+        machine: normalizeMachineArray(d.machine)
+      };
+    }
+
+    function drawLogicalKey(d) {
+      const dt = String(d.date || '').trim();
+      const lbl = String(d.label || '').trim().toLowerCase();
+      const gag = (d.gagnants || []).slice(0, 5).map(Number).join('-');
+      return `${dt}__${lbl}__${gag}`;
+    }
+
+    function dedupeAndSortDraws(list) {
+      const map = new Map();
+      for (const raw of (list || [])) {
+        const norm = normalizeDrawRecord(raw);
+        if (!norm.date || norm.gagnants.length !== 5) continue;
+        const key = drawLogicalKey(norm);
+        const existing = map.get(key);
+        if (!existing) {
+          map.set(key, norm);
+        } else {
+          const existingHasMachine = (existing.machine || []).some(n => Number(n) > 0);
+          const normHasMachine = (norm.machine || []).some(n => Number(n) > 0);
+          if (!existingHasMachine && normHasMachine) {
+            map.set(key, { ...norm, id: existing.id });
+          }
+        }
+      }
+      return Array.from(map.values()).sort((a, b) =>
         String(a.date).localeCompare(String(b.date)) ||
         Number(a.slot || 0) - Number(b.slot || 0)
       );
     }
 
+    function sortDrawsAsc(list) {
+      return dedupeAndSortDraws(list);
+    }
+
     function sortDrawsDesc(list) {
-      return [...list].sort((a, b) =>
-        String(b.date).localeCompare(String(a.date)) ||
-        Number(b.slot || 0) - Number(a.slot || 0)
-      );
+      return dedupeAndSortDraws(list).reverse();
     }
 
     function formatNumsDash(nums) {
-      if (!Array.isArray(nums) || !nums.length) return '00 - 00 - 00 - 00 - 00';
-      return nums.map(n => String(Number(n) || 0).padStart(2, '0')).join(' - ');
+      const arr = normalizeMachineArray(nums);
+      return arr.map(n => String(n).padStart(2, '0')).join(' - ');
     }
 
     function formatFrenchDayHeading(isoDate) {
@@ -809,17 +852,15 @@
     }
 
     function parseNums(str) {
-      // Accepte 1–90 avec ou sans zéro devant (02, 2, 09, 9, 10…90)
       return (String(str || '').match(/\b(0?[1-9]|[1-8][0-9]|90)\b/g) || []).map(Number);
     }
 
     function parseMachineFive(str) {
-      // Accepte aussi 00 pour machine vide
       const raw = (String(str || '').match(/\b(0?\d|[1-8][0-9]|90)\b/g) || [])
         .map(Number)
         .filter(n => n >= 0 && n <= 90);
       if (raw.length >= 5) return raw.slice(0, 5);
-      return [...EMPTY_MACHINE]; // [0,0,0,0,0]
+      return [...EMPTY_MACHINE];
     }
 
     function isValidDateParts(y, m, d) {
@@ -971,11 +1012,7 @@
     }
 
     function normalizeDrawKey(d) {
-      const dt = String(d.date || '').trim();
-      const lbl = String(d.label || '').trim().toLowerCase();
-      const gag = (d.gagnants || []).slice(0, 5).map(Number).join('-');
-      const mach = (d.machine || []).slice(0, 5).map(Number).join('-');
-      return `${dt}__${lbl}__${gag}__${mach}`;
+      return drawLogicalKey(d);
     }
 
     function reverseNum(n) {
@@ -1051,34 +1088,26 @@
 
       return topToBottom.reverse().map(item => ({
         ...item,
-        machine: Array.isArray(item.machine) && item.machine.length === 5
-          ? item.machine
-          : [...EMPTY_MACHINE]
+        machine: normalizeMachineArray(item.machine)
       }));
     }
 
     async function loadAllData() {
+      const cached = JSON.parse(localStorage.getItem('lotopro_full_cache') || '{}');
       try {
         const res = await fetch('/api/data');
         if (res.ok) {
           const data = await res.json();
-          const serverDraws = sortDrawsAsc(data.draws || []);
-          const cached = JSON.parse(localStorage.getItem('lotopro_full_cache') || '{}');
-          const cachedDraws = sortDrawsAsc(cached.draws || []);
+          const serverDraws = dedupeAndSortDraws(data.draws || []);
+          const cachedDraws = dedupeAndSortDraws(cached.draws || []);
 
-          if (serverDraws.length >= cachedDraws.length) {
+          if (serverDraws.length > 0) {
             state.draws = serverDraws;
           } else {
-            const merged = new Map();
-            for (const d of serverDraws) merged.set(normalizeDrawKey(d), d);
-            for (const d of cachedDraws) {
-              const k = normalizeDrawKey(d);
-              if (!merged.has(k)) merged.set(k, d);
-            }
-            state.draws = sortDrawsAsc(Array.from(merged.values()));
+            state.draws = cachedDraws;
           }
 
-          state.schemas = data.schemas || cached.schemas || [];
+          state.schemas = data.schemas && data.schemas.length ? data.schemas : (cached.schemas || []);
           if (data.dailyProno && (data.dailyProno.twoSur || data.dailyProno.perm || data.dailyProno.title)) {
             state.dailyProno = { ...state.dailyProno, ...data.dailyProno };
           }
@@ -1089,8 +1118,7 @@
           }));
         }
       } catch (_) {
-        const cached = JSON.parse(localStorage.getItem('lotopro_full_cache') || '{}');
-        state.draws = sortDrawsAsc(cached.draws || []);
+        state.draws = dedupeAndSortDraws(cached.draws || []);
         state.schemas = cached.schemas || [];
         if (cached.dailyProno) state.dailyProno = { ...state.dailyProno, ...cached.dailyProno };
       }
@@ -1525,13 +1553,13 @@
       }
 
       let nextSlot = (slotCounterByDate.get(finalDayDate) || 0) + 1;
-      const preparedDraws = orderedFinal.map((r, idx) => ({
-        id: r.id || `draw_${Date.now()}_${idx + 1}`,
+      const preparedDraws = orderedFinal.map((r, idx) => normalizeDrawRecord({
+        id: `draw_${Date.now()}_${idx + 1}`,
         date: r.date,
         slot: nextSlot++,
         label: r.label,
         gagnants: r.gagnants,
-        machine: r.machine && r.machine.length === 5 ? r.machine : [...EMPTY_MACHINE]
+        machine: normalizeMachineArray(r.machine)
       }));
 
       const existingKeys = new Set(state.draws.map(normalizeDrawKey));
@@ -1549,7 +1577,7 @@
       }
 
       if (!uniqueNewDraws.length) {
-        showToast('Tous ces tirages sont déjà enregistrés avec les mêmes valeurs.', true);
+        showToast('Tous ces tirages sont déjà enregistrés.', true);
         return;
       }
 
@@ -1563,15 +1591,12 @@
         });
         resStatus = res.status;
         resData = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          showToast(`Erreur serveur (${resStatus}) : affichage local conservé.`, true);
-        }
       } catch (_) {
         resStatus = 0;
         resData = { offline: true };
       }
 
-      state.draws = sortDrawsAsc([...state.draws, ...uniqueNewDraws]);
+      state.draws = dedupeAndSortDraws([...state.draws, ...uniqueNewDraws]);
       localStorage.setItem('lotopro_full_cache', JSON.stringify({
         draws: state.draws,
         schemas: state.schemas,
@@ -1599,7 +1624,7 @@
       renderVisitorHistory();
       runAutoPatternEngine();
       renderAdminDraws();
-      showToast('Résultats enregistrés et affichés !');
+      showToast('Résultats enregistrés sans doublon !');
     }
 
     async function validateAndUpdateFromImage() {
@@ -1628,18 +1653,26 @@
       }
 
       const finalDayDate = detectedDayDate || fallbackDate;
+      const seenDraftKeys = new Set();
       const assembled = [];
       let orderCounter = 1;
 
       for (const imgList of perImageDraws) {
         for (const item of imgList) {
+          const candidate = {
+            date: finalDayDate,
+            label: item.label || `Tirage #${orderCounter}`,
+            gagnants: item.gagnants.slice(0, 5),
+            machine: normalizeMachineArray(item.machine)
+          };
+          const k = drawLogicalKey(candidate);
+          if (seenDraftKeys.has(k)) continue;
+          seenDraftKeys.add(k);
+
           assembled.push({
             tempId: `draft_${Date.now()}_${orderCounter}`,
             orderIndex: orderCounter++,
-            date: finalDayDate,
-            label: item.label || `Tirage #${orderCounter - 1}`,
-            gagnants: item.gagnants.slice(0, 5),
-            machine: item.machine && item.machine.length === 5 ? item.machine : [...EMPTY_MACHINE]
+            ...candidate
           });
         }
       }
@@ -1669,7 +1702,7 @@
         .filter(d => d.date === date)
         .reduce((m, d) => Math.max(m, Number(d.slot || 0)), 0);
 
-      const newDraw = { id: 'draw_' + Date.now(), date, slot: sameDayMaxSlot + 1, label, gagnants, machine };
+      const newDraw = normalizeDrawRecord({ id: 'draw_' + Date.now(), date, slot: sameDayMaxSlot + 1, label, gagnants, machine });
       const existingKeys = new Set(state.draws.map(normalizeDrawKey));
       if (existingKeys.has(normalizeDrawKey(newDraw))) {
         return showToast(`Doublon confirmé : même tirage déjà enregistré sur ${date}.`, true);
@@ -1683,7 +1716,7 @@
         });
       } catch (_) {}
 
-      state.draws = sortDrawsAsc([...state.draws, newDraw]);
+      state.draws = dedupeAndSortDraws([...state.draws, newDraw]);
       localStorage.setItem('lotopro_full_cache', JSON.stringify({
         draws: state.draws,
         schemas: state.schemas,
@@ -1951,7 +1984,7 @@
         });
       } catch (_) {}
 
-      state.draws = state.draws.filter(d => String(d.id) !== String(id));
+      state.draws = dedupeAndSortDraws(state.draws.filter(d => String(d.id) !== String(id)));
       localStorage.setItem('lotopro_full_cache', JSON.stringify({
         draws: state.draws,
         schemas: state.schemas,
@@ -1967,11 +2000,12 @@
 
     function renderAdminDraws() {
       const el = document.getElementById('adminDrawsList');
-      if (!state.draws.length) {
+      const cleanDraws = sortDrawsDesc(state.draws);
+      if (!cleanDraws.length) {
         el.innerHTML = '<div class="muted">Aucun tirage enregistré.</div>';
         return;
       }
-      el.innerHTML = sortDrawsDesc(state.draws).map(d => `
+      el.innerHTML = cleanDraws.map(d => `
         <div class="history-item">
           <div class="history-head">
             <div>
