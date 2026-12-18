@@ -20,6 +20,7 @@ const GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim(
 const DATA_DIR = path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'lotopro_db.json');
 const TWO_SUR_FILE = path.join(DATA_DIR, 'two_sur_patterns.json');
+const TWO_SUR_SCHEMA_VERSION = 2;
 const SCAN_LAGS = [1, 2, 3, 4, 5, 7, 10];
 
 app.use(express.json({ limit: '15mb' }));
@@ -672,13 +673,22 @@ function scanAllPatterns(chron) {
   };
 }
 
-// --- RECHERCHE INVERSÉE TWO SÛR (10 TIRAGES PRÉCÉDENTS) + DÉTAILS CLIQUABLES ---
+// --- TWO SÛR DÉJÀ JOUÉS & PLANS À VENIR (GAGNANTS + MACHINE, J-10 À J-1) ---
+function drawContainsWithSource(draw, num, source) {
+  if (!draw) return false;
+  if (source === 'Machine') {
+    return cleanFiveNums(draw.machine).includes(num);
+  }
+  return cleanFiveNums(draw.gagnants).includes(num);
+}
+
 function buildTwoSurPatternsAndPlans(chron, minPairCount = 2, lookback = 10) {
   const n = chron.length;
   const pairIndices = new Map();
 
+  // 1) Repérer tous les Two sûr sortis dans GAGNANTS
   for (let i = 0; i < n; i++) {
-    const g = [...new Set((chron[i].gagnants || []).slice(0, 5))].sort((a, b) => a - b);
+    const g = [...new Set(cleanFiveNums(chron[i].gagnants))].sort((a, b) => a - b);
     for (let a = 0; a < g.length; a++) {
       for (let b = a + 1; b < g.length; b++) {
         const key = `${pad2(g[a])}-${pad2(g[b])}`;
@@ -688,128 +698,232 @@ function buildTwoSurPatternsAndPlans(chron, minPairCount = 2, lookback = 10) {
     }
   }
 
+  const playedPairs = [];
   const patterns = [];
+  const activeMap = new Map();
 
   for (const [pairKey, idxs] of pairIndices.entries()) {
     if (idxs.length < minPairCount) continue;
+
+    // Liste complète des sorties exactes (dates, jeu, gagnants, machine)
+    const dates = idxs
+      .map(idx => ({
+        date: chron[idx].date,
+        slot: chron[idx].slot || 0,
+        label: chron[idx].label || 'Tirage',
+        gagnants: cleanFiveNums(chron[idx].gagnants),
+        machine: cleanFiveNums(chron[idx].machine)
+      }))
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.slot - a.slot);
+
+    playedPairs.push({
+      pair: pairKey,
+      count: idxs.length,
+      lastDate: dates[0] ? dates[0].date : '',
+      lastLabel: dates[0] ? dates[0].label : '',
+      dates
+    });
+
+    // 2) Analyse inversée J-1 à J-10 en comptabilisant GAGNANTS ET MACHINE
     const validIdxs = idxs.filter(idx => idx >= 1);
     if (validIdxs.length < minPairCount) continue;
 
-    const lagHits = new Map();
+    const lagSourceHits = new Map();
     for (const idx of validIdxs) {
-      for (let lag = 1; lag <= Math.min(lookback, idx); lag++) {
-        const prev = new Set((chron[idx - lag].gagnants || []).slice(0, 5));
-        for (const num of prev) {
-          const lk = `${lag}__${num}`;
-          lagHits.set(lk, (lagHits.get(lk) || 0) + 1);
+      const maxLag = Math.min(lookback, idx);
+      for (let lag = 1; lag <= maxLag; lag++) {
+        const prevDraw = chron[idx - lag];
+        const prevGag = new Set(cleanFiveNums(prevDraw.gagnants));
+        const prevMac = new Set(cleanFiveNums(prevDraw.machine));
+
+        for (const num of prevGag) {
+          const k = `${lag}__${num}__Gagnant`;
+          lagSourceHits.set(k, (lagSourceHits.get(k) || 0) + 1);
+        }
+        for (const num of prevMac) {
+          const k = `${lag}__${num}__Machine`;
+          lagSourceHits.set(k, (lagSourceHits.get(k) || 0) + 1);
         }
       }
     }
 
-    const repeatedSequence = [];
-    for (const [lk, count] of lagHits.entries()) {
+    // Pions déclencheurs répétés (vus >= 2 fois et >= 50 %)
+    const allRepeatedTriggers = [];
+    for (const [k, count] of lagSourceHits.entries()) {
       if (count < 2) continue;
-      const [lagStr, numStr] = lk.split('__');
       const ratePercent = Math.round((count / validIdxs.length) * 100);
       if (ratePercent < 50) continue;
-      repeatedSequence.push({
+      const [lagStr, numStr, source] = k.split('__');
+      allRepeatedTriggers.push({
         lag: Number(lagStr),
         num: Number(numStr),
+        source,
         count,
-        ratePercent
+        total: validIdxs.length,
+        ratePercent,
+        wilsonPercent: wilsonScorePercent(count, validIdxs.length)
       });
     }
-    repeatedSequence.sort((a, b) => b.lag - a.lag || a.num - b.num);
 
-    for (const [lk, count] of lagHits.entries()) {
-      if (count < 2) continue;
-      const [lagStr, numStr] = lk.split('__');
-      const lag = Number(lagStr);
-      const trigger = Number(numStr);
-      const ratePercent = Math.round((count / validIdxs.length) * 100);
-      if (ratePercent < 50) continue;
+    if (!allRepeatedTriggers.length) continue;
 
-      const occurrences = validIdxs.map(idx => {
-        const pairDraw = chron[idx];
-        const trigIdx = idx - lag;
-        const trigDraw = trigIdx >= 0 ? chron[trigIdx] : null;
+    // Garder les pions les plus forts en ordre chronologique (J-10 -> J-1)
+    const bestTriggers = [...allRepeatedTriggers]
+      .sort((a, b) => b.wilsonPercent - a.wilsonPercent || b.count - a.count || a.lag - b.lag)
+      .slice(0, 6)
+      .sort((a, b) => b.lag - a.lag || (a.source === 'Gagnant' ? -1 : 1) || a.num - b.num);
+
+    const bestWilson = Math.max(...bestTriggers.map(t => t.wilsonPercent));
+    const bestRate = Math.max(...bestTriggers.map(t => t.ratePercent));
+    const bestCount = Math.max(...bestTriggers.map(t => t.count));
+
+    patterns.push({
+      id: `pat_${pairKey}`,
+      pair: pairKey,
+      pairOccurrences: validIdxs.length,
+      repeatCount: bestCount,
+      ratePercent: bestRate,
+      wilsonPercent: bestWilson,
+      triggers: bestTriggers,
+      dates
+    });
+
+    // 3) Vérifier si le plan est ACTIF en ce moment (nettoyage auto des plans cassés/expirés)
+    const maxTriggerLag = Math.max(...bestTriggers.map(t => t.lag));
+    const maxTargetIdx = n + maxTriggerLag - 1;
+
+    for (let targetIdx = n; targetIdx <= maxTargetIdx; targetIdx++) {
+      let matchedCount = 0;
+      let missedCount = 0;
+      let waitingCount = 0;
+
+      const triggerChecks = bestTriggers.map(t => {
+        const checkIdx = targetIdx - t.lag;
+        if (checkIdx < 0) {
+          missedCount++;
+          return {
+            lag: t.lag,
+            num: t.num,
+            source: t.source,
+            count: t.count,
+            total: t.total,
+            ratePercent: t.ratePercent,
+            status: 'rate',
+            drawDate: null,
+            drawLabel: null
+          };
+        }
+        if (checkIdx < n) {
+          const d = chron[checkIdx];
+          const hit = drawContainsWithSource(d, t.num, t.source);
+          if (hit) {
+            matchedCount++;
+            return {
+              lag: t.lag,
+              num: t.num,
+              source: t.source,
+              count: t.count,
+              total: t.total,
+              ratePercent: t.ratePercent,
+              status: 'joue',
+              drawDate: d.date,
+              drawLabel: d.label
+            };
+          }
+          missedCount++;
+          return {
+            lag: t.lag,
+            num: t.num,
+            source: t.source,
+            count: t.count,
+            total: t.total,
+            ratePercent: t.ratePercent,
+            status: 'rate',
+            drawDate: d.date,
+            drawLabel: d.label
+          };
+        }
+        waitingCount++;
         return {
-          pairDate: pairDraw.date,
-          pairLabel: pairDraw.label,
-          pairGagnants: pairDraw.gagnants,
-          triggerMatched: Boolean(trigDraw && (trigDraw.gagnants || []).includes(trigger)),
-          triggerDate: trigDraw ? trigDraw.date : null,
-          triggerLabel: trigDraw ? trigDraw.label : null,
-          triggerGagnants: trigDraw ? trigDraw.gagnants : null
+          lag: t.lag,
+          num: t.num,
+          source: t.source,
+          count: t.count,
+          total: t.total,
+          ratePercent: t.ratePercent,
+          status: 'attente',
+          drawsUntilTrigger: checkIdx - n,
+          drawDate: null,
+          drawLabel: null
         };
       });
 
-      patterns.push({
-        id: `p_${pairKey}_L${lag}_T${pad2(trigger)}`,
-        pair: pairKey,
-        trigger,
-        lag,
-        repeatCount: count,
-        pairOccurrences: validIdxs.length,
-        ratePercent,
-        wilsonPercent: wilsonScorePercent(count, validIdxs.length),
-        repeatedSequence: repeatedSequence.slice(0, 12),
-        occurrences
-      });
-    }
-  }
+      // Supprimer tout plan dont un pion attendu n'est pas sorti, ou dont aucun pion n'a encore joué
+      if (missedCount > 0 || matchedCount === 0) continue;
 
-  patterns.sort((a, b) => b.wilsonPercent - a.wilsonPercent || b.repeatCount - a.repeatCount || a.lag - b.lag);
+      const drawsLeft = targetIdx - n;
+      const allTriggersMatched = matchedCount === bestTriggers.length && waitingCount === 0;
+      const status = allTriggersMatched && drawsLeft === 0
+        ? 'alerte_jour_j'
+        : drawsLeft === 0
+          ? 'jour_j'
+          : drawsLeft === 1
+            ? 'veille'
+            : 'en_cours';
 
-  const activeMap = new Map();
-  for (const pat of patterns.slice(0, 250)) {
-    const minIdx = Math.max(0, n - pat.lag);
-    for (let i = minIdx; i < n; i++) {
-      if ((chron[i].gagnants || []).slice(0, 5).includes(pat.trigger)) {
-        const targetIdx = i + pat.lag;
-        const drawsLeft = targetIdx - n;
-        if (drawsLeft < 0) continue;
-
-        const key = `${pat.pair}__${targetIdx}`;
-        const prev = activeMap.get(key);
-        if (!prev || pat.wilsonPercent > prev.wilsonPercent) {
-          activeMap.set(key, {
-            pair: pat.pair,
-            trigger: pat.trigger,
-            lag: pat.lag,
-            triggerDate: chron[i].date,
-            triggerLabel: chron[i].label,
-            drawsLeft,
-            status: drawsLeft === 0 ? 'jour_j' : drawsLeft === 1 ? 'veille' : 'en_cours',
-            repeatCount: pat.repeatCount,
-            pairOccurrences: pat.pairOccurrences,
-            ratePercent: pat.ratePercent,
-            wilsonPercent: pat.wilsonPercent,
-            repeatedSequence: pat.repeatedSequence,
-            occurrences: pat.occurrences
-          });
-        }
+      const key = `${pairKey}__${targetIdx}`;
+      const existing = activeMap.get(key);
+      if (!existing || matchedCount > existing.matchedCount || bestWilson > existing.wilsonPercent) {
+        activeMap.set(key, {
+          pair: pairKey,
+          pairOccurrences: idxs.length,
+          drawsLeft,
+          status,
+          allTriggersMatched,
+          matchedCount,
+          waitingCount,
+          totalTriggers: bestTriggers.length,
+          ratePercent: bestRate,
+          wilsonPercent: bestWilson,
+          triggersStatus: triggerChecks,
+          dates
+        });
       }
     }
   }
 
+  playedPairs.sort((a, b) => b.count - a.count || String(b.lastDate).localeCompare(String(a.lastDate)));
+  patterns.sort((a, b) => b.wilsonPercent - a.wilsonPercent || b.pairOccurrences - a.pairOccurrences);
+
   const activePlans = Array.from(activeMap.values())
-    .sort((a, b) => a.drawsLeft - b.drawsLeft || b.wilsonPercent - a.wilsonPercent)
-    .slice(0, 25);
+    .sort((a, b) => {
+      const aAlert = a.allTriggersMatched && a.drawsLeft === 0 ? 1 : 0;
+      const bAlert = b.allTriggersMatched && b.drawsLeft === 0 ? 1 : 0;
+      if (bAlert !== aAlert) return bAlert - aAlert;
+      if (a.drawsLeft !== b.drawsLeft) return a.drawsLeft - b.drawsLeft;
+      const aProg = a.matchedCount / Math.max(1, a.totalTriggers);
+      const bProg = b.matchedCount / Math.max(1, b.totalTriggers);
+      if (bProg !== aProg) return bProg - aProg;
+      return b.wilsonPercent - a.wilsonPercent;
+    })
+    .slice(0, 40);
 
   return {
+    schemaVersion: TWO_SUR_SCHEMA_VERSION,
     updatedAt: new Date().toISOString(),
+    minPairCount,
     totalDraws: n,
+    totalPlayedPairs: playedPairs.length,
     totalPatterns: patterns.length,
-    patterns: patterns.slice(0, 150),
+    playedPairs: playedPairs.slice(0, 200),
     activePlans
   };
 }
 
-async function refreshAndPersistTwoSurPatterns() {
+async function refreshAndPersistTwoSurPatterns(minPairCount = 2) {
   const full = await getFullState();
   const chron = sortDrawsChronologically(full.draws);
-  const payload = buildTwoSurPatternsAndPlans(chron, 2, 10);
+  const payload = buildTwoSurPatternsAndPlans(chron, minPairCount, 10);
 
   ensureLocalDb();
   fs.writeFileSync(TWO_SUR_FILE, JSON.stringify(payload, null, 2), 'utf8');
@@ -861,7 +975,7 @@ const AGENT_TOOLS = [
   },
   {
     name: 'get_two_sur_active_plans',
-    description: 'Retourne les schémas Two sûr en cours (recherche inversée sur les 10 tirages précédents), avec indication Jour J / Veille / tirages restants.',
+    description: 'Retourne les schémas Two sûr déjà joués (2+ fois) et les plans actifs en cours (avec pions déclencheurs Gagnant et Machine entre J-1 et J-10 et statut Alerte Jour J).',
     parameters: { type: 'OBJECT', properties: {} }
   },
   {
@@ -969,6 +1083,7 @@ async function executeAgentTool(name, args = {}, cachedState) {
   if (name === 'get_two_sur_active_plans') {
     const res = buildTwoSurPatternsAndPlans(chron, 2, 10);
     return {
+      totalPlayedPairs: res.totalPlayedPairs,
       totalPatterns: res.totalPatterns,
       activePlans: res.activePlans.slice(0, 12)
     };
@@ -1285,6 +1400,7 @@ app.get('/api/agent-report', requireAdminPin, async (req, res) => {
 
 app.get('/api/two-sur-patterns', requireAdminPin, async (req, res) => {
   try {
+    const minPairCount = Number(req.query.minCount) === 3 ? 3 : 2;
     let payload = null;
     if (dbMode === 'mongodb') {
       const doc = await SettingModel.findOne({ key: 'twoSurPatterns' }).lean();
@@ -1292,7 +1408,16 @@ app.get('/api/two-sur-patterns', requireAdminPin, async (req, res) => {
     } else if (fs.existsSync(TWO_SUR_FILE)) {
       payload = JSON.parse(fs.readFileSync(TWO_SUR_FILE, 'utf8'));
     }
-    if (!payload) payload = await refreshAndPersistTwoSurPatterns();
+
+    if (
+      !payload ||
+      payload.schemaVersion !== TWO_SUR_SCHEMA_VERSION ||
+      !Array.isArray(payload.playedPairs) ||
+      payload.minPairCount !== minPairCount
+    ) {
+      payload = await refreshAndPersistTwoSurPatterns(minPairCount);
+    }
+
     res.json({ ok: true, ...payload });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
@@ -1301,7 +1426,8 @@ app.get('/api/two-sur-patterns', requireAdminPin, async (req, res) => {
 
 app.post('/api/two-sur-patterns/refresh', requireAdminPin, async (req, res) => {
   try {
-    const payload = await refreshAndPersistTwoSurPatterns();
+    const minPairCount = Number(req.body && req.body.minCount) === 3 ? 3 : 2;
+    const payload = await refreshAndPersistTwoSurPatterns(minPairCount);
     res.json({ ok: true, ...payload });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
@@ -1384,7 +1510,8 @@ app.post('/api/draws', requireAdminPin, async (req, res) => {
         writeLocalDb(current);
       }
 
-      refreshAndPersistTwoSurPatterns().catch(() => {});
+      // Mise à jour synchrone pour supprimer immédiatement les plans expirés ou cassés
+      await refreshAndPersistTwoSurPatterns(2).catch(() => {});
 
       if (GEMINI_API_KEY) {
         runAutoAgentAfterNewDraws(toAdd).catch(() => {});
@@ -1418,7 +1545,7 @@ app.delete('/api/draws/:id', requireAdminPin, async (req, res) => {
       writeLocalDb(local);
     }
 
-    refreshAndPersistTwoSurPatterns().catch(() => {});
+    await refreshAndPersistTwoSurPatterns(2).catch(() => {});
 
     const updated = await getFullState();
     res.json({ ok: true, draws: updated.draws });
