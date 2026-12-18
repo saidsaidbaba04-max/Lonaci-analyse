@@ -2,1794 +2,273 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="LotoPro 5/90" />
+  <meta name="theme-color" content="#070e18" />
   <title>LotoPro 5/90</title>
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
-    :root {
-      --bg: #070e18;
-      --card: #0e1826;
-      --card-2: #142236;
-      --border: #20344f;
-      --text: #f1f5f9;
-      --muted: #8fa3bc;
-      --green: #10b981;
-      --green-soft: rgba(16, 185, 129, 0.14);
-      --amber: #f59e0b;
-      --blue: #38bdf8;
-      --blue-soft: rgba(56, 189, 248, 0.14);
-      --red: #ef4444;
-    }
-
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
-    body {
+    html, body {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: hidden;
+      overscroll-behavior: none;
+      -webkit-text-size-adjust: 100%;
+      touch-action: manipulation;
+      background: #070e18;
+      color: #e8f1fb;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      padding-bottom: 56px;
       line-height: 1.45;
     }
 
-    .wrap { max-width: 960px; margin: 0 auto; padding: 16px 14px; }
-
-    .top-header, .card, .alert-card, .prono-banner, .gemini-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 16px;
-      margin-bottom: 14px;
+    body {
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: calc(56px + env(safe-area-inset-bottom));
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
     }
 
-    .alert-card {
-      background: linear-gradient(135deg, rgba(245, 158, 11, 0.16), rgba(56, 189, 248, 0.10));
-      border-color: rgba(245, 158, 11, 0.55);
-    }
-
-    .gemini-card {
-      background: linear-gradient(135deg, rgba(56, 189, 248, 0.14), rgba(16, 185, 129, 0.08));
-      border-color: rgba(56, 189, 248, 0.65);
-    }
-
-    .prono-banner {
-      background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(56, 189, 248, 0.10));
-      border-color: rgba(16, 185, 129, 0.45);
-    }
-
-    .brand-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-
-    .brand-left { display: flex; align-items: center; gap: 12px; }
-
-    .badge-590 {
-      background: linear-gradient(135deg, var(--green), #059669);
-      color: #04130d;
-      font-weight: 900;
-      font-size: 15px;
-      padding: 10px 12px;
-      border-radius: 12px;
-    }
-
-    .brand-title { font-size: 19px; font-weight: 800; }
-    .brand-sub, .muted { font-size: 13px; color: var(--muted); }
-
-    .status-pill {
-      font-size: 12px;
-      font-weight: 700;
-      padding: 6px 11px;
-      border-radius: 999px;
-      background: var(--green-soft);
-      color: #6ee7b7;
-      border: 1px solid rgba(16, 185, 129, 0.4);
-    }
-
-    .tool-badge {
-      display: inline-block;
-      font-size: 11px;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 999px;
-      background: var(--blue-soft);
-      color: #7dd3fc;
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      margin: 4px 4px 0 0;
-    }
-
-    .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .sub-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 10px; }
-
-    .mode-btn, .sub-tab {
-      padding: 13px 10px;
-      border-radius: 13px;
-      border: 1px solid var(--border);
-      background: var(--card-2);
-      color: var(--text);
-      font-size: 14px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-
-    .mode-btn.visitor.active { background: var(--green); color: #04130d; border-color: var(--green); }
-    .mode-btn.admin.active { background: var(--amber); color: #191002; border-color: var(--amber); }
-    .sub-tab.active { background: var(--blue); color: #05131e; border-color: var(--blue); }
-
-    .kicker {
-      font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 0.6px;
-      text-transform: uppercase;
-      color: var(--amber);
-      margin-bottom: 4px;
-    }
-
-    .kicker.blue { color: var(--blue); }
-
-    .card-title { font-size: 17px; font-weight: 800; margin-bottom: 10px; }
-
-    .prono-line, .draw-sheet, .history-item, .insight-box, .draft-row {
-      background: var(--card-2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 11px 12px;
-      margin-top: 8px;
-    }
-
-    .draft-row { background: rgba(7, 14, 24, 0.65); }
-
-    .batch-date-bar {
-      display: flex;
-      align-items: flex-end;
-      gap: 10px;
-      flex-wrap: wrap;
-      background: rgba(56, 189, 248, 0.08);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      border-radius: 12px;
-      padding: 10px 12px;
-      margin-top: 10px;
-    }
-
-    .batch-date-bar > div { flex: 1 1 180px; }
-
-    .prono-value { font-size: 16px; font-weight: 800; color: #6ee7b7; }
-    .line-gagnants { font-size: 14px; font-weight: 800; color: #34d399; margin-bottom: 3px; }
-    .line-machine { font-size: 13px; font-weight: 700; color: #60a5fa; }
-
-    .day-heading {
-      font-size: 14px;
-      font-weight: 800;
-      margin: 14px 0 8px;
-      padding-bottom: 4px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .balls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-
-    .ball {
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 800;
-      font-size: 13px;
-      background: var(--green-soft);
-      color: #6ee7b7;
-      border: 1px solid rgba(16, 185, 129, 0.5);
-    }
-
-    .ranked-ball-item {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: rgba(7, 14, 24, 0.72);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 4px 11px 4px 4px;
-      font-size: 13px;
-      font-weight: 800;
-    }
-
-    .ranked-count { color: #6ee7b7; }
-    .history-head, .draft-row-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-
-    .chat-box {
-      max-height: 400px;
-      overflow-y: auto;
-      background: rgba(7, 14, 24, 0.75);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px;
-      margin-top: 10px;
+    .container {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 16px 14px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 14px;
     }
 
-    .chat-msg {
-      padding: 10px 12px;
-      border-radius: 12px;
-      font-size: 13.5px;
-      max-width: 92%;
+    .card, .alert-card, .gemini-card, .prono-banner, .insight-box, .history-item, .draw-sheet {
+      background: #0d1b2a;
+      border: 1px solid #1e3a5f;
+      border-radius: 16px;
+      padding: 16px;
+      max-width: 100%;
+      overflow-wrap: anywhere;
       word-break: break-word;
     }
 
-    .chat-msg.user {
-      align-self: flex-end;
-      background: rgba(56, 189, 248, 0.18);
-      border: 1px solid rgba(56, 189, 248, 0.45);
+    .gemini-card {
+      background: linear-gradient(180deg, #0c1f30 0%, #091522 100%);
+      border-color: #21618c;
     }
 
-    .chat-msg.model {
-      align-self: flex-start;
-      background: var(--card-2);
-      border: 1px solid var(--border);
-    }
-
-    .chat-msg-role {
-      font-size: 10px;
-      font-weight: 800;
+    .eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
       text-transform: uppercase;
-      letter-spacing: 0.5px;
-      color: var(--muted);
+      color: #38bdf8;
+      margin-bottom: 6px;
+    }
+
+    h1 {
+      font-size: 22px;
+      font-weight: 800;
       margin-bottom: 4px;
     }
 
-    .chat-thumb {
-      max-width: 140px;
-      max-height: 110px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      margin-top: 6px;
-      display: block;
+    h2 {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 8px;
     }
 
-    label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin: 8px 0 4px; }
-
-    input, select, textarea {
-      width: 100%;
-      background: var(--card-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 11px;
-      padding: 10px 12px;
-      font-size: 14px;
-    }
-
-    textarea { min-height: 70px; resize: vertical; }
-
-    .btn {
-      background: var(--green);
-      color: #04130d;
-      border: none;
-      border-radius: 11px;
-      padding: 10px 15px;
+    .muted {
+      color: #94a3b8;
       font-size: 13px;
-      font-weight: 800;
-      cursor: pointer;
+    }
+
+    .status-pill {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: #102a43;
+      border: 1px solid #1e4b73;
+      font-size: 12px;
+      color: #7dd3fc;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
       margin-top: 10px;
     }
 
-    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
-    .btn.amber { background: var(--amber); color: #191002; }
-    .btn.blue { background: var(--blue); color: #05131e; }
-    .btn.danger { background: var(--red); color: #fff; padding: 6px 10px; font-size: 12px; margin-top: 0; }
-    .btn.ghost { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
+    .num-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin-top: 10px;
+    }
 
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #cbd5e1;
+      margin-top: 10px;
+      margin-bottom: 4px;
+    }
 
-    .view-section { display: none; }
-    .view-section.active { display: block; }
+    input, select, textarea {
+      width: 100%;
+      background: #0a1420;
+      color: #f1f5f9;
+      border: 1px solid #24405c;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 16px !important;
+      outline: none;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: #38bdf8;
+    }
+
+    textarea {
+      min-height: 76px;
+      resize: vertical;
+    }
+
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 10px;
+      text-align: center;
+    }
+
+    .btn-primary {
+      background: #38bdf8;
+      color: #06131f;
+    }
+
+    .btn-secondary {
+      background: #13283d;
+      color: #e2e8f0;
+      border: 1px solid #284b6e;
+    }
+
+    .btn-danger {
+      background: #2d1419;
+      color: #fca5a5;
+      border: 1px solid #7f1d1d;
+      padding: 6px 10px;
+      font-size: 12px;
+      width: auto;
+      margin-top: 0;
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .insight-box {
+      background: #0a1724;
+      border-color: #1f3b57;
+      margin-top: 10px;
+      padding: 12px;
+      white-space: pre-line;
+      font-size: 15px;
+      font-weight: 600;
+      color: #e2e8f0;
+    }
+
+    .insight-meta {
+      margin-top: 6px;
+      font-size: 11px;
+      color: #64748b;
+    }
+
+    .chat-log {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 320px;
+      overflow-y: auto;
+      margin-top: 10px;
+      padding: 10px;
+      border-radius: 12px;
+      background: #08121d;
+      border: 1px solid #1b3248;
+    }
+
+    .bubble {
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 14px;
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+    }
+
+    .bubble-user {
+      background: #13314d;
+      border: 1px solid #215380;
+      align-self: flex-end;
+      max-width: 90%;
+    }
+
+    .bubble-ai {
+      background: #0f2030;
+      border: 1px solid #1d3c59;
+      align-self: flex-start;
+      max-width: 94%;
+    }
+
+    .bubble-role {
+      font-size: 10px;
+      font-weight: 700;
+      color: #38bdf8;
+      text-transform: uppercase;
+      margin-bottom: 3px;
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .history-item {
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: #0a1724;
+    }
+
+    .balls {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+
+    .ball {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #143654;
+      border: 1px solid #2b6cb0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: #e0f2fe;
+    }
 
     .toast {
-      position: fixed;
-      top: 14px;
-      right: 14px;
-      z-index: 99;
-      background: var(--card-2);
-      color: var(--text);
-      border: 1px solid var(--green);
-      padding: 10px 14px;
-      border-radius: 11px;
-      font-size: 13px;
-      display: none;
-    }
-  </style>
-</head>
-<body>
-  <div class="wrap">
-    <div class="top-header">
-      <div class="brand-row">
-        <div class="brand-left">
-          <div class="badge-590">5/90</div>
-          <div>
-            <div class="brand-title">LotoPro 5/90</div>
-            <div id="headerSummary" class="brand-sub">Chargement...</div>
-          </div>
-        </div>
-        <span class="status-pill">Gagnants uniquement</span>
-      </div>
-
-      <div class="mode-switch">
-        <button id="btnModeVisitor" class="mode-btn visitor active" onclick="openVisitorView()">Visiteur</button>
-        <button id="btnModeAdmin" class="mode-btn admin" onclick="openAdminView()">Admin</button>
-      </div>
-    </div>
-
-    <!-- VUE VISITEUR -->
-    <main id="viewVisitor" class="view-section active">
-      <div class="prono-banner">
-        <div class="kicker">PRONOSTIC DU JOUR</div>
-        <div id="visitorPronoTitle" class="card-title" style="margin-bottom:4px;">Pronostic Yann jeux 10h</div>
-        <div id="visitorPronoDate" class="muted"></div>
-
-        <div class="prono-line">
-          <div class="muted" style="font-weight:700;">Two sur</div>
-          <div id="visitorTwoSur" class="prono-value">—</div>
-        </div>
-
-        <div class="prono-line">
-          <div class="muted" style="font-weight:700;">Perm</div>
-          <div id="visitorPerm" class="prono-value">—</div>
-        </div>
-
-        <div id="visitorPronoNoteBox" class="prono-line" style="display:none;">
-          <div class="muted" style="font-weight:700;">Note</div>
-          <div id="visitorPronoNote"></div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="kicker">RÉSULTATS TIRAGES</div>
-        <div class="card-title">Résultats des tirages</div>
-
-        <div class="grid-2">
-          <div>
-            <label for="visitorDateSelect">Sélectionner une date</label>
-            <select id="visitorDateSelect" onchange="onVisitorDateChange()">
-              <option value="recent2">2 derniers jours récents</option>
-              <option value="all">Tous les jours disponibles</option>
-            </select>
-          </div>
-          <div>
-            <label for="visitorSearch">Filtrer par jeu ou numéro</label>
-            <input id="visitorSearch" type="text" placeholder="ex. Digital 23h, Cash ou 29..." oninput="renderVisitorHistory()" />
-          </div>
-        </div>
-
-        <div id="visitorHistoryList"></div>
-
-        <div id="visitorMoreWrap" style="margin-top:10px; display:none;">
-          <button class="btn ghost" onclick="expandOlderDays()">Voir les jours plus anciens</button>
-        </div>
-      </div>
-    </main>
-
-    <!-- VUE ADMIN -->
-    <main id="viewAdmin" class="view-section">
-      <div id="pinGateCard" class="card" style="border-color: var(--amber);">
-        <div class="kicker">ACCÈS ADMINISTRATEUR</div>
-        <div class="card-title">Entrez votre code PIN Admin</div>
-        <input id="adminPinInput" type="password" placeholder="Code PIN" />
-        <button class="btn amber" onclick="verifyAdminPin()">Débloquer l'espace Admin</button>
-      </div>
-
-      <div id="adminWorkspace" style="display:none;">
-        <div style="display:flex; justify-content:flex-end; margin-bottom:10px;">
-          <button class="btn ghost" style="margin-top:0;" onclick="lockAdminView()">Verrouiller PIN</button>
-        </div>
-
-        <!-- 1. ANALYSE LOCALE -->
-        <div class="alert-card">
-          <div class="kicker">CALCUL LOCAL — NUMÉROS CHAUDS &amp; SUIVANTS (GAGNANTS)</div>
-          <div class="card-title">Chauds du moment &amp; Top 5 suivants du résultat actuel</div>
-          <div id="autoPatternAlertBody" class="muted">Analyse en cours...</div>
-        </div>
-
-        <!-- 2. AGENT IA AUTONOME (RAPPORT AUTO APRÈS AJOUT + BOUTON MANUEL) -->
-        <div class="gemini-card">
-          <div class="kicker blue">AGENT IA GEMINI — VÉRIFICATION AUTOMATIQUE SUR LA BASE</div>
-          <div class="card-title">Dernier rapport automatique &amp; analyse rapide</div>
-          <div class="muted">
-            Cet agent se déclenche automatiquement dès que tu ajoutes un nouveau tirage. Il utilise de vrais outils sur MongoDB (sans modifier ton calcul local ni le formulaire Visiteur).
-          </div>
-          <div id="autoAgentReportBox" class="insight-box" style="margin-top:10px;">
-            <div class="muted">Aucun rapport automatique pour l'instant. Ajoute un nouveau tirage pour le déclencher.</div>
-          </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
-            <button id="btnActivateGemini" class="btn blue" style="margin-top:0;" onclick="activateGeminiAnalysis()">
-              Lancer une vérification maintenant
-            </button>
-            <button type="button" class="btn ghost" style="margin-top:0;" onclick="refreshAutoAgentReport()">
-              Actualiser le rapport auto
-            </button>
-          </div>
-          <div id="geminiResultBox" class="insight-box" style="display:none; margin-top:10px;"></div>
-        </div>
-
-        <!-- 3. DISCUSSION INTERACTIVE AVEC L'AGENT IA (SCHÉMAS + IMAGES) -->
-        <div class="gemini-card">
-          <div class="kicker blue">DISCUTER AVEC L'AGENT IA — SCHÉMAS &amp; IMAGES</div>
-          <div class="card-title">Montre tes schémas à l'agent</div>
-          <div class="muted">
-            Explique un schéma ou joins une image : l'agent choisit ses outils (recherche, taux de réussite, suivants, sauvegarde de schéma) pour vérifier sur toute ta base avant de te répondre.
-          </div>
-
-          <div id="geminiChatMessages" class="chat-box">
-            <div class="muted">Aucune discussion en cours. Explique un schéma ou joins une image ci-dessous.</div>
-          </div>
-
-          <label for="geminiChatFile">Joindre une image / capture (optionnel)</label>
-          <input id="geminiChatFile" type="file" accept="image/*" onchange="onGeminiChatFileChange()" />
-          <div id="geminiChatFilePreview" style="display:none; margin-top:8px;">
-            <img id="geminiChatThumb" class="chat-thumb" alt="Aperçu" />
-            <button type="button" class="btn danger" style="margin-top:6px;" onclick="clearGeminiChatImage()">Retirer l'image</button>
-          </div>
-
-          <label for="geminiChatInput">Ton message / schéma à analyser</label>
-          <textarea id="geminiChatInput" placeholder="Ex : Vérifie si quand 18 sort, le 79 revient au tirage suivant dans ma base. Si le taux est bon, enregistre ce schéma."></textarea>
-
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button id="btnSendGeminiChat" class="btn blue" onclick="sendGeminiChat()">Envoyer à l'agent</button>
-            <button type="button" class="btn ghost" onclick="clearGeminiChat()">Nouvelle discussion</button>
-          </div>
-        </div>
-
-        <!-- RECHERCHE PAR NUMÉRO (GAGNANTS) -->
-        <div class="card" style="border-color: var(--blue);">
-          <div class="kicker">SUIVI PAR NUMÉRO (GAGNANTS)</div>
-          <div class="card-title">Quels numéros sortent le plus après un numéro ?</div>
-          <label for="searchNumInput">Tape un numéro (1 à 90, ex. 10)</label>
-          <input id="searchNumInput" type="number" min="1" max="90" placeholder="ex. 10" oninput="runNumberFollowerSearch()" />
-          <div id="numberFollowerResults"></div>
-        </div>
-
-        <!-- PRONOSTIC -->
-        <div class="card" style="border-color: var(--green);">
-          <div class="kicker">PUBLICATION VISITEUR</div>
-          <div class="card-title">Publier le pronostic du jour</div>
-          <label for="pronoTitle">Titre du pronostic</label>
-          <input id="pronoTitle" type="text" placeholder="ex. Pronostic Yann jeux 10h" />
-          <div class="grid-2">
-            <div>
-              <label for="pronoDate">Date</label>
-              <input id="pronoDate" type="date" />
-            </div>
-            <div>
-              <label for="pronoSlotLabel">Jeu / Créneau</label>
-              <input id="pronoSlotLabel" type="text" placeholder="ex. Jeu 10h" />
-            </div>
-          </div>
-          <div class="grid-2">
-            <div>
-              <label for="pronoTwoSur">Two sur</label>
-              <input id="pronoTwoSur" type="text" placeholder="ex. 10-40" />
-            </div>
-            <div>
-              <label for="pronoPerm">Perm</label>
-              <input id="pronoPerm" type="text" placeholder="ex. 10-40-20-50" />
-            </div>
-          </div>
-          <label for="pronoNote">Note (optionnel)</label>
-          <textarea id="pronoNote"></textarea>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button class="btn" onclick="publishDailyProno()">Valider et afficher côté Visiteur</button>
-            <button class="btn amber" onclick="applyAnticipationToProno()">Appliquer les numéros chauds (local)</button>
-          </div>
-        </div>
-
-        <!-- MISE À JOUR DES RÉSULTATS -->
-        <div class="card" style="border-color: var(--blue);">
-          <div class="kicker">MISE À JOUR DES RÉSULTATS</div>
-          <div class="card-title">Copier-coller, Image ou Manuel puis valider</div>
-
-          <div class="sub-tabs">
-            <button id="tabUpdatePaste" class="sub-tab active" onclick="switchUpdateTab('paste')">Option Copier-Coller</button>
-            <button id="tabUpdateImage" class="sub-tab" onclick="switchUpdateTab('image')">Option Image</button>
-            <button id="tabUpdateManual" class="sub-tab" onclick="switchUpdateTab('manual')">Option Manuel</button>
-          </div>
-
-          <div id="panelUpdatePaste">
-            <label for="pasteDefaultDate">Date par défaut pour tout le collage</label>
-            <input id="pasteDefaultDate" type="date" />
-            <label for="pasteSourceIndex">Numéro de bloc / image (la 2e image/bloc est la suite de la 1re)</label>
-            <select id="pasteSourceIndex">
-              <option value="1">Bloc / Image 1</option>
-              <option value="2">Bloc / Image 2 (suite de l'image 1)</option>
-              <option value="3">Bloc / Image 3 (suite de l'image 2)</option>
-              <option value="4">Bloc / Image 4 (suite de l'image 3)</option>
-            </select>
-            <label for="pasteRawText">Collez ici les tirages (jeux, gagnants, machine)</label>
-            <textarea id="pasteRawText" style="min-height:130px;" placeholder="Jeudi 17/12 — Digital Reveil 7h&#10;Gagnants : 30 - 43 - 59 - 86 - 70&#10;Machine : 38 - 62 - 89 - 76 - 50"></textarea>
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button class="btn blue" onclick="parsePastedTextToDraft()">Analyser le copier-coller &amp; préparer l'aperçu</button>
-              <button class="btn ghost" onclick="document.getElementById('pasteRawText').value = ''">Vider le texte</button>
-            </div>
-            <div id="pasteStatus" class="muted" style="margin-top:8px;"></div>
-            <div id="pastePreview"></div>
-          </div>
-
-          <div id="panelUpdateImage" style="display:none;">
-            <label for="updateImgFiles">Captures de la liste qui défile (la 2e image est la suite de la 1re ; chaque image est lue de bas en haut)</label>
-            <input id="updateImgFiles" type="file" accept="image/*" multiple />
-            <label for="updateImgDate">Date commune appliquée aux captures (modifiable dans l'aperçu)</label>
-            <input id="updateImgDate" type="date" />
-            <button class="btn blue" onclick="validateAndUpdateFromImage()">Extraire &amp; préparer l'aperçu modifiable</button>
-            <div id="updateImgStatus" class="muted" style="margin-top:8px;"></div>
-            <div id="updateImgPreview"></div>
-          </div>
-
-          <div id="panelUpdateManual" style="display:none;">
-            <div class="grid-2">
-              <div>
-                <label for="drawDate">Date</label>
-                <input id="drawDate" type="date" />
-              </div>
-              <div>
-                <label for="drawLabel">Nom du tirage</label>
-                <input id="drawLabel" type="text" placeholder="ex. Digital 23h" />
-              </div>
-            </div>
-            <div class="grid-2">
-              <div>
-                <label for="drawGagnants">5 Gagnants</label>
-                <input id="drawGagnants" type="text" placeholder="ex. 29 - 31 - 86 - 27 - 30" />
-              </div>
-              <div>
-                <label for="drawMachine">5 Machine (optionnel)</label>
-                <input id="drawMachine" type="text" placeholder="ex. 76 - 87 - 38 - 6 - 79" />
-              </div>
-            </div>
-            <button class="btn" onclick="addAdminDraw()">Valider &amp; mettre à jour les résultats</button>
-          </div>
-        </div>
-
-        <!-- BASE DES RÉSULTATS -->
-        <div class="card">
-          <div class="kicker">BASE DES RÉSULTATS</div>
-          <div class="card-title">Gérer ou supprimer des tirages</div>
-          <div id="adminDrawsList"></div>
-        </div>
-      </div>
-    </main>
-  </div>
-
-  <div id="toast" class="toast"></div>
-
-  <script>
-    const EMPTY_MACHINE = [0, 0, 0, 0, 0];
-
-    const state = {
-      draws: [],
-      dailyProno: {
-        title: 'Pronostic Yann jeux 10h',
-        date: new Date().toISOString().slice(0, 10),
-        slotLabel: 'Jeu 10h',
-        twoSur: '10-40',
-        perm: '10-40-20-50',
-        note: ''
-      },
-      lastAgentReport: null,
-      pin: localStorage.getItem('lotopro_admin_pin') || '',
-      isAdmin: false,
-      visitorDaysLimit: 2,
-      anticipatedNumbers: [],
-      geminiChatHistory: [],
-      geminiChatImage: null,
-      pendingDraftDraws: [],
-      batchDate: new Date().toISOString().slice(0, 10),
-      activeDraftTarget: 'paste'
-    };
-
-    const MONTHS_FR = {
-      janvier: '01', fevrier: '02', 'février': '02', mars: '03', avril: '04',
-      mai: '05', juin: '06', juillet: '07', aout: '08', 'août': '08',
-      septembre: '09', octobre: '10', novembre: '11', decembre: '12', 'décembre': '12'
-    };
-
-    function escapeHtml(str) {
-      return String(str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    function showToast(msg, isError = false) {
-      const el = document.getElementById('toast');
-      el.textContent = msg;
-      el.style.borderColor = isError ? 'var(--red)' : 'var(--green)';
-      el.style.display = 'block';
-      clearTimeout(window._toastT);
-      window._toastT = setTimeout(() => { el.style.display = 'none'; }, 3200);
-    }
-
-    function renderToolBadges(tools) {
-      if (!Array.isArray(tools) || !tools.length) return '';
-      return `<div style="margin-top:6px;">${tools.map(t => `<span class="tool-badge">Outil : ${escapeHtml(t)}</span>`).join('')}</div>`;
-    }
-
-    function renderAutoAgentReport() {
-      const box = document.getElementById('autoAgentReportBox');
-      if (!box) return;
-      const rep = state.lastAgentReport;
-      if (!rep) {
-        box.innerHTML = '<div class="muted">Aucun rapport automatique pour l\'instant. Ajoute un nouveau tirage pour le déclencher.</div>';
-        return;
-      }
-      if (rep.error) {
-        box.innerHTML = `<div style="color:var(--red); font-weight:700;">Dernière erreur agent auto : ${escapeHtml(rep.error)}</div>`;
-        return;
-      }
-      box.innerHTML = `
-        <div class="kicker blue">DERNIER RAPPORT AUTO • ${escapeHtml(rep.triggeredBy || '')}</div>
-        <div style="margin-top:6px; font-size:13.5px;">${escapeHtml(rep.reply || '').replace(/\n/g, '<br>')}</div>
-        ${renderToolBadges(rep.toolsUsed)}
-        <div class="muted" style="font-size:11px; margin-top:6px;">Généré le : ${escapeHtml(rep.createdAt ? new Date(rep.createdAt).toLocaleString('fr-FR') : '')}</div>
-      `;
-    }
-
-    async function refreshAutoAgentReport() {
-      if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
-      try {
-        const res = await fetch('/api/agent-report', { headers: adminHeaders() });
-        const data = await res.json().catch(() => ({}));
-        if (res.ok && data.ok) {
-          state.lastAgentReport = data.lastAgentReport;
-          renderAutoAgentReport();
-          showToast('Rapport agent actualisé.');
-        }
-      } catch (err) {
-        showToast('Erreur réseau : ' + err.message, true);
-      }
-    }
-
-    function normalizeMachineArray(m) {
-      if (!Array.isArray(m) || m.length < 5) return [...EMPTY_MACHINE];
-      return m.slice(0, 5).map(n => {
-        const val = Number(n);
-        return Number.isFinite(val) && val >= 0 && val <= 90 ? val : 0;
-      });
-    }
-
-    function normalizeDrawRecord(d, fallbackId = '') {
-      return {
-        id: d.id || d._id || fallbackId || ('draw_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)),
-        date: String(d.date || '').trim(),
-        slot: Number(d.slot || 0),
-        label: String(d.label || '').trim(),
-        gagnants: (d.gagnants || []).slice(0, 5).map(Number),
-        machine: normalizeMachineArray(d.machine)
-      };
-    }
-
-    function drawLogicalKey(d) {
-      const dt = String(d.date || '').trim();
-      const lbl = String(d.label || '').trim().toLowerCase();
-      const gag = (d.gagnants || []).slice(0, 5).map(Number).join('-');
-      return `${dt}__${lbl}__${gag}`;
-    }
-
-    function normalizeDrawKey(d) {
-      return drawLogicalKey(d);
-    }
-
-    function dedupePreserveOrder(list) {
-      const map = new Map();
-      for (const raw of (list || [])) {
-        const norm = normalizeDrawRecord(raw);
-        if (!norm.date || norm.gagnants.length !== 5) continue;
-        const key = drawLogicalKey(norm);
-        const existing = map.get(key);
-        if (!existing) {
-          map.set(key, norm);
-        } else {
-          const existingHasMachine = (existing.machine || []).some(n => Number(n) > 0);
-          const normHasMachine = (norm.machine || []).some(n => Number(n) > 0);
-          if (!existingHasMachine && normHasMachine) {
-            map.set(key, { ...norm, id: existing.id });
-          }
-        }
-      }
-      return Array.from(map.values());
-    }
-
-    function getChronologicalDraws(list) {
-      const unique = dedupePreserveOrder(list);
-      const withPos = unique.map((d, idx) => ({ d, idx }));
-      withPos.sort((a, b) => {
-        if (a.d.date !== b.d.date) return String(a.d.date).localeCompare(String(b.d.date));
-        const sa = Number(a.d.slot || 0);
-        const sb = Number(b.d.slot || 0);
-        if (sa > 0 && sb > 0 && sa !== sb) return sa - sb;
-        return a.idx - b.idx;
-      });
-      return withPos.map(x => x.d);
-    }
-
-    function getLatestFirstDraws(list) {
-      const chron = getChronologicalDraws(list);
-      const byDate = new Map();
-      for (const d of chron) {
-        if (!byDate.has(d.date)) byDate.set(d.date, []);
-        byDate.get(d.date).push(d);
-      }
-      const sortedDatesDesc = Array.from(byDate.keys()).sort((a, b) => String(b).localeCompare(String(a)));
-      const out = [];
-      for (const dt of sortedDatesDesc) {
-        const dayDrawsDesc = [...byDate.get(dt)].reverse();
-        out.push(...dayDrawsDesc);
-      }
-      return out;
-    }
-
-    function formatNumsDash(nums) {
-      return normalizeMachineArray(nums).map(n => String(n).padStart(2, '0')).join(' - ');
-    }
-
-    function formatFrenchDayHeading(isoDate) {
-      const parts = String(isoDate || '').split('-').map(Number);
-      if (parts.length === 3 && !parts.some(isNaN)) {
-        const dt = new Date(parts[0], parts[1] - 1, parts[2]);
-        const days = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
-        return `${days[dt.getDay()] || ''} ${String(parts[2]).padStart(2, '0')}/${String(parts[1]).padStart(2, '0')} (${isoDate})`;
-      }
-      return isoDate;
-    }
-
-    function parseNums(str) {
-      return (String(str || '').match(/\b(0?[1-9]|[1-8][0-9]|90)\b/g) || []).map(Number);
-    }
-
-    function parseMachineFive(str) {
-      const raw = (String(str || '').match(/\b(0?\d|[1-8][0-9]|90)\b/g) || []).map(Number).filter(n => n >= 0 && n <= 90);
-      return raw.length >= 5 ? raw.slice(0, 5) : [...EMPTY_MACHINE];
-    }
-
-    function isValidDateParts(y, m, d) {
-      const year = Number(y), month = Number(m), day = Number(d);
-      if (year < 2000 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return false;
-      const dt = new Date(Date.UTC(year, month - 1, day));
-      return dt.getUTCFullYear() === year && (dt.getUTCMonth() + 1) === month && dt.getUTCDate() === day;
-    }
-
-    function resolveYearForMonthDay(monthNum, fallbackDate) {
-      const base = /^\d{4}-\d{2}-\d{2}$/.test(String(fallbackDate || '')) ? String(fallbackDate) : new Date().toISOString().slice(0, 10);
-      const baseYear = Number(base.slice(0, 4)) || new Date().getFullYear();
-      const baseMonth = Number(base.slice(5, 7)) || (new Date().getMonth() + 1);
-      if (baseMonth === 1 && monthNum === 12) return String(baseYear - 1);
-      return String(baseYear);
-    }
-
-    function sanitizeDateOcr(str) {
-      return String(str || '').replace(/[oO]/g, '0').replace(/[lIi|]/g, '1').replace(/[sS]/g, '5').replace(/[zZ]/g, '2');
-    }
-
-    function extractDateFromText(text, fallbackDate) {
-      const raw = String(text || '');
-      const cleaned = sanitizeDateOcr(raw);
-      const base = /^\d{4}-\d{2}-\d{2}$/.test(String(fallbackDate || '')) ? String(fallbackDate) : new Date().toISOString().slice(0, 10);
-      const lines = cleaned.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      const searchZones = [lines.slice(0, 16).join('\n'), cleaned, raw];
-
-      for (const zone of searchZones) {
-        const isoMatch = zone.match(/\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b/);
-        if (isoMatch && isValidDateParts(isoMatch[1], isoMatch[2], isoMatch[3])) {
-          return `${isoMatch[1]}-${String(isoMatch[2]).padStart(2, '0')}-${String(isoMatch[3]).padStart(2, '0')}`;
-        }
-        const dmyFull = zone.match(/\b(\d{1,2})\s*[/-]\s*(\d{1,2})\s*[/-]\s*(20\d{2})\b/);
-        if (dmyFull && isValidDateParts(dmyFull[3], dmyFull[2], dmyFull[1])) {
-          return `${dmyFull[3]}-${String(dmyFull[2]).padStart(2, '0')}-${String(dmyFull[1]).padStart(2, '0')}`;
-        }
-        const frMonthMatch = zone.toLowerCase().match(/(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)?\s*(\d{1,2})\s+(janvier|fevrier|février|mars|avril|mai|juin|juillet|aout|août|septembre|octobre|novembre|decembre|décembre)(?:\s+(20\d{2}))?/);
-        if (frMonthMatch) {
-          const day = Number(frMonthMatch[1]);
-          const monthStr = MONTHS_FR[frMonthMatch[2]];
-          const year = frMonthMatch[3] || resolveYearForMonthDay(Number(monthStr), base);
-          if (monthStr && isValidDateParts(year, monthStr, day)) return `${year}-${monthStr}-${String(day).padStart(2, '0')}`;
-        }
-        const dayMonthMatch = zone.match(/(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)?\s*(\d{1,2})\s*[/-]\s*(\d{1,2})(?!\s*[/-]\s*20\d{2})/i);
-        if (dayMonthMatch) {
-          const day = Number(dayMonthMatch[1]), month = Number(dayMonthMatch[2]);
-          const year = resolveYearForMonthDay(month, base);
-          if (isValidDateParts(year, month, day)) return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-        }
-      }
-      return null;
-    }
-
-    function extractGameLabelFromLine(line, lineDate) {
-      const cleaned = String(line || '').trim();
-      if (!cleaned) return '';
-      const lower = cleaned.toLowerCase();
-      if (lower.includes('gagnant') || lower.includes('machine')) return '';
-      const dashSplit = cleaned.match(/^.+?(?:—|–|\s-\s|\|)\s*(.+)$/);
-      if (dashSplit && dashSplit[1] && dashSplit[1].trim().length >= 2) {
-        return dashSplit[1].trim().slice(0, 35);
-      }
-      if (!lineDate) {
-        const nums = parseNums(cleaned);
-        if (nums.length < 5 && !/^\d+$/.test(cleaned) && !/^(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+\d{1,2}\/\d{1,2}\s*$/i.test(cleaned)) {
-          return cleaned.slice(0, 35);
-        }
-      }
-      return '';
-    }
-
-    function getLinesBottomToTop(ocrData) {
-      const rawLines = Array.isArray(ocrData && ocrData.lines) ? ocrData.lines : [];
-      if (rawLines.length > 0) {
-        return [...rawLines]
-          .sort((a, b) => ((b.bbox && typeof b.bbox.y0 === 'number') ? b.bbox.y0 : 0) - ((a.bbox && typeof a.bbox.y0 === 'number') ? a.bbox.y0 : 0))
-          .map(l => String(l.text || '').trim())
-          .filter(Boolean);
-      }
-      return String((ocrData && ocrData.text) || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean).reverse();
-    }
-
-    function buildDrawEntriesFromLines(linesList, detectedDate) {
-      const entries = [];
-      let current = null;
-      let activeDate = detectedDate;
-
-      function finalizeCurrent() {
-        if (current && Array.isArray(current.gagnants) && current.gagnants.length === 5) {
-          entries.push({
-            date: current.date || activeDate,
-            label: current.label || 'Tirage',
-            gagnants: current.gagnants.slice(0, 5),
-            machine: normalizeMachineArray(current.machine)
-          });
-        }
-        current = null;
-      }
-
-      for (const line of linesList) {
-        const lineDate = extractDateFromText(line, activeDate);
-        if (lineDate) activeDate = lineDate;
-
-        const lower = line.toLowerCase();
-        const extractedLabel = extractGameLabelFromLine(line, lineDate);
-
-        if (extractedLabel) {
-          if (current && current.gagnants && current.gagnants.length === 5) finalizeCurrent();
-          if (!current) current = { date: activeDate, machine: [...EMPTY_MACHINE], gagnants: null, label: extractedLabel };
-          else if (!current.label) current.label = extractedLabel;
-          continue;
-        }
-
-        if (lower.includes('machine')) {
-          const machNums = parseMachineFive(line);
-          if (current && current.gagnants && (!current.machine || current.machine.every(n => n === 0))) {
-            current.machine = machNums;
-          } else {
-            finalizeCurrent();
-            current = { date: activeDate, machine: machNums, gagnants: null, label: '' };
-          }
-          continue;
-        }
-
-        if (lower.includes('gagnant')) {
-          const nums = parseNums(line);
-          if (nums.length >= 5) {
-            if (current && current.gagnants && current.gagnants.length === 5) {
-              finalizeCurrent();
-              current = { date: activeDate, machine: [...EMPTY_MACHINE], gagnants: nums.slice(0, 5), label: '' };
-            } else {
-              if (!current) current = { date: activeDate, machine: [...EMPTY_MACHINE], gagnants: null, label: '' };
-              current.gagnants = nums.slice(0, 5);
-              if (!current.date) current.date = activeDate;
-            }
-          }
-          continue;
-        }
-
-        const bareNums = parseNums(line);
-        if (bareNums.length >= 5) {
-          if (current && current.gagnants && current.gagnants.length === 5) finalizeCurrent();
-          if (!current) current = { date: activeDate, machine: [...EMPTY_MACHINE], gagnants: null, label: '' };
-          current.gagnants = bareNums.slice(0, 5);
-          if (!current.date) current.date = activeDate;
-          if (bareNums.length >= 10) current.machine = bareNums.slice(5, 10);
-          const labelPart = line.replace(/[\d\s-]+/g, '').trim();
-          if (labelPart && !current.label) current.label = labelPart.slice(0, 35);
-        }
-      }
-
-      finalizeCurrent();
-      return entries;
-    }
-
-    function parseOcrLinesBottomUp(ocrData, detectedDate) {
-      return buildDrawEntriesFromLines(getLinesBottomToTop(ocrData), detectedDate);
-    }
-
-    function adminHeaders() {
-      const h = { 'Content-Type': 'application/json' };
-      if (state.pin) h['x-admin-pin'] = state.pin;
-      return h;
-    }
-
-    function switchUpdateTab(mode) {
-      document.getElementById('tabUpdatePaste').classList.toggle('active', mode === 'paste');
-      document.getElementById('tabUpdateImage').classList.toggle('active', mode === 'image');
-      document.getElementById('tabUpdateManual').classList.toggle('active', mode === 'manual');
-      document.getElementById('panelUpdatePaste').style.display = mode === 'paste' ? 'block' : 'none';
-      document.getElementById('panelUpdateImage').style.display = mode === 'image' ? 'block' : 'none';
-      document.getElementById('panelUpdateManual').style.display = mode === 'manual' ? 'block' : 'none';
-    }
-
-    function getDraftPreviewContainer() {
-      return document.getElementById(state.activeDraftTarget === 'image' ? 'updateImgPreview' : 'pastePreview');
-    }
-
-    function openVisitorView() {
-      document.getElementById('btnModeVisitor').classList.add('active');
-      document.getElementById('btnModeAdmin').classList.remove('active');
-      document.getElementById('viewVisitor').classList.add('active');
-      document.getElementById('viewAdmin').classList.remove('active');
-      renderVisitorView();
-    }
-
-    function openAdminView() {
-      document.getElementById('btnModeAdmin').classList.add('active');
-      document.getElementById('btnModeVisitor').classList.remove('active');
-      document.getElementById('viewAdmin').classList.add('active');
-      document.getElementById('viewVisitor').classList.remove('active');
-      syncAdminGateUI();
-      runAutoPatternEngine();
-      runNumberFollowerSearch();
-      renderAutoAgentReport();
-    }
-
-    function syncAdminGateUI() {
-      document.getElementById('pinGateCard').style.display = state.isAdmin ? 'none' : 'block';
-      document.getElementById('adminWorkspace').style.display = state.isAdmin ? 'block' : 'none';
-    }
-
-    async function verifyAdminPin() {
-      const pin = document.getElementById('adminPinInput').value.trim();
-      if (!pin) return showToast('Entrez votre code PIN.', true);
-      try {
-        const res = await fetch('/api/auth', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ pin })
-        });
-        if (!res.ok) return showToast('Code PIN incorrect.', true);
-        state.pin = pin;
-        state.isAdmin = true;
-        localStorage.setItem('lotopro_admin_pin', pin);
-        document.getElementById('adminPinInput').value = '';
-        syncAdminGateUI();
-        runAutoPatternEngine();
-        runNumberFollowerSearch();
-        renderAutoAgentReport();
-        renderAdminDraws();
-        showToast('Espace Admin débloqué.');
-      } catch (_) {
-        showToast('Erreur de vérification PIN.', true);
-      }
-    }
-
-    function lockAdminView() {
-      state.pin = '';
-      state.isAdmin = false;
-      localStorage.removeItem('lotopro_admin_pin');
-      syncAdminGateUI();
-    }
-
-    function renderRankedBalls(entries) {
-      if (!entries || !entries.length) return '<span class="muted">Pas encore assez de données.</span>';
-      return `<div class="balls">${entries.map(([num, cnt]) => `
-        <span class="ranked-ball-item">
-          <span class="ball">${String(num).padStart(2, '0')}</span>
-          <span class="ranked-count">${cnt}x</span>
-        </span>
-      `).join('')}</div>`;
-    }
-
-    async function activateGeminiAnalysis() {
-      if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
-
-      const btn = document.getElementById('btnActivateGemini');
-      const box = document.getElementById('geminiResultBox');
-      btn.disabled = true;
-      btn.textContent = 'Vérification agent en cours...';
-      box.style.display = 'block';
-      box.innerHTML = '<div class="muted">L\'agent interroge ta base MongoDB...</div>';
-
-      try {
-        const res = await fetch('/api/ai-predict', {
-          method: 'POST',
-          headers: adminHeaders(),
-          body: JSON.stringify({})
-        });
-        const data = await res.json().catch(() => ({}));
-
-        if (!res.ok || !data.ok) {
-          box.innerHTML = `<div style="color:var(--red); font-weight:700;">${escapeHtml(data.error || 'Erreur lors de la vérification.')}</div>`;
-          return;
-        }
-
-        box.innerHTML = `
-          <div class="kicker blue">VÉRIFICATION AGENT • ${escapeHtml(String(data.dbMode || '').toUpperCase())}</div>
-          <div style="margin-top:6px; font-size:13.5px;">${escapeHtml(data.reply || '').replace(/\n/g, '<br>')}</div>
-          ${renderToolBadges(data.toolsUsed)}
-        `;
-        showToast('Vérification agent terminée !');
-      } catch (err) {
-        box.innerHTML = `<div style="color:var(--red); font-weight:700;">Erreur réseau : ${escapeHtml(err.message)}</div>`;
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Lancer une vérification maintenant';
-      }
-    }
-
-    // --- CHAT INTERACTIF AVEC L'AGENT IA ---
-    function onGeminiChatFileChange() {
-      const input = document.getElementById('geminiChatFile');
-      const file = input && input.files && input.files[0];
-      if (!file) { clearGeminiChatImage(); return; }
-      const reader = new FileReader();
-      reader.onload = () => {
-        const dataUrl = String(reader.result || '');
-        const commaIdx = dataUrl.indexOf(',');
-        const base64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : '';
-        state.geminiChatImage = {
-          dataUrl,
-          base64,
-          mimeType: file.type || 'image/jpeg'
-        };
-        document.getElementById('geminiChatThumb').src = dataUrl;
-        document.getElementById('geminiChatFilePreview').style.display = 'block';
-      };
-      reader.readAsDataURL(file);
-    }
-
-    function clearGeminiChatImage() {
-      state.geminiChatImage = null;
-      const input = document.getElementById('geminiChatFile');
-      if (input) input.value = '';
-      document.getElementById('geminiChatFilePreview').style.display = 'none';
-      document.getElementById('geminiChatThumb').src = '';
-    }
-
-    function clearGeminiChat() {
-      state.geminiChatHistory = [];
-      clearGeminiChatImage();
-      renderGeminiChatMessages();
-    }
-
-    function renderGeminiChatMessages() {
-      const box = document.getElementById('geminiChatMessages');
-      if (!box) return;
-      if (!state.geminiChatHistory.length) {
-        box.innerHTML = '<div class="muted">Aucune discussion en cours. Explique un schéma ou joins une image ci-dessous.</div>';
-        return;
-      }
-
-      box.innerHTML = state.geminiChatHistory.map(m => {
-        const roleLabel = m.role === 'user' ? 'Toi' : 'Agent IA';
-        const formattedText = escapeHtml(m.text || '').replace(/\n/g, '<br>');
-        const imgHtml = m.imageDataUrl ? `<img class="chat-thumb" src="${m.imageDataUrl}" alt="Image jointe" />` : '';
-        const toolsHtml = m.role === 'model' ? renderToolBadges(m.toolsUsed) : '';
-        const savedHtml = (m.role === 'model' && Array.isArray(m.savedSchemas) && m.savedSchemas.length)
-          ? `<div style="margin-top:6px; font-size:12px; color:#6ee7b7; font-weight:700;">Schéma(s) enregistré(s) en base : ${m.savedSchemas.map(s => escapeHtml(s.title)).join(', ')}</div>`
-          : '';
-
-        return `
-          <div class="chat-msg ${m.role === 'user' ? 'user' : 'model'}">
-            <div class="chat-msg-role">${roleLabel}</div>
-            <div>${formattedText}</div>
-            ${imgHtml}
-            ${toolsHtml}
-            ${savedHtml}
-          </div>
-        `;
-      }).join('');
-
-      box.scrollTop = box.scrollHeight;
-    }
-
-    async function sendGeminiChat() {
-      if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
-      const input = document.getElementById('geminiChatInput');
-      const btn = document.getElementById('btnSendGeminiChat');
-      const text = (input.value || '').trim();
-      const img = state.geminiChatImage;
-
-      if (!text && !img) return showToast('Écris un message ou joins une image.', true);
-
-      state.geminiChatHistory.push({
-        role: 'user',
-        text: text || 'Analyse cette image et vérifie les schémas dans ma base.',
-        imageDataUrl: img ? img.dataUrl : null
-      });
-      renderGeminiChatMessages();
-
-      input.value = '';
-      btn.disabled = true;
-      btn.textContent = 'L\'agent vérifie la base...';
-
-      const payloadMessages = state.geminiChatHistory.map(m => ({ role: m.role, text: m.text }));
-      const imgBase64 = img ? img.base64 : null;
-      const imgMime = img ? img.mimeType : null;
-      clearGeminiChatImage();
-
-      try {
-        const res = await fetch('/api/ai-chat', {
-          method: 'POST',
-          headers: adminHeaders(),
-          body: JSON.stringify({
-            messages: payloadMessages,
-            imageBase64: imgBase64,
-            mimeType: imgMime
-          })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.ok) {
-          state.geminiChatHistory.push({
-            role: 'model',
-            text: `Erreur : ${data.error || 'Impossible de contacter l\'agent.'}`
-          });
-        } else {
-          const r = data.response || {};
-          state.geminiChatHistory.push({
-            role: 'model',
-            text: r.reply || 'Analyse terminée.',
-            toolsUsed: r.toolsUsed || [],
-            savedSchemas: r.savedSchemas || []
-          });
-        }
-      } catch (err) {
-        state.geminiChatHistory.push({
-          role: 'model',
-          text: `Erreur réseau : ${err.message}`
-        });
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Envoyer à l'agent";
-        renderGeminiChatMessages();
-      }
-    }
-
-    function runAutoPatternEngine() {
-      const alertBody = document.getElementById('autoPatternAlertBody');
-      if (!alertBody) return;
-
-      const chronDraws = getChronologicalDraws(state.draws);
-      if (chronDraws.length < 2) {
-        alertBody.textContent = 'Ajoutez au moins 2 tirages pour lancer l’analyse.';
-        return;
-      }
-
-      const hotCounts = new Map();
-      const currentDraw = chronDraws[chronDraws.length - 1];
-      const currentWinners = new Set((currentDraw.gagnants || []).slice(0, 5));
-      const last5Winners = new Set(chronDraws.slice(-5).flatMap(d => (d.gagnants || []).slice(0, 5)));
-
-      for (const n of last5Winners) {
-        for (let i = 0; i < chronDraws.length - 1; i++) {
-          const gA = (chronDraws[i].gagnants || []).slice(0, 5);
-          if (gA.includes(n)) {
-            const nextG = (i + 2 < chronDraws.length)
-              ? (chronDraws[i + 2].gagnants || []).slice(0, 5)
-              : (chronDraws[i + 1].gagnants || []).slice(0, 5);
-            for (const nxt of nextG) {
-              if (nxt >= 1 && nxt <= 90) hotCounts.set(nxt, (hotCounts.get(nxt) || 0) + 1);
-            }
-          }
-        }
-      }
-
-      const nextAfterCurrentCounts = new Map();
-      for (let i = 0; i < chronDraws.length - 1; i++) {
-        const gA = (chronDraws[i].gagnants || []).slice(0, 5);
-        if (gA.some(num => currentWinners.has(num))) {
-          const gNext = (chronDraws[i + 1].gagnants || []).slice(0, 5);
-          for (const nxt of gNext) {
-            if (nxt >= 1 && nxt <= 90) nextAfterCurrentCounts.set(nxt, (nextAfterCurrentCounts.get(nxt) || 0) + 1);
-          }
-        }
-      }
-
-      const top5Hot = Array.from(hotCounts.entries()).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 5);
-      const top5NextAfterCurrent = Array.from(nextAfterCurrentCounts.entries()).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 5);
-
-      state.anticipatedNumbers = top5NextAfterCurrent.length ? top5NextAfterCurrent.map(([n]) => n) : top5Hot.map(([n]) => n);
-
-      alertBody.innerHTML = `
-        <div class="kicker">NUMÉROS CHAUDS DU MOMENT (5 DERNIERS GAGNANTS)</div>
-        ${renderRankedBalls(top5Hot)}
-        <div class="kicker" style="margin-top:12px;">TOP 5 SUIVANTS EN FONCTION DU RÉSULTAT ACTUEL (${formatNumsDash(currentDraw.gagnants)})</div>
-        ${renderRankedBalls(top5NextAfterCurrent)}
-      `;
-    }
-
-    function runNumberFollowerSearch() {
-      const box = document.getElementById('numberFollowerResults');
-      const rawVal = document.getElementById('searchNumInput')?.value || '';
-      if (!box) return;
-      if (!rawVal.trim()) { box.innerHTML = ''; return; }
-
-      const targetNum = Number(rawVal);
-      if (!Number.isInteger(targetNum) || targetNum < 1 || targetNum > 90) {
-        box.innerHTML = '<div class="muted" style="margin-top:8px;">Entrez un numéro entre 1 et 90.</div>';
-        return;
-      }
-
-      const chronDraws = getChronologicalDraws(state.draws);
-      const followerCounts = new Map();
-      let occurrences = 0;
-
-      for (let i = 0; i < chronDraws.length - 1; i++) {
-        const gA = (chronDraws[i].gagnants || []).slice(0, 5);
-        if (gA.includes(targetNum)) {
-          occurrences += 1;
-          const nextG = (i + 2 < chronDraws.length)
-            ? (chronDraws[i + 2].gagnants || []).slice(0, 5)
-            : (chronDraws[i + 1].gagnants || []).slice(0, 5);
-          for (const nxt of nextG) {
-            if (nxt >= 1 && nxt <= 90) followerCounts.set(nxt, (followerCounts.get(nxt) || 0) + 1);
-          }
-        }
-      }
-
-      const top5Followers = Array.from(followerCounts.entries())
-        .sort((a, b) => b[1] - a[1] || a[0] - b[0])
-        .slice(0, 5);
-
-      box.innerHTML = `
-        <div class="insight-box">
-          <div class="kicker">QUAND ${String(targetNum).padStart(2, '0')} SORT (${occurrences} FOIS DANS GAGNANTS) — TOP 5 SUIVANTS</div>
-          ${renderRankedBalls(top5Followers)}
-        </div>
-      `;
-    }
-
-    function applyAnticipationToProno() {
-      const nums = state.anticipatedNumbers || [];
-      if (nums.length < 2) return showToast('Pas assez de numéros disponibles.', true);
-      document.getElementById('pronoTwoSur').value = nums.slice(0, 2).join('-');
-      document.getElementById('pronoPerm').value = nums.slice(0, 4).join('-');
-      showToast('Chiffres du calcul local appliqués au pronostic.');
-    }
-
-    async function loadAllData() {
-      const cached = JSON.parse(localStorage.getItem('lotopro_full_cache') || '{}');
-      try {
-        const res = await fetch('/api/data');
-        if (res.ok) {
-          const data = await res.json();
-          const serverDraws = dedupePreserveOrder(data.draws || []);
-          const cachedDraws = dedupePreserveOrder(cached.draws || []);
-          state.draws = serverDraws.length > 0 ? serverDraws : cachedDraws;
-          if (data.dailyProno && (data.dailyProno.twoSur || data.dailyProno.perm || data.dailyProno.title)) {
-            state.dailyProno = { ...state.dailyProno, ...data.dailyProno };
-          }
-          if (data.lastAgentReport) state.lastAgentReport = data.lastAgentReport;
-          localStorage.setItem('lotopro_full_cache', JSON.stringify({ draws: state.draws, dailyProno: state.dailyProno }));
-        }
-      } catch (_) {
-        state.draws = dedupePreserveOrder(cached.draws || []);
-        if (cached.dailyProno) state.dailyProno = { ...state.dailyProno, ...cached.dailyProno };
-      }
-
-      if (state.pin) {
-        try {
-          const chk = await fetch('/api/auth', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ pin: state.pin })
-          });
-          state.isAdmin = chk.ok;
-          if (!chk.ok) { state.pin = ''; localStorage.removeItem('lotopro_admin_pin'); }
-        } catch (_) {}
-      }
-
-      document.getElementById('headerSummary').textContent = `${state.draws.length} tirages`;
-      populateVisitorDateSelect();
-      fillPronoFormFromState();
-      renderVisitorView();
-      runAutoPatternEngine();
-      runNumberFollowerSearch();
-      renderAutoAgentReport();
-      renderAdminDraws();
-      syncAdminGateUI();
-    }
-
-    function populateVisitorDateSelect() {
-      const sel = document.getElementById('visitorDateSelect');
-      if (!sel) return;
-      const prevVal = sel.value || 'recent2';
-      const sortedDatesDesc = [...new Set(state.draws.map(d => d.date))].sort((a, b) => String(b).localeCompare(String(a)));
-      sel.innerHTML = `
-        <option value="recent2">2 derniers jours récents</option>
-        <option value="all">Tous les jours disponibles</option>
-        ${sortedDatesDesc.map(dt => `<option value="${dt}">${formatFrenchDayHeading(dt)}</option>`).join('')}
-      `;
-      sel.value = Array.from(sel.options).some(o => o.value === prevVal) ? prevVal : 'recent2';
-    }
-
-    function onVisitorDateChange() {
-      const selVal = document.getElementById('visitorDateSelect').value;
-      if (selVal === 'all') state.visitorDaysLimit = Infinity;
-      else if (selVal === 'recent2') state.visitorDaysLimit = 2;
-      renderVisitorHistory();
-    }
-
-    function expandOlderDays() {
-      state.visitorDaysLimit += 3;
-      renderVisitorHistory();
-    }
-
-    function renderVisitorView() {
-      const p = state.dailyProno || {};
-      document.getElementById('visitorPronoTitle').textContent = [p.title, p.slotLabel].filter(Boolean).join(' • ') || 'Pronostic du jour';
-      document.getElementById('visitorPronoDate').textContent = p.date ? `Date : ${p.date}` : '';
-      document.getElementById('visitorTwoSur').textContent = p.twoSur || '—';
-      document.getElementById('visitorPerm').textContent = p.perm || '—';
-      const noteBox = document.getElementById('visitorPronoNoteBox');
-      if (p.note) {
-        noteBox.style.display = 'block';
-        document.getElementById('visitorPronoNote').textContent = p.note;
-      } else {
-        noteBox.style.display = 'none';
-      }
-      renderVisitorHistory();
-    }
-
-    function renderVisitorHistory() {
-      const selVal = document.getElementById('visitorDateSelect').value;
-      const q = (document.getElementById('visitorSearch').value || '').trim().toLowerCase();
-      const listEl = document.getElementById('visitorHistoryList');
-      const moreWrap = document.getElementById('visitorMoreWrap');
-
-      const latestFirstDraws = getLatestFirstDraws(state.draws);
-      const allDatesDesc = [...new Set(latestFirstDraws.map(d => d.date))];
-
-      let allowedDates = allDatesDesc;
-      if (q) allowedDates = selVal && selVal !== 'recent2' && selVal !== 'all' ? [selVal] : allDatesDesc;
-      else if (selVal && selVal !== 'recent2' && selVal !== 'all') allowedDates = [selVal];
-      else if (selVal !== 'all') allowedDates = allDatesDesc.slice(0, state.visitorDaysLimit);
-
-      const filteredDraws = latestFirstDraws.filter(d => {
-        if (!allowedDates.includes(d.date)) return false;
-        if (!q) return true;
-        return `${d.date} ${d.label || ''} ${(d.gagnants || []).join(' ')} ${formatNumsDash(d.machine)}`.toLowerCase().includes(q);
-      });
-
-      if (!filteredDraws.length) {
-        listEl.innerHTML = '<div class="muted" style="margin-top:12px;">Aucun résultat dans l’historique pour le moment.</div>';
-        moreWrap.style.display = 'none';
-        return;
-      }
-
-      const grouped = new Map();
-      for (const d of filteredDraws) {
-        if (!grouped.has(d.date)) grouped.set(d.date, []);
-        grouped.get(d.date).push(d);
-      }
-
-      listEl.innerHTML = Array.from(grouped.entries()).map(([dt, drawsOfDay]) => `
-        <div class="day-heading">${formatFrenchDayHeading(dt)}</div>
-        ${drawsOfDay.map(d => `
-          <div class="draw-sheet">
-            <div style="font-weight:800; margin-bottom:4px;">${escapeHtml(d.label || `Créneau #${d.slot}`)}</div>
-            <div class="line-gagnants">Gagnants: ${formatNumsDash(d.gagnants)}</div>
-            <div class="line-machine">Machine: ${formatNumsDash(d.machine)}</div>
-          </div>
-        `).join('')}
-      `).join('');
-
-      moreWrap.style.display = (!q && selVal === 'recent2' && allDatesDesc.length > allowedDates.length) ? 'block' : 'none';
-    }
-
-    function fillPronoFormFromState() {
-      const p = state.dailyProno || {};
-      document.getElementById('pronoTitle').value = p.title || 'Pronostic Yann jeux 10h';
-      document.getElementById('pronoDate').value = p.date || new Date().toISOString().slice(0, 10);
-      document.getElementById('pronoSlotLabel').value = p.slotLabel || 'Jeu 10h';
-      document.getElementById('pronoTwoSur').value = p.twoSur || '10-40';
-      document.getElementById('pronoPerm').value = p.perm || '10-40-20-50';
-      document.getElementById('pronoNote').value = p.note || '';
-    }
-
-    async function publishDailyProno() {
-      if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
-      const payload = {
-        title: document.getElementById('pronoTitle').value.trim() || 'Pronostic Yann jeux 10h',
-        date: document.getElementById('pronoDate').value || new Date().toISOString().slice(0, 10),
-        slotLabel: document.getElementById('pronoSlotLabel').value.trim() || 'Jeu 10h',
-        twoSur: document.getElementById('pronoTwoSur').value.trim(),
-        perm: document.getElementById('pronoPerm').value.trim(),
-        note: document.getElementById('pronoNote').value.trim(),
-        updatedAt: new Date().toISOString()
-      };
-      state.dailyProno = payload;
-      localStorage.setItem('lotopro_full_cache', JSON.stringify({ draws: state.draws, dailyProno: state.dailyProno }));
-      try {
-        await fetch('/api/prono', { method: 'POST', headers: adminHeaders(), body: JSON.stringify({ dailyProno: payload }) });
-      } catch (_) {}
-      renderVisitorView();
-      showToast('Pronostic publié côté Visiteur !');
-    }
-
-    function parsePastedTextToDraft() {
-      if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
-      const rawText = document.getElementById('pasteRawText').value || '';
-      const defaultDate = document.getElementById('pasteDefaultDate').value || new Date().toISOString().slice(0, 10);
-      const sourceIndex = Number(document.getElementById('pasteSourceIndex').value || 1);
-      const st = document.getElementById('pasteStatus');
-
-      if (!rawText.trim()) return showToast('Collez d’abord les tirages.', true);
-
-      state.activeDraftTarget = 'paste';
-      document.getElementById('updateImgPreview').innerHTML = '';
-
-      const parsed = buildDrawEntriesFromLines(rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean), defaultDate);
-      if (!parsed.length) {
-        st.textContent = 'Aucun tirage complet (5 gagnants) détecté.';
-        document.getElementById('pastePreview').innerHTML = '';
-        return;
-      }
-
-      const detectedDate = (parsed[0] && parsed[0].date) || defaultDate;
-      state.batchDate = detectedDate;
-
-      const seenDraftKeys = new Set();
-      const assembled = [];
-      let orderCounter = 1;
-
-      for (const item of parsed) {
-        const candidate = {
-          date: detectedDate,
-          sourceImageIndex: sourceIndex,
-          label: item.label || `Tirage #${orderCounter}`,
-          gagnants: item.gagnants.slice(0, 5),
-          machine: normalizeMachineArray(item.machine)
-        };
-        const k = drawLogicalKey(candidate);
-        if (seenDraftKeys.has(k)) continue;
-        seenDraftKeys.add(k);
-        assembled.push({ tempId: `draft_${Date.now()}_${orderCounter}`, orderIndex: orderCounter++, ...candidate });
-      }
-
-      state.pendingDraftDraws = assembled;
-      st.textContent = `${assembled.length} tirage(s) extrait(s) pour ${detectedDate} — vérifiez puis confirmez.`;
-      renderEditableDraftPreview();
-    }
-
-    function syncDraftInputsToState() {
-      const batchInput = document.getElementById('batchCommonDateInput');
-      if (batchInput && /^\d{4}-\d{2}-\d{2}$/.test(batchInput.value.trim())) {
-        state.batchDate = batchInput.value.trim();
-      }
-      const mapByTempId = new Map();
-      for (const item of state.pendingDraftDraws) {
-        mapByTempId.set(item.tempId, { ...item, date: state.batchDate });
-      }
-      for (const el of document.querySelectorAll('[data-draft-id]')) {
-        const rec = mapByTempId.get(el.getAttribute('data-draft-id'));
-        if (!rec) continue;
-        const field = el.getAttribute('data-field');
-        if (field === 'label') rec.label = el.value.trim() || `Tirage #${rec.orderIndex}`;
-        else if (field === 'gagnants') rec.gagnants = parseNums(el.value).slice(0, 5);
-        else if (field === 'machine') rec.machine = parseMachineFive(el.value);
-      }
-      state.pendingDraftDraws = Array.from(mapByTempId.values());
-    }
-
-    function applyCommonDateToBatch() {
-      const batchInput = document.getElementById('batchCommonDateInput');
-      if (!batchInput || !/^\d{4}-\d{2}-\d{2}$/.test(batchInput.value.trim())) {
-        return showToast('Choisissez une date valide.', true);
-      }
-      state.batchDate = batchInput.value.trim();
-      syncDraftInputsToState();
-      renderEditableDraftPreview();
-      showToast(`Date ${state.batchDate} appliquée à tous les tirages du lot.`);
-    }
-
-    function removeDraftRow(tempId) {
-      syncDraftInputsToState();
-      state.pendingDraftDraws = state.pendingDraftDraws.filter(item => item.tempId !== tempId);
-      renderEditableDraftPreview();
-      showToast('Ligne retirée de l’aperçu.');
-    }
-
-    function renderEditableDraftPreview() {
-      const prev = getDraftPreviewContainer();
-      const items = state.pendingDraftDraws || [];
-      if (!items.length) { prev.innerHTML = ''; return; }
-
-      prev.innerHTML = `
-        <div class="insight-box">
-          <div class="kicker">APERÇU MODIFIABLE (${items.length} TIRAGES) — DATE COMMUNE</div>
-          <div class="batch-date-bar">
-            <div>
-              <label for="batchCommonDateInput" style="margin-top:0;">Date unique pour tous les tirages ci-dessous</label>
-              <input id="batchCommonDateInput" type="date" value="${escapeHtml(state.batchDate)}" />
-            </div>
-            <button type="button" class="btn blue" style="margin-top:0;" onclick="applyCommonDateToBatch()">Appliquer à tous</button>
-          </div>
-          ${items.map(d => {
-            const srcLabel = d.sourceImageIndex > 1
-              ? `Image ${d.sourceImageIndex} (suite de l'image ${d.sourceImageIndex - 1})`
-              : 'Image 1';
-            return `
-            <div class="draft-row">
-              <div class="draft-row-top">
-                <span class="muted" style="font-weight:700;">#${d.orderIndex} • ${escapeHtml(srcLabel)}</span>
-                <button type="button" class="btn danger" onclick="removeDraftRow('${d.tempId}')">Supprimer</button>
-              </div>
-              <div class="grid-3">
-                <div><label>Jeu</label><input type="text" data-draft-id="${d.tempId}" data-field="label" value="${escapeHtml(d.label || '')}" /></div>
-                <div><label>5 Gagnants</label><input type="text" data-draft-id="${d.tempId}" data-field="gagnants" value="${formatNumsDash(d.gagnants)}" /></div>
-                <div><label>5 Machine</label><input type="text" data-draft-id="${d.tempId}" data-field="machine" value="${formatNumsDash(d.machine)}" /></div>
-              </div>
-            </div>
-          `;
-          }).join('')}
-          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
-            <button class="btn" onclick="confirmSaveDraftDraws()">Confirmer et enregistrer ces résultats</button>
-            <button class="btn ghost" onclick="cancelDraftDraws()">Annuler</button>
-          </div>
-        </div>
-      `;
-    }
-
-    function cancelDraftDraws() {
-      state.pendingDraftDraws = [];
-      getDraftPreviewContainer().innerHTML = '';
-      if (state.activeDraftTarget === 'image') document.getElementById('updateImgStatus').textContent = 'Aperçu annulé.';
-      else document.getElementById('pasteStatus').textContent = 'Aperçu annulé.';
-    }
-
-    async function confirmSaveDraftDraws() {
-      if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
-      syncDraftInputsToState();
-
-      const chosenDate = state.batchDate;
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(chosenDate || ''))) {
-        return showToast('Choisissez une date valide pour le lot.', true);
-      }
-
-      const orderedAssembled = [...state.pendingDraftDraws]
-        .sort((a, b) => a.orderIndex - b.orderIndex)
-        .filter(r => r.gagnants && r.gagnants.length === 5);
-
-      if (!orderedAssembled.length) {
-        return showToast('Chaque tirage doit avoir 5 numéros Gagnants.', true);
-      }
-
-      const slotCounterByDate = new Map();
-      for (const d of state.draws) {
-        const dt = String(d.date || '');
-        slotCounterByDate.set(dt, Math.max(slotCounterByDate.get(dt) || 0, Number(d.slot) || 0));
-      }
-
-      const preparedDraws = orderedAssembled.map((r, idx) => {
-        const nextSlot = (slotCounterByDate.get(chosenDate) || 0) + 1;
-        slotCounterByDate.set(chosenDate, nextSlot);
-
-        return normalizeDrawRecord({
-          id: `draw_${Date.now()}_${idx + 1}`,
-          date: chosenDate,
-          slot: nextSlot,
-          label: r.label,
-          gagnants: r.gagnants,
-          machine: normalizeMachineArray(r.machine)
-        });
-      });
-
-      const existingKeys = new Set(state.draws.map(normalizeDrawKey));
-      const uniqueNewDraws = [];
-      const trueDuplicates = [];
-
-      for (const d of preparedDraws) {
-        const key = normalizeDrawKey(d);
-        if (!existingKeys.has(key)) {
-          existingKeys.add(key);
-          uniqueNewDraws.push(d);
-        } else {
-          trueDuplicates.push(d);
-        }
-      }
-
-      if (!uniqueNewDraws.length) {
-        return showToast('Tous ces tirages sont déjà enregistrés.', true);
-      }
-
-      let resStatus = 0;
-      let resData = {};
-      try {
-        const res = await fetch('/api/draws', {
-          method: 'POST',
-          headers: adminHeaders(),
-          body: JSON.stringify({ draws: uniqueNewDraws })
-        });
-        resStatus = res.status;
-        resData = await res.json().catch(() => ({}));
-      } catch (_) {
-        resStatus = 0;
-        resData = { offline: true };
-      }
-
-      state.draws = dedupePreserveOrder([...uniqueNewDraws, ...state.draws]);
-      localStorage.setItem('lotopro_full_cache', JSON.stringify({ draws: state.draws, dailyProno: state.dailyProno }));
-      state.pendingDraftDraws = [];
-      document.getElementById('headerSummary').textContent = `${state.draws.length} tirages`;
-
-      const addedCount = (resData && typeof resData.addedCount === 'number') ? resData.addedCount : uniqueNewDraws.length;
-      const dbMode = (resData && resData.dbMode) ? String(resData.dbMode) : 'local';
-
-      getDraftPreviewContainer().innerHTML = `
-        <div class="insight-box">
-          <div class="kicker">ENREGISTRÉ (${addedCount} TIRAGE(S) — DATE : ${escapeHtml(chosenDate)} • HTTP ${resStatus} • ${escapeHtml(dbMode.toUpperCase())})</div>
-          ${uniqueNewDraws.map(d => `
-            <div style="margin-top:6px; padding-bottom:6px; border-bottom:1px solid var(--border);">
-              <div><strong>#${d.slot} — ${escapeHtml(d.label)}</strong></div>
-              <div style="font-size:13px; color:#34d399; font-weight:700;">Gagnants : ${formatNumsDash(d.gagnants)}</div>
-              <div style="font-size:13px; color:#60a5fa; font-weight:700;">Machine : ${formatNumsDash(d.machine)}</div>
-            </div>
-          `).join('')}
-          ${resData && resData.agentTriggered ? '<div class="muted" style="margin-top:8px;">Agent IA lancé en arrière-plan : clique sur « Actualiser le rapport auto » dans quelques secondes.</div>' : ''}
-        </div>
-      `;
-
-      const statusMsg = `${uniqueNewDraws.length} tirage(s) ajouté(s) à la date ${chosenDate}${trueDuplicates.length ? ` (${trueDuplicates.length} doublon(s) ignoré(s))` : ''}.`;
-      if (state.activeDraftTarget === 'image') document.getElementById('updateImgStatus').textContent = statusMsg;
-      else document.getElementById('pasteStatus').textContent = statusMsg;
-
-      populateVisitorDateSelect();
-      renderVisitorHistory();
-      runAutoPatternEngine();
-      runNumberFollowerSearch();
-      renderAdminDraws();
-      showToast('Résultats enregistrés !');
-    }
-
-    async function validateAndUpdateFromImage() {
-      if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
-      const files = Array.from(document.getElementById('updateImgFiles').files || []);
-      const commonDate = document.getElementById('updateImgDate').value || new Date().toISOString().slice(0, 10);
-      if (!files.length) return showToast('Choisissez au moins une image de résultats.', true);
-
-      state.activeDraftTarget = 'image';
-      state.batchDate = commonDate;
-      document.getElementById('pastePreview').innerHTML = '';
-
-      const st = document.getElementById('updateImgStatus');
-      document.getElementById('updateImgPreview').innerHTML = '';
-
-      const perImageBundles = [];
-      for (let i = 0; i < files.length; i++) {
-        st.textContent = `Lecture image ${i + 1}/${files.length}${i > 0 ? ` (suite de l'image ${i})` : ''}...`;
-        const out = await Tesseract.recognize(files[i], 'fra');
-        perImageBundles.push({
-          imageIndex: i + 1,
-          draws: parseOcrLinesBottomUp(out.data || {}, commonDate)
-        });
-      }
-
-      const seenDraftKeys = new Set();
-      const assembled = [];
-      let orderCounter = 1;
-
-      for (const bundle of perImageBundles) {
-        for (const item of bundle.draws) {
-          const candidate = {
-            date: commonDate,
-            sourceImageIndex: bundle.imageIndex,
-            label: item.label || `Tirage #${orderCounter}`,
-            gagnants: item.gagnants.slice(0, 5),
-            machine: normalizeMachineArray(item.machine)
-          };
-          const k = drawLogicalKey(candidate);
-          if (seenDraftKeys.has(k)) continue;
-          seenDraftKeys.add(k);
-          assembled.push({ tempId: `draft_${Date.now()}_${orderCounter}`, orderIndex: orderCounter++, ...candidate });
-        }
-      }
-
-      if (!assembled.length) {
-        st.textContent = 'Aucun tirage complet (5 gagnants) détecté. Utilisez Copier-Coller ou Manuel.';
-        return;
-      }
-
-      state.pendingDraftDraws = assembled;
-      st.textContent = `${assembled.length} tirage(s) préparé(s) pour la date ${commonDate} — vérifiez puis confirmez.`;
-      renderEditableDraftPreview();
-    }
-
-    async function addAdminDraw() {
-      if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
-      const date = document.getElementById('drawDate').value;
-      const label = document.getElementById('drawLabel').value.trim();
-      const gagnants = parseNums(document.getElementById('drawGagnants').value).slice(0, 5);
-      const machine = parseMachineFive(document.getElementById('drawMachine').value);
-
-      if (!date || !label || gagnants.length !== 5) {
-        return showToast('Indiquez la date, le nom du tirage et 5 numéros Gagnants.', true);
-      }
-
-      const sameDayMaxSlot = state.draws
-        .filter(d => d.date === date)
-        .reduce((m, d) => Math.max(m, Number(d.slot || 0)), 0);
-
-      const newDraw = normalizeDrawRecord({ id: 'draw_' + Date.now(), date, slot: sameDayMaxSlot + 1, label, gagnants, machine });
-      const existingKeys = new Set(state.draws.map(normalizeDrawKey));
-      if (existingKeys.has(normalizeDrawKey(newDraw))) {
-        return showToast(`Doublon confirmé : même tirage déjà enregistré sur ${date}.`, true);
-      }
-
-      try {
-        await fetch('/api/draws', { method: 'POST', headers: adminHeaders(), body: JSON.stringify({ draws: [newDraw] }) });
-      } catch (_) {}
-
-      state.draws = dedupePreserveOrder([newDraw, ...state.draws]);
-      localStorage.setItem('lotopro_full_cache', JSON.stringify({ draws: state.draws, dailyProno: state.dailyProno }));
-
-      document.getElementById('drawGagnants').value = '';
-      document.getElementById('drawMachine').value = '';
-      document.getElementById('headerSummary').textContent = `${state.draws.length} tirages`;
-      populateVisitorDateSelect();
-      renderVisitorHistory();
-      runAutoPatternEngine();
-      runNumberFollowerSearch();
-      renderAdminDraws();
-      showToast('Résultat enregistré et agent IA lancé en arrière-plan !');
-    }
-
-    async function deleteAdminDraw(id) {
-      if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
-      try {
-        await fetch('/api/draws/' + encodeURIComponent(id), { method: 'DELETE', headers: adminHeaders() });
-      } catch (_) {}
-      state.draws = dedupePreserveOrder(state.draws.filter(d => String(d.id) !== String(id)));
-      localStorage.setItem('lotopro_full_cache', JSON.stringify({ draws: state.draws, dailyProno: state.dailyProno }));
-      document.getElementById('headerSummary').textContent = `${state.draws.length} tirages`;
-      populateVisitorDateSelect();
-      renderVisitorHistory();
-      runAutoPatternEngine();
-      runNumberFollowerSearch();
-      renderAdminDraws();
-      showToast('Tirage supprimé.');
-    }
-
-    function renderAdminDraws() {
-      const el = document.getElementById('adminDrawsList');
-      const cleanDraws = getLatestFirstDraws(state.draws);
-      if (!cleanDraws.length) { el.innerHTML = '<div class="muted">Aucun tirage enregistré.</div>'; return; }
-      el.innerHTML = cleanDraws.map(d => `
-        <div class="history-item">
-          <div class="history-head">
-            <div>
-              <strong>${escapeHtml(d.date)} — ${escapeHtml(d.label || '')}</strong>
-              <div style="margin-top:4px; font-size:13px; color:#34d399; font-weight:700;">Gagnants : ${formatNumsDash(d.gagnants)}</div>
-              <div style="margin-top:2px; font-size:13px; color:#60a5fa; font-weight:700;">Machine : ${formatNumsDash(d.machine)}</div>
-            </div>
-            <button class="btn danger" onclick="deleteAdminDraw('${d.id}')">Supprimer</button>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    const todayStr = new Date().toISOString().slice(0, 10);
-    document.getElementById('pronoDate').value = todayStr;
-    document.getElementById('drawDate').value = todayStr;
-    document.getElementById('updateImgDate').value = todayStr;
-    document.getElementById('pasteDefaultDate').value = todayStr;
-    loadAllData();
-  </script>
-</body>
-</html>
+      margin
