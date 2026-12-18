@@ -1,3 +1,4 @@
+// server.js
 try {
   require('dotenv').config();
 } catch (_) {}
@@ -123,7 +124,6 @@ function reverseNumber(n) {
   return rev;
 }
 
-// Score anti-faux 100 % (borne inférieure de Wilson à ~90% de confiance)
 function wilsonScorePercent(hits, total, z = 1.64) {
   if (!total || total <= 0 || hits <= 0) return 0;
   const p = hits / total;
@@ -475,7 +475,6 @@ function scoreCandidatesWithProfile(chron, profile) {
     signalCounts.set(num, (signalCounts.get(num) || 0) + 1);
   }
 
-  // 1. Suiveurs multi-décalages (1, 2, 3, 4, 5, 7, 10) avec borne de Wilson
   const lagWeights = { 1: 1.4, 2: 1.15, 3: 1.1, 4: 0.95, 5: 1.0, 7: 0.85, 10: 1.0 };
   for (const lag of SCAN_LAGS) {
     if (totalDraws <= lag) continue;
@@ -491,7 +490,6 @@ function scoreCandidatesWithProfile(chron, profile) {
     }
   }
 
-  // 2. Analyse même créneau / même jeu
   const sameGame = computeSameGameFollowers(chron, normalizeLabelKey(lastDraw.label), [...lastNums], 6);
   if (sameGame.occurrences >= 2) {
     for (const f of sameGame.topFollowers) {
@@ -501,13 +499,11 @@ function scoreCandidatesWithProfile(chron, profile) {
     }
   }
 
-  // 3. Retournés consécutifs AB -> BA -> AB
   const reversals = analyzeConsecutiveReversals(chron);
   for (const sig of reversals.activeSignals) {
     addScore(sig.anticipated, (0.9 + sig.wilsonPercent / 100) * profile.reversal);
   }
 
-  // 4. Écarts (numéros proches de leur cycle habituel ou en retard)
   const gapStats = computeGapStats(chron);
   for (let num = 1; num <= 90; num++) {
     const gs = gapStats[num];
@@ -531,7 +527,6 @@ function scoreCandidatesWithProfile(chron, profile) {
   const topPool = (rankedNew.length >= 6 ? rankedNew : rankedAll).slice(0, 8);
   const topRepeat = rankedAll.find(x => x.isRepeatFromLast) || null;
 
-  // 5. Meilleures paires 2 sur 5 ensemble
   const pairCandidates = [];
   for (let i = 0; i < topPool.length; i++) {
     for (let j = i + 1; j < topPool.length; j++) {
@@ -594,7 +589,6 @@ function scoreCandidatesWithProfile(chron, profile) {
   };
 }
 
-// Backtest walk-forward sans triche (prédit chaque tirage avec seulement le passé)
 function runWalkForwardBacktest(chron, maxWindow = 25) {
   const totalDraws = chron.length;
   if (totalDraws < 18) {
@@ -678,7 +672,7 @@ function scanAllPatterns(chron) {
   };
 }
 
-// --- RECHERCHE INVERSÉE TWO SÛR (10 TIRAGES PRÉCÉDENTS) + PLANS EN COURS ---
+// --- RECHERCHE INVERSÉE TWO SÛR (10 TIRAGES PRÉCÉDENTS) + DÉTAILS CLIQUABLES ---
 function buildTwoSurPatternsAndPlans(chron, minPairCount = 2, lookback = 10) {
   const n = chron.length;
   const pairIndices = new Map();
@@ -701,7 +695,7 @@ function buildTwoSurPatternsAndPlans(chron, minPairCount = 2, lookback = 10) {
     const validIdxs = idxs.filter(idx => idx >= 1);
     if (validIdxs.length < minPairCount) continue;
 
-    const lagHits = new Map(); // "lag__num" -> count
+    const lagHits = new Map();
     for (const idx of validIdxs) {
       for (let lag = 1; lag <= Math.min(lookback, idx); lag++) {
         const prev = new Set((chron[idx - lag].gagnants || []).slice(0, 5));
@@ -712,6 +706,21 @@ function buildTwoSurPatternsAndPlans(chron, minPairCount = 2, lookback = 10) {
       }
     }
 
+    const repeatedSequence = [];
+    for (const [lk, count] of lagHits.entries()) {
+      if (count < 2) continue;
+      const [lagStr, numStr] = lk.split('__');
+      const ratePercent = Math.round((count / validIdxs.length) * 100);
+      if (ratePercent < 50) continue;
+      repeatedSequence.push({
+        lag: Number(lagStr),
+        num: Number(numStr),
+        count,
+        ratePercent
+      });
+    }
+    repeatedSequence.sort((a, b) => b.lag - a.lag || a.num - b.num);
+
     for (const [lk, count] of lagHits.entries()) {
       if (count < 2) continue;
       const [lagStr, numStr] = lk.split('__');
@@ -719,6 +728,21 @@ function buildTwoSurPatternsAndPlans(chron, minPairCount = 2, lookback = 10) {
       const trigger = Number(numStr);
       const ratePercent = Math.round((count / validIdxs.length) * 100);
       if (ratePercent < 50) continue;
+
+      const occurrences = validIdxs.map(idx => {
+        const pairDraw = chron[idx];
+        const trigIdx = idx - lag;
+        const trigDraw = trigIdx >= 0 ? chron[trigIdx] : null;
+        return {
+          pairDate: pairDraw.date,
+          pairLabel: pairDraw.label,
+          pairGagnants: pairDraw.gagnants,
+          triggerMatched: Boolean(trigDraw && (trigDraw.gagnants || []).includes(trigger)),
+          triggerDate: trigDraw ? trigDraw.date : null,
+          triggerLabel: trigDraw ? trigDraw.label : null,
+          triggerGagnants: trigDraw ? trigDraw.gagnants : null
+        };
+      });
 
       patterns.push({
         id: `p_${pairKey}_L${lag}_T${pad2(trigger)}`,
@@ -728,7 +752,9 @@ function buildTwoSurPatternsAndPlans(chron, minPairCount = 2, lookback = 10) {
         repeatCount: count,
         pairOccurrences: validIdxs.length,
         ratePercent,
-        wilsonPercent: wilsonScorePercent(count, validIdxs.length)
+        wilsonPercent: wilsonScorePercent(count, validIdxs.length),
+        repeatedSequence: repeatedSequence.slice(0, 12),
+        occurrences
       });
     }
   }
@@ -741,7 +767,7 @@ function buildTwoSurPatternsAndPlans(chron, minPairCount = 2, lookback = 10) {
     for (let i = minIdx; i < n; i++) {
       if ((chron[i].gagnants || []).slice(0, 5).includes(pat.trigger)) {
         const targetIdx = i + pat.lag;
-        const drawsLeft = targetIdx - n; // 0 = prochain tirage (Jour J), 1 = veille (J-1)
+        const drawsLeft = targetIdx - n;
         if (drawsLeft < 0) continue;
 
         const key = `${pat.pair}__${targetIdx}`;
@@ -758,7 +784,9 @@ function buildTwoSurPatternsAndPlans(chron, minPairCount = 2, lookback = 10) {
             repeatCount: pat.repeatCount,
             pairOccurrences: pat.pairOccurrences,
             ratePercent: pat.ratePercent,
-            wilsonPercent: pat.wilsonPercent
+            wilsonPercent: pat.wilsonPercent,
+            repeatedSequence: pat.repeatedSequence,
+            occurrences: pat.occurrences
           });
         }
       }
@@ -848,7 +876,7 @@ const AGENT_TOOLS = [
   },
   {
     name: 'check_reversals',
-    description: 'Analyse les retournés consécutifs AB -> BA -> AB (ex: 10 puis 01 puis retour de 10) sur toute la base.',
+    description: 'Analyse les retournés consécutifs AB -> BA -> AB sur toute la base.',
     parameters: { type: 'OBJECT', properties: {} }
   },
   {
@@ -866,7 +894,7 @@ const AGENT_TOOLS = [
   },
   {
     name: 'get_recent_draws',
-    description: 'Retourne les N tirages les plus récents de la base de données (triés chronologiquement).',
+    description: 'Retourne les N tirages les plus récents de la base de données.',
     parameters: {
       type: 'OBJECT',
       properties: {
@@ -876,12 +904,12 @@ const AGENT_TOOLS = [
   },
   {
     name: 'search_draws',
-    description: 'Recherche des tirages exacts dans toute la base par numéro présent dans Gagnants, par nom de jeu ou par date.',
+    description: 'Recherche des tirages exacts dans toute la base par numéro, jeu ou date.',
     parameters: {
       type: 'OBJECT',
       properties: {
         number: { type: 'INTEGER', description: 'Numéro à chercher dans Gagnants (1 à 90).' },
-        label: { type: 'STRING', description: 'Nom partiel du jeu (ex: Cash, Digital, Reveil).' },
+        label: { type: 'STRING', description: 'Nom partiel du jeu.' },
         date: { type: 'STRING', description: 'Date au format YYYY-MM-DD.' },
         limit: { type: 'INTEGER', description: 'Maximum de résultats (défaut 15).' }
       }
@@ -889,44 +917,44 @@ const AGENT_TOOLS = [
   },
   {
     name: 'analyze_followers',
-    description: 'Calcule exactement quels numéros sortent le plus souvent après un numéro donné sur TOUTE la base (avec score de Wilson).',
+    description: 'Calcule quels numéros sortent le plus souvent après un numéro donné sur TOUTE la base (avec score de Wilson).',
     parameters: {
       type: 'OBJECT',
       properties: {
         number: { type: 'INTEGER', description: 'Numéro déclencheur (1 à 90).' },
-        step: { type: 'INTEGER', description: 'Décalage en tirages (1 à 15, ex: 1, 3, 5, 10).' }
+        step: { type: 'INTEGER', description: 'Décalage en tirages (1 à 15).' }
       },
       required: ['number']
     }
   },
   {
     name: 'verify_schema',
-    description: 'Teste un schéma sur TOUTE la base : occurrences des déclencheurs et sorties des cibles N tirages plus tard (1+ et 2+ numéros gagnants).',
+    description: 'Teste un schéma sur TOUTE la base (1+ et 2+ numéros gagnants).',
     parameters: {
       type: 'OBJECT',
       properties: {
-        triggers: { type: 'ARRAY', items: { type: 'INTEGER' }, description: 'Numéros déclencheurs (1 à 90).' },
-        targets: { type: 'ARRAY', items: { type: 'INTEGER' }, description: 'Numéros cibles attendus (1 à 90).' },
-        step: { type: 'INTEGER', description: 'Nombre de tirages après le déclencheur (1 à 15, défaut 1).' },
-        matchAllTriggers: { type: 'BOOLEAN', description: 'true si TOUS les déclencheurs doivent être présents ensemble.' }
+        triggers: { type: 'ARRAY', items: { type: 'INTEGER' } },
+        targets: { type: 'ARRAY', items: { type: 'INTEGER' } },
+        step: { type: 'INTEGER' },
+        matchAllTriggers: { type: 'BOOLEAN' }
       },
       required: ['triggers', 'targets']
     }
   },
   {
     name: 'list_schemas',
-    description: 'Liste tous les schémas enregistrés en base de données.',
+    description: 'Liste tous les schémas enregistrés en base.',
     parameters: { type: 'OBJECT', properties: {} }
   },
   {
     name: 'save_schema',
-    description: 'Enregistre un nouveau schéma validé dans la base MongoDB/JSON.',
+    description: 'Enregistre un nouveau schéma validé dans la base.',
     parameters: {
       type: 'OBJECT',
       properties: {
-        title: { type: 'STRING', description: 'Titre court et clair du schéma.' },
-        triggers: { type: 'ARRAY', items: { type: 'INTEGER' }, description: 'Numéros déclencheurs (1 à 90).' },
-        targets: { type: 'ARRAY', items: { type: 'INTEGER' }, description: 'Numéros cibles (1 à 90).' }
+        title: { type: 'STRING' },
+        triggers: { type: 'ARRAY', items: { type: 'INTEGER' } },
+        targets: { type: 'ARRAY', items: { type: 'INTEGER' } }
       },
       required: ['title', 'triggers', 'targets']
     }
@@ -1158,7 +1186,6 @@ async function runGeminiAgentLoop({ contents, systemText, maxSteps = 3, preloade
   };
 }
 
-// Exécution automatique dès qu'un nouveau tirage est ajouté (écrase l'ancien rapport)
 async function runAutoAgentAfterNewDraws(newDraws) {
   if (!GEMINI_API_KEY || !Array.isArray(newDraws) || !newDraws.length) return;
   try {
@@ -1436,7 +1463,6 @@ app.post('/api/schemas', requireAdminPin, async (req, res) => {
   }
 });
 
-// Chat / Agent IA interactif (schémas + images)
 app.post('/api/ai-chat', requireAdminPin, async (req, res) => {
   try {
     if (!GEMINI_API_KEY) {
@@ -1513,7 +1539,6 @@ Consignes :
   }
 });
 
-// Analyse manuelle 1 clic (format ultra-court : résultats + % + backtest, écrase l'ancien rapport)
 app.post('/api/ai-predict', requireAdminPin, async (req, res) => {
   try {
     if (!GEMINI_API_KEY) {
