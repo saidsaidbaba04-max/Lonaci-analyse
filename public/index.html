@@ -110,6 +110,7 @@
 
     .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .sub-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 10px; }
+    .two-sur-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 12px; }
 
     .mode-btn, .sub-tab {
       padding: 13px 10px;
@@ -125,6 +126,7 @@
     .mode-btn.visitor.active { background: var(--green); color: #04130d; border-color: var(--green); }
     .mode-btn.admin.active { background: var(--amber); color: #191002; border-color: var(--amber); }
     .sub-tab.active { background: var(--blue); color: #05131e; border-color: var(--blue); }
+    .sub-tab.active-green { background: var(--green); color: #04130d; border-color: var(--green); }
 
     .kicker {
       font-size: 11px;
@@ -151,6 +153,30 @@
     }
 
     .draft-row { background: rgba(7, 14, 24, 0.65); }
+
+    .src-tag {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-left: 4px;
+      vertical-align: middle;
+    }
+
+    .src-tag.gagnant { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.45); }
+    .src-tag.machine { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.45); }
+
+    .alert-banner-jj {
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid var(--green);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      color: #6ee7b7;
+      font-size: 13px;
+      font-weight: 800;
+    }
 
     .batch-date-bar {
       display: flex;
@@ -319,6 +345,7 @@
     @media (max-width: 480px) {
       .wrap { padding: 12px 10px; }
       .sub-tabs { grid-template-columns: 1fr; }
+      .two-sur-tabs { grid-template-columns: 1fr 1fr; }
       .grid-2, .grid-3 { grid-template-columns: 1fr; }
       .toast { left: 12px; right: 12px; }
     }
@@ -335,7 +362,7 @@
             <div id="headerSummary" class="brand-sub">Chargement...</div>
           </div>
         </div>
-        <span class="status-pill">Gagnants uniquement</span>
+        <span class="status-pill">Gagnants &amp; Machine</span>
       </div>
 
       <div class="mode-switch">
@@ -414,7 +441,7 @@
           <div id="autoPatternAlertBody" class="muted">Analyse en cours...</div>
         </div>
 
-        <!-- 2. AGENT IA (1 SEULE ANALYSE AFFICHÉE À LA FOIS : RÉSULTATS + % UNIQUEMENT) -->
+        <!-- 2. AGENT IA (1 SEULE ANALYSE AFFICHÉE À LA FOIS) -->
         <div class="gemini-card">
           <div class="kicker blue">AGENT IA GEMINI — RÉSULTATS &amp; % HISTORIQUES</div>
           <div class="card-title">Dernière proposition de l'agent</div>
@@ -431,13 +458,32 @@
           </div>
         </div>
 
-        <!-- 2bis. PLANS TWO SÛR EN COURS (CLIQUABLES, J-1 À J-10) -->
+        <!-- 2bis. TWO SÛR : 2 BOUTONS SÉPARÉS (DÉJÀ JOUÉS & À VENIR) -->
         <div class="card" style="border-color: var(--green);">
-          <div class="kicker">PLANS TWO SÛR EN COURS (J-1 À J-10)</div>
-          <div class="card-title">Alertes &amp; Two sûr à venir</div>
-          <div id="twoSurPlansList" class="muted">Chargement des plans en cours...</div>
+          <div class="kicker">SUIVI TWO SÛR (2 FOIS ET PLUS • GAGNANTS &amp; MACHINE)</div>
+          <div class="card-title">Two sûr déjà joués &amp; plans à venir</div>
+
+          <div class="two-sur-tabs">
+            <button id="tabTwoSurPlayed" type="button" class="sub-tab active-green" onclick="switchTwoSurTab('played')">
+              Déjà joués <span id="countTwoSurPlayed"></span>
+            </button>
+            <button id="tabTwoSurUpcoming" type="button" class="sub-tab" onclick="switchTwoSurTab('upcoming')">
+              À venir <span id="countTwoSurUpcoming"></span>
+            </button>
+          </div>
+
+          <div id="twoSurAlertBanner" class="alert-banner-jj" style="display:none;"></div>
+
+          <div id="panelTwoSurPlayed">
+            <div id="twoSurPlayedList" class="muted">Chargement des Two sûr déjà joués...</div>
+          </div>
+
+          <div id="panelTwoSurUpcoming" style="display:none;">
+            <div id="twoSurPlansList" class="muted">Chargement des plans en cours...</div>
+          </div>
+
           <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
-            <button type="button" class="btn" style="margin-top:0;" onclick="refreshTwoSurPlans(true)">Actualiser les plans</button>
+            <button type="button" class="btn" style="margin-top:0;" onclick="refreshTwoSurPlans(true)">Actualiser</button>
             <button type="button" class="btn ghost" style="margin-top:0;" onclick="enableTwoSurNotifications()">Activer les alertes</button>
           </div>
         </div>
@@ -616,6 +662,8 @@
         note: ''
       },
       lastAgentReport: null,
+      twoSurData: null,
+      activeTwoSurTab: 'played',
       pin: localStorage.getItem('lotopro_admin_pin') || '',
       isAdmin: false,
       visitorDaysLimit: 2,
@@ -700,69 +748,149 @@
       });
     }
 
-    function togglePlanDetails(idx) {
-      const el = document.getElementById('planDetails_' + idx);
+    function switchTwoSurTab(tab) {
+      state.activeTwoSurTab = tab === 'upcoming' ? 'upcoming' : 'played';
+      const btnPlayed = document.getElementById('tabTwoSurPlayed');
+      const btnUpcoming = document.getElementById('tabTwoSurUpcoming');
+      const panelPlayed = document.getElementById('panelTwoSurPlayed');
+      const panelUpcoming = document.getElementById('panelTwoSurUpcoming');
+
+      btnPlayed.classList.toggle('active-green', state.activeTwoSurTab === 'played');
+      btnUpcoming.classList.toggle('active', state.activeTwoSurTab === 'upcoming');
+      panelPlayed.style.display = state.activeTwoSurTab === 'played' ? 'block' : 'none';
+      panelUpcoming.style.display = state.activeTwoSurTab === 'upcoming' ? 'block' : 'none';
+    }
+
+    function toggleBlock(id) {
+      const el = document.getElementById(id);
       if (!el) return;
       el.style.display = el.style.display === 'none' ? 'block' : 'none';
     }
 
-    function renderTwoSurPlans(payload) {
-      const box = document.getElementById('twoSurPlansList');
+    function renderDrawDatesList(dates) {
+      if (!Array.isArray(dates) || !dates.length) {
+        return '<div class="muted" style="margin-top:6px;">Aucune date enregistrée.</div>';
+      }
+      return dates.map(d => {
+        const hasMac = Array.isArray(d.machine) && d.machine.some(n => Number(n) > 0);
+        return `
+          <div style="margin-top:6px; padding-top:6px; border-top:1px solid var(--border); font-size:12.5px;">
+            <div style="font-weight:800;">${escapeHtml(d.date)} — ${escapeHtml(d.label || 'Tirage')}</div>
+            <div style="color:#34d399; font-weight:700;">Gagnants : ${formatNumsDash(d.gagnants)}</div>
+            ${hasMac ? `<div style="color:#60a5fa; font-weight:700;">Machine : ${formatNumsDash(d.machine)}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderTwoSurPlayed(payload) {
+      const box = document.getElementById('twoSurPlayedList');
+      const countEl = document.getElementById('countTwoSurPlayed');
+      const pairs = (payload && Array.isArray(payload.playedPairs)) ? payload.playedPairs : [];
+      if (countEl) countEl.textContent = `(${pairs.length})`;
       if (!box) return;
-      const plans = (payload && payload.activePlans) || [];
-      if (!plans.length) {
-        box.innerHTML = `<div class="muted">Aucun plan actif pour l'instant (${(payload && payload.totalPatterns) || 0} schéma(s) enregistrés).</div>`;
+
+      if (!pairs.length) {
+        box.innerHTML = '<div class="muted">Aucun Two sûr sorti 2 fois ou plus dans la base pour le moment.</div>';
         return;
       }
 
-      const alerts = plans.filter(p => p.drawsLeft === 0 || p.drawsLeft === 1);
-      if (alerts.length > 0 && 'Notification' in window && Notification.permission === 'granted') {
+      box.innerHTML = pairs.map((item, idx) => `
+        <div class="insight-box" style="margin-top:8px; border-color:rgba(16,185,129,0.5); cursor:pointer;" onclick="toggleBlock('playedDetails_${idx}')">
+          <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+            <strong style="font-size:15px;">Two sûr : ${escapeHtml(item.pair)}</strong>
+            <span style="font-size:12px; font-weight:800; color:#34d399;">Sorti ${item.count} fois</span>
+          </div>
+          <div class="muted" style="margin-top:3px;">
+            Dernière sortie : ${escapeHtml(item.lastDate)} (${escapeHtml(item.lastLabel || 'Tirage')}) • toucher pour voir les dates
+          </div>
+          <div id="playedDetails_${idx}" style="display:none; margin-top:8px; padding-top:8px; border-top:1px dashed var(--border);">
+            <div style="font-size:12px; color:#6ee7b7; font-weight:700; margin-bottom:4px;">Dates exactes de sortie (${item.dates.length}) :</div>
+            ${renderDrawDatesList(item.dates)}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderTwoSurPlans(payload) {
+      const box = document.getElementById('twoSurPlansList');
+      const countEl = document.getElementById('countTwoSurUpcoming');
+      const bannerEl = document.getElementById('twoSurAlertBanner');
+      const plans = (payload && Array.isArray(payload.activePlans)) ? payload.activePlans : [];
+      if (countEl) countEl.textContent = `(${plans.length})`;
+      if (!box) return;
+
+      const jourJReadyAlerts = plans.filter(p => p.allTriggersMatched && p.drawsLeft === 0);
+      if (bannerEl) {
+        if (jourJReadyAlerts.length > 0) {
+          bannerEl.style.display = 'block';
+          bannerEl.textContent = `ALERTE JOUR J (avant résultat) : ${jourJReadyAlerts.map(p => p.pair).join(', ')} — tous les pions déclencheurs ont joué !`;
+        } else {
+          bannerEl.style.display = 'none';
+          bannerEl.textContent = '';
+        }
+      }
+
+      if (jourJReadyAlerts.length > 0 && 'Notification' in window && Notification.permission === 'granted') {
         try {
-          new Notification('LotoPro 5/90 : Two sûr imminent', {
-            body: alerts.slice(0, 3).map(p => `${p.pair} (${p.drawsLeft === 0 ? 'Jour J' : 'Veille'})`).join(', ')
+          new Notification('LotoPro 5/90 : Alerte Two sûr JOUR J', {
+            body: `À jouer aujourd'hui : ${jourJReadyAlerts.slice(0, 4).map(p => p.pair).join(', ')}`
           });
         } catch (_) {}
       }
 
+      if (!plans.length) {
+        box.innerHTML = '<div class="muted">Aucun plan Two sûr en cours pour le moment.</div>';
+        return;
+      }
+
       box.innerHTML = plans.map((p, idx) => {
-        const badge = p.drawsLeft === 0
-          ? 'JOUR J (prochain tirage)'
-          : p.drawsLeft === 1
-            ? 'VEILLE / J-1'
-            : `Dans ${p.drawsLeft} tirages`;
-        const color = p.drawsLeft === 0 ? '#34d399' : p.drawsLeft === 1 ? '#f59e0b' : '#60a5fa';
+        let badge = '';
+        let color = '#60a5fa';
+        if (p.allTriggersMatched && p.drawsLeft === 0) {
+          badge = 'ALERTE JOUR J — À JOUER';
+          color = '#10b981';
+        } else if (p.drawsLeft === 0) {
+          badge = 'JOUR J';
+          color = '#34d399';
+        } else if (p.drawsLeft === 1) {
+          badge = 'VEILLE / J-1';
+          color = '#f59e0b';
+        } else {
+          badge = `Dans ${p.drawsLeft} tirages`;
+          color = '#60a5fa';
+        }
 
-        const seqHtml = Array.isArray(p.repeatedSequence) && p.repeatedSequence.length
-          ? p.repeatedSequence.map(s => `J-${s.lag}: ${String(s.num).padStart(2, '0')}`).join(' → ')
-          : 'Aucune séquence répétée';
-
-        const occHtml = Array.isArray(p.occurrences) && p.occurrences.length
-          ? p.occurrences.map(o => {
-              const pairLine = `${escapeHtml(o.pairDate)} — ${escapeHtml(o.pairLabel || '')} [${formatNumsDash(o.pairGagnants)}]`;
-              const trigLine = o.triggerDate
-                ? `${escapeHtml(o.triggerDate)} — ${escapeHtml(o.triggerLabel || '')} [${formatNumsDash(o.triggerGagnants)}] ${o.triggerMatched ? '✓' : '—'}`
-                : 'Pas de tirage précédent';
+        const triggersHtml = Array.isArray(p.triggersStatus) && p.triggersStatus.length
+          ? p.triggersStatus.map(t => {
+              const srcClass = t.source === 'Machine' ? 'machine' : 'gagnant';
+              const stateText = t.status === 'joue'
+                ? `<span style="color:#34d399; font-weight:800;">✓ Joué</span> (${escapeHtml(t.drawDate)} • ${escapeHtml(t.drawLabel || '')})`
+                : `<span style="color:#f59e0b; font-weight:700;">○ En attente</span>`;
               return `
-                <div style="margin-top:6px; padding-top:6px; border-top:1px solid var(--border); font-size:12px;">
-                  <div style="color:#34d399; font-weight:700;">Sortie : ${pairLine}</div>
-                  <div class="muted">À J-${p.lag} : ${trigLine}</div>
+                <div style="margin-top:5px; font-size:12.5px;">
+                  <strong>J-${t.lag} : ${String(t.num).padStart(2, '0')}</strong>
+                  <span class="src-tag ${srcClass}">${escapeHtml(t.source)}</span>
+                  <span class="muted">(${t.count}/${t.total})</span> — ${stateText}
                 </div>
               `;
             }).join('')
-          : '<div class="muted" style="margin-top:6px;">Aucun détail disponible.</div>';
+          : '<div class="muted" style="margin-top:5px;">Aucun pion déclencheur enregistré.</div>';
 
         return `
-          <div class="insight-box" style="margin-top:8px; border-color:${color}; cursor:pointer;" onclick="togglePlanDetails(${idx})">
+          <div class="insight-box" style="margin-top:8px; border-color:${color}; cursor:pointer;" onclick="toggleBlock('planDetails_${idx}')">
             <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
               <strong style="font-size:15px;">Two sûr : ${escapeHtml(p.pair)}</strong>
-              <span style="font-size:12px; font-weight:800; color:${color};">${badge}</span>
+              <span style="font-size:11.5px; font-weight:800; color:${color};">${badge}</span>
             </div>
             <div class="muted" style="margin-top:4px;">
-              Déclencheur ${String(p.trigger).padStart(2, '0')} (${escapeHtml(p.triggerDate)} • écart ${p.lag}) — vu ${p.repeatCount}/${p.pairOccurrences} fois (${p.ratePercent} %) • toucher pour voir le détail
+              Sorti ${p.pairOccurrences} fois • Pions joués : ${p.matchedCount}/${p.totalTriggers} (${p.ratePercent} %) • toucher pour voir le détail
             </div>
             <div id="planDetails_${idx}" style="display:none; margin-top:8px; padding-top:8px; border-top:1px dashed var(--border);">
-              <div style="font-size:12px; color:#60a5fa; font-weight:700;">Numéros répétés en ordre : ${escapeHtml(seqHtml)}</div>
-              ${occHtml}
+              <div style="font-size:12px; color:#60a5fa; font-weight:800;">Pions déclencheurs en ordre (J-10 → J-1) :</div>
+              ${triggersHtml}
+              <div style="font-size:12px; color:#6ee7b7; font-weight:800; margin-top:10px;">Dates où ${escapeHtml(p.pair)} est déjà sorti :</div>
+              ${renderDrawDatesList(p.dates)}
             </div>
           </div>
         `;
@@ -779,8 +907,10 @@
         });
         const data = await res.json().catch(() => ({}));
         if (res.ok && data.ok) {
+          state.twoSurData = data;
+          renderTwoSurPlayed(data);
           renderTwoSurPlans(data);
-          if (force) showToast('Plans Two sûr mis à jour.');
+          if (force) showToast('Two sûr déjà joués et plans à venir mis à jour.');
         }
       } catch (_) {}
     }
@@ -1847,7 +1977,7 @@
       runAutoPatternEngine();
       runNumberFollowerSearch();
       renderAdminDraws();
-      setTimeout(() => refreshTwoSurPlans(false), 1200);
+      await refreshTwoSurPlans(false);
       showToast('Résultats enregistrés !');
     }
 
@@ -1940,8 +2070,8 @@
       runAutoPatternEngine();
       runNumberFollowerSearch();
       renderAdminDraws();
-      setTimeout(() => refreshTwoSurPlans(false), 1200);
-      showToast('Résultat enregistré et agent lancé !');
+      await refreshTwoSurPlans(false);
+      showToast('Résultat enregistré et plans mis à jour !');
     }
 
     async function deleteAdminDraw(id) {
@@ -1957,8 +2087,8 @@
       runAutoPatternEngine();
       runNumberFollowerSearch();
       renderAdminDraws();
-      setTimeout(() => refreshTwoSurPlans(false), 1200);
-      showToast('Tirage supprimé.');
+      await refreshTwoSurPlans(false);
+      showToast('Tirage supprimé et plans mis à jour.');
     }
 
     function renderAdminDraws() {
