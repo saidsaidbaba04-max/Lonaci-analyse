@@ -17,6 +17,7 @@
       --green-soft: rgba(16, 185, 129, 0.14);
       --amber: #f59e0b;
       --blue: #38bdf8;
+      --blue-soft: rgba(56, 189, 248, 0.14);
       --red: #ef4444;
     }
 
@@ -32,7 +33,7 @@
 
     .wrap { max-width: 960px; margin: 0 auto; padding: 16px 14px; }
 
-    .top-header, .card, .alert-card, .prono-banner {
+    .top-header, .card, .alert-card, .prono-banner, .gemini-card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 18px;
@@ -43,6 +44,11 @@
     .alert-card {
       background: linear-gradient(135deg, rgba(245, 158, 11, 0.16), rgba(56, 189, 248, 0.10));
       border-color: rgba(245, 158, 11, 0.55);
+    }
+
+    .gemini-card {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.14), rgba(16, 185, 129, 0.08));
+      border-color: rgba(56, 189, 248, 0.65);
     }
 
     .prono-banner {
@@ -110,6 +116,8 @@
       margin-bottom: 4px;
     }
 
+    .kicker.blue { color: var(--blue); }
+
     .card-title { font-size: 17px; font-weight: 800; margin-bottom: 10px; }
 
     .prono-line, .draw-sheet, .history-item, .insight-box, .draft-row {
@@ -137,6 +145,7 @@
     .batch-date-bar > div { flex: 1 1 180px; }
 
     .prono-value { font-size: 16px; font-weight: 800; color: #6ee7b7; }
+    .prono-value.blue { color: #7dd3fc; }
     .line-gagnants { font-size: 14px; font-weight: 800; color: #34d399; margin-bottom: 3px; }
     .line-machine { font-size: 13px; font-weight: 700; color: #60a5fa; }
 
@@ -162,6 +171,12 @@
       background: var(--green-soft);
       color: #6ee7b7;
       border: 1px solid rgba(16, 185, 129, 0.5);
+    }
+
+    .ball.blue {
+      background: var(--blue-soft);
+      color: #7dd3fc;
+      border-color: rgba(56, 189, 248, 0.55);
     }
 
     .ranked-ball-item {
@@ -205,6 +220,7 @@
       margin-top: 10px;
     }
 
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn.amber { background: var(--amber); color: #191002; }
     .btn.blue { background: var(--blue); color: #05131e; }
     .btn.danger { background: var(--red); color: #fff; padding: 6px 10px; font-size: 12px; margin-top: 0; }
@@ -314,11 +330,26 @@
           <button class="btn ghost" style="margin-top:0;" onclick="lockAdminView()">Verrouiller PIN</button>
         </div>
 
-        <!-- NUMÉROS CHAUDS & TOP 5 SUIVANTS (GAGNANTS) -->
+        <!-- 1. ANALYSE LOCALE (CALCUL INTERNE DE L'APPLICATION) -->
         <div class="alert-card">
-          <div class="kicker">NUMÉROS CHAUDS &amp; SUIVANTS (GAGNANTS)</div>
+          <div class="kicker">CALCUL LOCAL — NUMÉROS CHAUDS &amp; SUIVANTS (GAGNANTS)</div>
           <div class="card-title">Chauds du moment &amp; Top 5 suivants du résultat actuel</div>
           <div id="autoPatternAlertBody" class="muted">Analyse en cours...</div>
+        </div>
+
+        <!-- 2. ANALYSE IA GEMINI (TOTALEMENT SÉPARÉE DU CALCUL LOCAL) -->
+        <div class="gemini-card">
+          <div class="kicker blue">PRONOSTICS IA GEMINI — SÉPARÉS DU CALCUL LOCAL</div>
+          <div class="card-title">Analyse Gemini sur ta base de données</div>
+          <div class="muted">
+            Cet espace est indépendant du calcul local ci-dessus. Il lit directement les tirages et schémas enregistrés en base pour afficher la proposition de Gemini sans modifier ton formulaire tant que tu ne cliques pas sur « Copier vers le formulaire ».
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
+            <button id="btnActivateGemini" class="btn blue" style="margin-top:0;" onclick="activateGeminiAnalysis()">
+              Activer l'analyse Gemini
+            </button>
+          </div>
+          <div id="geminiResultBox" class="insight-box" style="display:none; margin-top:10px;"></div>
         </div>
 
         <!-- RECHERCHE PAR NUMÉRO (GAGNANTS) -->
@@ -360,11 +391,11 @@
           <textarea id="pronoNote"></textarea>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button class="btn" onclick="publishDailyProno()">Valider et afficher côté Visiteur</button>
-            <button class="btn amber" onclick="applyAnticipationToProno()">Appliquer les numéros chauds</button>
+            <button class="btn amber" onclick="applyAnticipationToProno()">Appliquer les numéros chauds (local)</button>
           </div>
         </div>
 
-        <!-- MISE À JOUR DES RÉSULTATS (EXACTEMENT TON SYSTÈME QUI MARCHE) -->
+        <!-- MISE À JOUR DES RÉSULTATS -->
         <div class="card" style="border-color: var(--blue);">
           <div class="kicker">MISE À JOUR DES RÉSULTATS</div>
           <div class="card-title">Copier-coller, Image ou Manuel puis valider</div>
@@ -459,6 +490,7 @@
       isAdmin: false,
       visitorDaysLimit: 2,
       anticipatedNumbers: [],
+      lastGeminiPrediction: null,
       pendingDraftDraws: [],
       batchDate: new Date().toISOString().slice(0, 10),
       activeDraftTarget: 'paste'
@@ -830,6 +862,79 @@
       `).join('')}</div>`;
     }
 
+    function renderBlueBalls(nums) {
+      if (!nums || !nums.length) return '<span class="muted">—</span>';
+      return `<div class="balls">${nums.map(num => `<span class="ball blue">${String(num).padStart(2, '0')}</span>`).join('')}</div>`;
+    }
+
+    // --- ANALYSE GEMINI (TOTALEMENT SÉPARÉE DU CALCUL LOCAL) ---
+    async function activateGeminiAnalysis() {
+      if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
+
+      const btn = document.getElementById('btnActivateGemini');
+      const box = document.getElementById('geminiResultBox');
+      btn.disabled = true;
+      btn.textContent = 'Analyse Gemini en cours...';
+      box.style.display = 'block';
+      box.innerHTML = '<div class="muted">Lecture de la base de données et analyse Gemini en cours...</div>';
+
+      try {
+        const res = await fetch('/api/ai-predict', {
+          method: 'POST',
+          headers: adminHeaders(),
+          body: JSON.stringify({})
+        });
+        const data = await res.json().catch(() => ({}));
+
+        if (!res.ok || !data.ok) {
+          box.innerHTML = `<div style="color:var(--red); font-weight:700;">${escapeHtml(data.error || 'Erreur lors de l’analyse Gemini.')}</div>`;
+          return;
+        }
+
+        const pred = data.prediction || {};
+        const twoSurNums = Array.isArray(pred.twoSur) ? pred.twoSur : [];
+        const permNums = Array.isArray(pred.perm) ? pred.perm : [];
+        const twoSurStr = twoSurNums.map(n => String(n).padStart(2, '0')).join('-');
+        const permStr = permNums.map(n => String(n).padStart(2, '0')).join('-');
+
+        state.lastGeminiPrediction = {
+          twoSur: twoSurStr,
+          perm: permStr,
+          note: pred.note || '',
+          analyse: pred.analyse || ''
+        };
+
+        box.innerHTML = `
+          <div class="kicker blue">PROPOSITION GEMINI • ${data.analyzedCount} TIRAGES (${escapeHtml(String(data.dbMode || '').toUpperCase())})</div>
+          ${data.lastDrawLabel ? `<div class="muted" style="font-size:12px; margin-bottom:8px;">Dernier tirage pris en compte : ${escapeHtml(data.lastDrawLabel)}</div>` : ''}
+          <div class="muted" style="font-weight:700;">Two sur (Gemini)</div>
+          ${renderBlueBalls(twoSurNums)}
+          <div class="muted" style="font-weight:700; margin-top:10px;">Perm (Gemini)</div>
+          ${renderBlueBalls(permNums)}
+          <div class="muted" style="margin-top:10px;"><strong>Analyse :</strong> ${escapeHtml(pred.analyse || '')}</div>
+          ${pred.note ? `<div class="muted" style="margin-top:6px;"><strong>Note :</strong> ${escapeHtml(pred.note)}</div>` : ''}
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+            <button type="button" class="btn ghost" style="margin-top:0;" onclick="copyGeminiToPronoForm()">Copier vers le formulaire Visiteur</button>
+          </div>
+        `;
+        showToast('Pronostic Gemini prêt (séparé du calcul local).');
+      } catch (err) {
+        box.innerHTML = `<div style="color:var(--red); font-weight:700;">Erreur réseau : ${escapeHtml(err.message)}</div>`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Activer l'analyse Gemini";
+      }
+    }
+
+    function copyGeminiToPronoForm() {
+      const p = state.lastGeminiPrediction;
+      if (!p) return showToast('Lance d’abord l’analyse Gemini.', true);
+      if (p.twoSur) document.getElementById('pronoTwoSur').value = p.twoSur;
+      if (p.perm) document.getElementById('pronoPerm').value = p.perm;
+      if (p.note) document.getElementById('pronoNote').value = p.note;
+      showToast('Pronostic Gemini copié dans le formulaire (non publié).');
+    }
+
     function runAutoPatternEngine() {
       const alertBody = document.getElementById('autoPatternAlertBody');
       if (!alertBody) return;
@@ -929,7 +1034,7 @@
       if (nums.length < 2) return showToast('Pas assez de numéros disponibles.', true);
       document.getElementById('pronoTwoSur').value = nums.slice(0, 2).join('-');
       document.getElementById('pronoPerm').value = nums.slice(0, 4).join('-');
-      showToast('Chiffres appliqués au pronostic.');
+      showToast('Chiffres du calcul local appliqués au pronostic.');
     }
 
     async function loadAllData() {
