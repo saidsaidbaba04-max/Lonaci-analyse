@@ -114,6 +114,15 @@ function sortDrawsChronologically(draws) {
   });
 }
 
+function cleanPlainText(str) {
+  return String(str || '')
+    .replace(/\*\*/g, '')
+    .replace(/^#{1,6}\s*/gm, '')
+    .replace(/^-{3,}$/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 function defaultState() {
   return {
     draws: [],
@@ -226,6 +235,41 @@ function requireAdminPin(req, res, next) {
   return res.status(401).json({ ok: false, error: 'PIN Admin invalide ou manquant.' });
 }
 
+// --- APPEL GEMINI ROBUSTE (TIMEOUT + 1 RETRY EN CAS DE SURCHARGE) ---
+async function callGeminiWithRetry(payload) {
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
+
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(22000)
+      });
+
+      const json = await response.json().catch(() => ({}));
+      if (response.ok) return json;
+
+      const msg = (json.error && json.error.message) || `Erreur API Gemini (${response.status})`;
+      if ((response.status === 429 || response.status === 503) && attempt === 0) {
+        await new Promise(r => setTimeout(r, 1200));
+        lastErr = new Error(msg);
+        continue;
+      }
+      throw new Error(msg);
+    } catch (err) {
+      lastErr = err;
+      if (attempt === 0 && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastErr || new Error('Échec de connexion à Gemini.');
+}
+
 // --- OUTILS DE L'AGENT IA (FUNCTION CALLING SUR TA BASE) ---
 
 const AGENT_TOOLS = [
@@ -235,7 +279,7 @@ const AGENT_TOOLS = [
     parameters: {
       type: 'OBJECT',
       properties: {
-        limit: { type: 'INTEGER', description: 'Nombre de tirages récents à retourner (max 40).' }
+        limit: { type: 'INTEGER', description: 'Nombre de tirages récents à retourner (max 30).' }
       }
     }
   },
@@ -248,7 +292,7 @@ const AGENT_TOOLS = [
         number: { type: 'INTEGER', description: 'Numéro à chercher dans Gagnants (1 à 90).' },
         label: { type: 'STRING', description: 'Nom partiel du jeu (ex: Cash, Digital, Reveil).' },
         date: { type: 'STRING', description: 'Date au format YYYY-MM-DD.' },
-        limit: { type: 'INTEGER', description: 'Maximum de résultats (défaut 20).' }
+        limit: { type: 'INTEGER', description: 'Maximum de résultats (défaut 15).' }
       }
     }
   },
@@ -259,29 +303,21 @@ const AGENT_TOOLS = [
       type: 'OBJECT',
       properties: {
         number: { type: 'INTEGER', description: 'Numéro déclencheur (1 à 90).' },
-        step: { type: 'INTEGER', description: 'Décalage de tirage : 1 pour le tirage juste après, 2 pour 2 tirages après (défaut 1).' }
+        step: { type: 'INTEGER', description: 'Décalage : 1 pour le tirage juste après, 2 pour 2 tirages après (défaut 1).' }
       },
       required: ['number']
     }
   },
   {
     name: 'verify_schema',
-    description: 'Teste un schéma sur TOUTE la base : vérifie combien de fois les déclencheurs apparaissent et combien de fois au moins une cible sort N tirages plus tard.',
+    description: 'Teste un schéma sur TOUTE la base : occurrences des déclencheurs et sorties des cibles N tirages plus tard.',
     parameters: {
       type: 'OBJECT',
       properties: {
-        triggers: {
-          type: 'ARRAY',
-          items: { type: 'INTEGER' },
-          description: 'Liste des numéros déclencheurs (1 à 90).'
-        },
-        targets: {
-          type: 'ARRAY',
-          items: { type: 'INTEGER' },
-          description: 'Liste des numéros cibles attendus (1 à 90).'
-        },
+        triggers: { type: 'ARRAY', items: { type: 'INTEGER' }, description: 'Numéros déclencheurs (1 à 90).' },
+        targets: { type: 'ARRAY', items: { type: 'INTEGER' }, description: 'Numéros cibles attendus (1 à 90).' },
         step: { type: 'INTEGER', description: 'Nombre de tirages après le déclencheur (défaut 1).' },
-        matchAllTriggers: { type: 'BOOLEAN', description: 'true si TOUS les déclencheurs doivent être présents ensemble, false si AU MOINS UN suffit.' }
+        matchAllTriggers: { type: 'BOOLEAN', description: 'true si TOUS les déclencheurs doivent être présents ensemble.' }
       },
       required: ['triggers', 'targets']
     }
@@ -293,33 +329,24 @@ const AGENT_TOOLS = [
   },
   {
     name: 'save_schema',
-    description: 'Enregistre un nouveau schéma validé directement dans la base de données MongoDB/JSON.',
+    description: 'Enregistre un nouveau schéma validé dans la base MongoDB/JSON.',
     parameters: {
       type: 'OBJECT',
       properties: {
         title: { type: 'STRING', description: 'Titre court et clair du schéma.' },
-        triggers: {
-          type: 'ARRAY',
-          items: { type: 'INTEGER' },
-          description: 'Numéros déclencheurs (1 à 90).'
-        },
-        targets: {
-          type: 'ARRAY',
-          items: { type: 'INTEGER' },
-          description: 'Numéros cibles (1 à 90).'
-        }
+        triggers: { type: 'ARRAY', items: { type: 'INTEGER' }, description: 'Numéros déclencheurs (1 à 90).' },
+        targets: { type: 'ARRAY', items: { type: 'INTEGER' }, description: 'Numéros cibles (1 à 90).' }
       },
       required: ['title', 'triggers', 'targets']
     }
   }
 ];
 
-async function executeAgentTool(name, args = {}) {
-  const state = await getFullState();
-  const chron = sortDrawsChronologically(state.draws);
+async function executeAgentTool(name, args = {}, cachedState) {
+  const chron = sortDrawsChronologically(cachedState.draws);
 
   if (name === 'get_recent_draws') {
-    const limit = Math.max(1, Math.min(40, Number(args.limit) || 15));
+    const limit = Math.max(1, Math.min(30, Number(args.limit) || 10));
     return {
       totalDraws: chron.length,
       draws: chron.slice(-limit).map(d => ({
@@ -336,7 +363,7 @@ async function executeAgentTool(name, args = {}) {
     const targetNum = Number(args.number);
     const labelQ = String(args.label || '').trim().toLowerCase();
     const dateQ = String(args.date || '').trim();
-    const limit = Math.max(1, Math.min(30, Number(args.limit) || 20));
+    const limit = Math.max(1, Math.min(25, Number(args.limit) || 15));
 
     const matched = chron.filter(d => {
       if (Number.isInteger(targetNum) && targetNum >= 1 && targetNum <= 90) {
@@ -403,7 +430,7 @@ async function executeAgentTool(name, args = {}) {
         const gNext = (chron[i + step].gagnants || []).slice(0, 5);
         const hits = targets.filter(t => gNext.includes(t));
         if (hits.length > 0) hitCount++;
-        if (examples.length < 6) {
+        if (examples.length < 5) {
           examples.push({
             triggerDraw: `${chron[i].date} ${chron[i].label} [${gA.join('-')}]`,
             nextDraw: `${chron[i + step].date} ${chron[i + step].label} [${gNext.join('-')}]`,
@@ -427,7 +454,7 @@ async function executeAgentTool(name, args = {}) {
   }
 
   if (name === 'list_schemas') {
-    return { schemas: (state.schemas || []).slice(0, 30) };
+    return { schemas: (cachedState.schemas || []).slice(0, 30) };
   }
 
   if (name === 'save_schema') {
@@ -443,8 +470,12 @@ async function executeAgentTool(name, args = {}) {
 
     if (dbMode === 'mongodb') {
       const exists = await SchemaModel.findOne({ title: item.title }).lean();
-      if (!exists) await SchemaModel.create(item);
-      else return { saved: false, alreadyExists: true, schema: exists };
+      if (!exists) {
+        await SchemaModel.create(item);
+        cachedState.schemas.unshift(item);
+      } else {
+        return { saved: false, alreadyExists: true, schema: exists };
+      }
     } else {
       const local = readLocalDb();
       if (local.schemas.some(s => s.title === item.title)) {
@@ -452,6 +483,7 @@ async function executeAgentTool(name, args = {}) {
       }
       local.schemas.unshift(item);
       writeLocalDb(local);
+      cachedState.schemas.unshift(item);
     }
 
     return { saved: true, schema: item };
@@ -460,32 +492,23 @@ async function executeAgentTool(name, args = {}) {
   return { error: `Outil inconnu : ${name}` };
 }
 
-async function runGeminiAgentLoop({ contents, systemText, maxSteps = 5 }) {
+async function runGeminiAgentLoop({ contents, systemText, maxSteps = 3, preloadedState = null }) {
   if (!GEMINI_API_KEY) {
     throw new Error('GEMINI_API_KEY non configurée.');
   }
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
+  // 1 seule lecture MongoDB par requête agent (beaucoup plus rapide)
+  const cachedState = preloadedState || (await getFullState());
   const workingContents = [...contents];
   const toolsUsed = [];
   const savedSchemas = [];
 
   for (let step = 0; step < maxSteps; step++) {
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemText }] },
-        contents: workingContents,
-        tools: [{ functionDeclarations: AGENT_TOOLS }]
-      })
+    const json = await callGeminiWithRetry({
+      systemInstruction: { parts: [{ text: systemText }] },
+      contents: workingContents,
+      tools: [{ functionDeclarations: AGENT_TOOLS }]
     });
-
-    const json = await response.json();
-    if (!response.ok) {
-      const apiErr = (json.error && json.error.message) || `Erreur API Gemini (${response.status})`;
-      throw new Error(apiErr);
-    }
 
     const candidateContent = ((json.candidates || [])[0] || {}).content;
     if (!candidateContent || !Array.isArray(candidateContent.parts)) {
@@ -499,7 +522,7 @@ async function runGeminiAgentLoop({ contents, systemText, maxSteps = 5 }) {
         .map(p => p.text)
         .join('\n')
         .trim();
-      return { reply: finalText || 'Analyse terminée.', toolsUsed, savedSchemas };
+      return { reply: cleanPlainText(finalText || 'Analyse terminée.'), toolsUsed, savedSchemas };
     }
 
     workingContents.push(candidateContent);
@@ -511,7 +534,7 @@ async function runGeminiAgentLoop({ contents, systemText, maxSteps = 5 }) {
       const toolArgs = fc.args || {};
       toolsUsed.push(toolName);
 
-      const toolResult = await executeAgentTool(toolName, toolArgs);
+      const toolResult = await executeAgentTool(toolName, toolArgs, cachedState);
       if (toolName === 'save_schema' && toolResult && toolResult.saved && toolResult.schema) {
         savedSchemas.push(toolResult.schema);
       }
@@ -528,7 +551,7 @@ async function runGeminiAgentLoop({ contents, systemText, maxSteps = 5 }) {
   }
 
   return {
-    reply: 'Analyse arrêtée après le nombre maximum de vérifications.',
+    reply: 'Analyse terminée après plusieurs vérifications sur la base. Reformule ou précise ta demande pour aller plus loin.',
     toolsUsed,
     savedSchemas
   };
@@ -541,14 +564,22 @@ async function runAutoAgentAfterNewDraws(newDraws) {
     const latest = newDraws[newDraws.length - 1];
     const systemText = `Tu es un agent autonome d'analyse Loto 5/90 connecté à la base de données (${dbMode}).
 Un nouveau tirage vient d'être ajouté : ${latest.date} — ${latest.label} | Gagnants: [${(latest.gagnants || []).join(', ')}].
-Utilise tes outils pour :
-1. Lister les schémas enregistrés (list_schemas) et vérifier si certains sont déclenchés par ce nouveau tirage.
-2. Analyser les numéros suivants (analyze_followers) sur au moins 1 ou 2 numéros clés du nouveau tirage.
-3. Rédiger un rapport très concis en français (max 6 lignes) avec :
-   - Signaux détectés sur ce nouveau tirage
-   - Piste indicative (Two sur + Perm) basée uniquement sur les chiffres vérifiés par tes outils
-   - Un bref rappel que les tirages restent indépendants et aléatoires.
-N'appelle PAS save_schema pendant le rapport automatique.`;
+
+Utilise tes outils pour vérifier :
+1. list_schemas() et analyze_followers() sur au moins 2 numéros de ce nouveau tirage (${(latest.gagnants || []).join(', ')}).
+2. verify_schema() sur tes meilleurs candidats pour donner des chiffres réels.
+
+Règles strictes :
+- Base-toi UNIQUEMENT sur ce que tes outils retournent (cite les vrais compteurs et taux %).
+- Priorise des nouveaux numéros (absents du dernier tirage) pour le Two sûr et la Perm. Si un numéro du dernier tirage ressort vraiment fort dans tes outils (vrai compteur de répétition ou schéma déclenché), tu peux le signaler à part sur une ligne "Répétition possible : XX (raison chiffrée)" — ne le mets dans la Perm que si les chiffres le justifient vraiment, jamais par habitude.
+- Réponds en texte simple sans Markdown (pas de #, pas de **, pas de ---).
+- Structure courte :
+  Dernier tirage analysé : ...
+  Signaux vérifiés : ...
+  Two sûr : XX - YY
+  Perm : AA - BB - CC - DD
+  Rappel : tirages aléatoires et indépendants.
+- N'appelle PAS save_schema pendant le rapport automatique.`;
 
     const result = await runGeminiAgentLoop({
       contents: [
@@ -556,25 +587,22 @@ N'appelle PAS save_schema pendant le rapport automatique.`;
           role: 'user',
           parts: [
             {
-              text: `Nouveau tirage ajouté : ${latest.date} ${latest.label} Gagnants [${(latest.gagnants || []).join('-')}]. Fais ta vérification automatique et donne ton rapport.`
+              text: `Nouveau tirage ajouté : ${latest.date} ${latest.label} [${(latest.gagnants || []).join('-')}]. Fais ta vérification automatique.`
             }
           ]
         }
       ],
       systemText,
-      maxSteps: 4
+      maxSteps: 3
     });
 
-    const report = {
+    await saveSetting('lastAgentReport', {
       triggeredBy: `${latest.date} — ${latest.label} (${(latest.gagnants || []).join('-')})`,
       reply: result.reply,
       toolsUsed: Array.from(new Set(result.toolsUsed)),
       dbMode,
       createdAt: new Date().toISOString()
-    };
-
-    await saveSetting('lastAgentReport', report);
-    console.log('Rapport automatique Agent IA sauvegardé pour :', report.triggeredBy);
+    });
   } catch (err) {
     console.error('Erreur Agent IA automatique :', err.message);
     await saveSetting('lastAgentReport', {
@@ -707,7 +735,6 @@ app.post('/api/draws', requireAdminPin, async (req, res) => {
         writeLocalDb(current);
       }
 
-      // Déclenche automatiquement l'agent IA en arrière-plan
       if (GEMINI_API_KEY) {
         runAutoAgentAfterNewDraws(toAdd).catch(() => {});
       }
@@ -783,7 +810,7 @@ app.post('/api/schemas', requireAdminPin, async (req, res) => {
   }
 });
 
-// Chat / Agent IA interactif (avec outils MongoDB + image + sauvegarde de schéma)
+// Chat / Agent IA interactif (rapide, 1 lecture DB, timeout géré)
 app.post('/api/ai-chat', requireAdminPin, async (req, res) => {
   try {
     if (!GEMINI_API_KEY) {
@@ -791,19 +818,25 @@ app.post('/api/ai-chat', requireAdminPin, async (req, res) => {
     }
 
     const { messages, imageBase64, mimeType } = req.body || {};
-    const safeMessages = Array.isArray(messages) ? messages.slice(-16) : [];
+    const safeMessages = Array.isArray(messages) ? messages.slice(-10) : [];
     if (!safeMessages.length && !imageBase64) {
       return res.status(400).json({ ok: false, error: 'Écris un message ou joins une image.' });
     }
 
-    const systemText = `Tu es un vrai agent IA d'analyse Loto 5/90 connecté directement à la base de données (${dbMode}) avec des outils réels.
-Avant de répondre sur des tendances, des numéros ou un schéma, UTILISE TES OUTILS (get_recent_draws, search_draws, analyze_followers, verify_schema, list_schemas) pour vérifier les faits exacts dans la base.
-Si l'utilisateur te montre une image ou décrit un schéma :
-- Extrais/comprends son idée
-- Vérifie-la réellement avec verify_schema / search_draws sur tout l'historique
-- Donne les vrais chiffres (occurrences, réussites, taux, exemples de dates)
-- Si l'utilisateur demande d'enregistrer le schéma, utilise save_schema
-Reste honnête : ne jamais inventer de tirage absent, et rappelle brièvement que le Loto 5/90 reste aléatoire et indépendant.`;
+    const preloadedState = await getFullState();
+    const chron = sortDrawsChronologically(preloadedState.draws);
+    const lastDraw = chron[chron.length - 1] || null;
+
+    const systemText = `Tu es un vrai agent IA d'analyse Loto 5/90 connecté uniquement à la base de données de l'application (${chron.length} tirages en mode ${dbMode}).
+Dernier tirage enregistré : ${lastDraw ? `${lastDraw.date} — ${lastDraw.label} [${(lastDraw.gagnants || []).join(', ')}]` : 'aucun'}.
+
+Consignes :
+- Utilise tes outils (analyze_followers, verify_schema, search_draws, list_schemas) pour vérifier tes affirmations sur toute la base avant de répondre.
+- Prends bien en compte les numéros du dernier tirage comme déclencheurs d'analyse.
+- Priorise des nouveaux numéros (absents du dernier tirage) pour le Two sûr et la Perm. Si un numéro du dernier tirage ressort vraiment fort dans tes outils (vrai compteur de répétition ou schéma déclenché), tu peux le signaler à part sur une ligne "Répétition possible : XX (raison chiffrée)" — ne le mets dans la Perm que si les chiffres le justifient vraiment, jamais par habitude.
+- Si l'utilisateur demande d'enregistrer un schéma, utilise save_schema.
+- Réponds en texte simple sans Markdown (pas de #, pas de **, pas de ---).
+- Cite les vrais chiffres retournés par tes outils et rappelle brièvement que les tirages restent aléatoires et indépendants.`;
 
     const contents = [];
     for (let i = 0; i < safeMessages.length; i++) {
@@ -836,7 +869,8 @@ Reste honnête : ne jamais inventer de tirage absent, et rappelle brièvement qu
     const result = await runGeminiAgentLoop({
       contents,
       systemText,
-      maxSteps: 5
+      maxSteps: 3,
+      preloadedState
     });
 
     res.json({
@@ -860,19 +894,44 @@ app.post('/api/ai-predict', requireAdminPin, async (req, res) => {
       return res.status(400).json({ ok: false, error: 'GEMINI_API_KEY non configurée.' });
     }
 
-    const systemText = `Tu es un agent d'analyse Loto 5/90 connecté à la base de données (${dbMode}).
-Utilise get_recent_draws, list_schemas et analyze_followers pour vérifier les données réelles avant de répondre.
-Donne une synthèse concise en français avec un Two sur (2 numéros) et une Perm (4 numéros) basés sur tes vérifications, plus un rappel bref que les tirages restent indépendants et aléatoires.`;
+    const preloadedState = await getFullState();
+    const chron = sortDrawsChronologically(preloadedState.draws);
+    const lastDraw = chron[chron.length - 1] || null;
+    if (!lastDraw) {
+      return res.status(400).json({ ok: false, error: 'Aucun tirage enregistré dans la base.' });
+    }
+
+    const systemText = `Tu es un agent d'analyse Loto 5/90 connecté à la base de données (${chron.length} tirages, mode ${dbMode}).
+Dernier tirage enregistré : ${lastDraw.date} — ${lastDraw.label} | Gagnants: [${(lastDraw.gagnants || []).join(', ')}].
+
+Utilise tes outils (list_schemas, analyze_followers sur au moins 2 numéros du dernier tirage, et verify_schema sur tes candidats) pour vérifier les vrais chiffres.
+
+Règles strictes :
+- Prends bien en compte les 5 numéros du dernier tirage comme déclencheurs d'analyse.
+- Priorise des nouveaux numéros (absents du dernier tirage) pour le Two sûr et la Perm. Si un numéro du dernier tirage ressort vraiment fort dans tes outils (vrai compteur de répétition ou schéma déclenché), tu peux le signaler à part sur une ligne "Répétition possible : XX (raison chiffrée)" — ne le mets dans la Perm que si les chiffres le justifient vraiment, jamais par habitude.
+- Cite les vrais chiffres retournés par tes outils (occurrences, taux %, dates d'exemples).
+- Réponds en texte simple sans Markdown (pas de #, pas de **, pas de ---).
+- Structure courte :
+  Dernier tirage analysé : ...
+  Ce que la base montre : ...
+  Two sûr : XX - YY
+  Perm : AA - BB - CC - DD
+  Rappel : tirages aléatoires et indépendants.`;
 
     const result = await runGeminiAgentLoop({
       contents: [
         {
           role: 'user',
-          parts: [{ text: 'Vérifie les derniers tirages et schémas enregistrés, puis donne ton analyse et ta piste (Two sur et Perm).' }]
+          parts: [
+            {
+              text: `Analyse la base à partir du dernier tirage (${lastDraw.date} ${lastDraw.label} [${(lastDraw.gagnants || []).join('-')}]) et propose un Two sûr et une Perm.`
+            }
+          ]
         }
       ],
       systemText,
-      maxSteps: 4
+      maxSteps: 3,
+      preloadedState
     });
 
     res.json({
@@ -907,33 +966,17 @@ Règles strictes :
 Réponds uniquement en JSON valide :
 {"draws":[{"date":"YYYY-MM-DD","label":"...","gagnants":[1,2,3,4,5],"machine":[6,7,8,9,10]}]}`;
 
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              { text: prompt },
-              {
-                inlineData: {
-                  mimeType: mimeType || 'image/jpeg',
-                  data: imageBase64
-                }
-              }
-            ]
-          }
-        ],
-        generationConfig: { responseMimeType: 'application/json' }
-      })
+    const json = await callGeminiWithRetry({
+      contents: [
+        {
+          parts: [
+            { text: prompt },
+            { inlineData: { mimeType: mimeType || 'image/jpeg', data: imageBase64 } }
+          ]
+        }
+      ],
+      generationConfig: { responseMimeType: 'application/json' }
     });
-
-    const json = await response.json();
-    if (!response.ok) {
-      const apiErr = (json.error && json.error.message) || `Erreur API Gemini (${response.status})`;
-      return res.status(response.status).json({ ok: false, error: apiErr });
-    }
 
     const rawText = (((json.candidates || [])[0] || {}).content || {}).parts?.[0]?.text || '{}';
     const parsed = JSON.parse(rawText);
@@ -971,33 +1014,17 @@ Réponds uniquement en JSON valide :
 {"summary":"résumé court en français","targets":[10,20,30,40]}
 où "targets" contient 2 à 5 entiers entre 1 et 90.`;
 
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              { text: prompt },
-              {
-                inlineData: {
-                  mimeType: mimeType || 'image/jpeg',
-                  data: imageBase64
-                }
-              }
-            ]
-          }
-        ],
-        generationConfig: { responseMimeType: 'application/json' }
-      })
+    const json = await callGeminiWithRetry({
+      contents: [
+        {
+          parts: [
+            { text: prompt },
+            { inlineData: { mimeType: mimeType || 'image/jpeg', data: imageBase64 } }
+          ]
+        }
+      ],
+      generationConfig: { responseMimeType: 'application/json' }
     });
-
-    const json = await response.json();
-    if (!response.ok) {
-      const apiErr = (json.error && json.error.message) || `Erreur API Gemini (${response.status})`;
-      return res.status(response.status).json({ ok: false, error: apiErr });
-    }
 
     const rawText = (((json.candidates || [])[0] || {}).content || {}).parts?.[0]?.text || '{}';
     const parsed = JSON.parse(rawText);
