@@ -235,7 +235,7 @@ function requireAdminPin(req, res, next) {
   return res.status(401).json({ ok: false, error: 'PIN Admin invalide ou manquant.' });
 }
 
-// --- APPEL GEMINI ROBUSTE (TIMEOUT + 1 RETRY EN CAS DE SURCHARGE) ---
+// --- APPEL GEMINI ROBUSTE ---
 async function callGeminiWithRetry(payload) {
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
 
@@ -270,8 +270,7 @@ async function callGeminiWithRetry(payload) {
   throw lastErr || new Error('Échec de connexion à Gemini.');
 }
 
-// --- OUTILS DE L'AGENT IA (FUNCTION CALLING SUR TA BASE) ---
-
+// --- OUTILS DE L'AGENT IA ---
 const AGENT_TOOLS = [
   {
     name: 'get_recent_draws',
@@ -497,7 +496,6 @@ async function runGeminiAgentLoop({ contents, systemText, maxSteps = 3, preloade
     throw new Error('GEMINI_API_KEY non configurée.');
   }
 
-  // 1 seule lecture MongoDB par requête agent (beaucoup plus rapide)
   const cachedState = preloadedState || (await getFullState());
   const workingContents = [...contents];
   const toolsUsed = [];
@@ -512,7 +510,7 @@ async function runGeminiAgentLoop({ contents, systemText, maxSteps = 3, preloade
 
     const candidateContent = ((json.candidates || [])[0] || {}).content;
     if (!candidateContent || !Array.isArray(candidateContent.parts)) {
-      return { reply: 'Aucune réponse reçue de l’agent.', toolsUsed, savedSchemas };
+      return { reply: 'Aucune réponse reçue.', toolsUsed, savedSchemas };
     }
 
     const functionCalls = candidateContent.parts.filter(p => p.functionCall);
@@ -551,35 +549,29 @@ async function runGeminiAgentLoop({ contents, systemText, maxSteps = 3, preloade
   }
 
   return {
-    reply: 'Analyse terminée après plusieurs vérifications sur la base. Reformule ou précise ta demande pour aller plus loin.',
+    reply: 'Analyse incomplète, réessaie dans un instant.',
     toolsUsed,
     savedSchemas
   };
 }
 
-// Exécution automatique de l'agent dès qu'un nouveau tirage est ajouté
+// Exécution automatique dès qu'un nouveau tirage est ajouté (écrase l'ancien rapport)
 async function runAutoAgentAfterNewDraws(newDraws) {
   if (!GEMINI_API_KEY || !Array.isArray(newDraws) || !newDraws.length) return;
   try {
     const latest = newDraws[newDraws.length - 1];
-    const systemText = `Tu es un agent autonome d'analyse Loto 5/90 connecté à la base de données (${dbMode}).
-Un nouveau tirage vient d'être ajouté : ${latest.date} — ${latest.label} | Gagnants: [${(latest.gagnants || []).join(', ')}].
+    const systemText = `Tu es un agent d'analyse Loto 5/90 connecté à la base (${dbMode}).
+Dernier tirage : ${latest.date} — ${latest.label} [${(latest.gagnants || []).join(', ')}].
 
-Utilise tes outils pour vérifier :
-1. list_schemas() et analyze_followers() sur au moins 2 numéros de ce nouveau tirage (${(latest.gagnants || []).join(', ')}).
-2. verify_schema() sur tes meilleurs candidats pour donner des chiffres réels.
+Utilise analyze_followers() sur au moins 2 numéros du dernier tirage et verify_schema() sur tes candidats pour obtenir les vrais taux historiques (%).
 
 Règles strictes :
-- Base-toi UNIQUEMENT sur ce que tes outils retournent (cite les vrais compteurs et taux %).
-- Priorise des nouveaux numéros (absents du dernier tirage) pour le Two sûr et la Perm. Si un numéro du dernier tirage ressort vraiment fort dans tes outils (vrai compteur de répétition ou schéma déclenché), tu peux le signaler à part sur une ligne "Répétition possible : XX (raison chiffrée)" — ne le mets dans la Perm que si les chiffres le justifient vraiment, jamais par habitude.
-- Réponds en texte simple sans Markdown (pas de #, pas de **, pas de ---).
-- Structure courte :
-  Dernier tirage analysé : ...
-  Signaux vérifiés : ...
-  Two sûr : XX - YY
-  Perm : AA - BB - CC - DD
-  Rappel : tirages aléatoires et indépendants.
-- N'appelle PAS save_schema pendant le rapport automatique.`;
+- Priorise des nouveaux numéros (absents du dernier tirage). Si un numéro du dernier tirage ressort vraiment fort dans tes outils, ajoute la ligne "Répétition possible : XX (YY %)" sinon ne l'ajoute pas.
+- N'écris AUCUNE explication, AUCUN paragraphe, AUCUN Markdown (#, **, ---).
+- N'appelle PAS save_schema.
+- Réponds UNIQUEMENT avec ces lignes exactes :
+Two sûr : XX - YY (ZZ % historique)
+Perm : AA - BB - CC - DD (WW % historique)`;
 
     const result = await runGeminiAgentLoop({
       contents: [
@@ -587,7 +579,7 @@ Règles strictes :
           role: 'user',
           parts: [
             {
-              text: `Nouveau tirage ajouté : ${latest.date} ${latest.label} [${(latest.gagnants || []).join('-')}]. Fais ta vérification automatique.`
+              text: `Nouveau tirage : ${latest.date} ${latest.label} [${(latest.gagnants || []).join('-')}]. Donne uniquement le Two sûr, la Perm et les % historiques.`
             }
           ]
         }
@@ -810,7 +802,7 @@ app.post('/api/schemas', requireAdminPin, async (req, res) => {
   }
 });
 
-// Chat / Agent IA interactif (rapide, 1 lecture DB, timeout géré)
+// Chat / Agent IA interactif (schémas + images)
 app.post('/api/ai-chat', requireAdminPin, async (req, res) => {
   try {
     if (!GEMINI_API_KEY) {
@@ -827,16 +819,14 @@ app.post('/api/ai-chat', requireAdminPin, async (req, res) => {
     const chron = sortDrawsChronologically(preloadedState.draws);
     const lastDraw = chron[chron.length - 1] || null;
 
-    const systemText = `Tu es un vrai agent IA d'analyse Loto 5/90 connecté uniquement à la base de données de l'application (${chron.length} tirages en mode ${dbMode}).
-Dernier tirage enregistré : ${lastDraw ? `${lastDraw.date} — ${lastDraw.label} [${(lastDraw.gagnants || []).join(', ')}]` : 'aucun'}.
+    const systemText = `Tu es un agent IA d'analyse Loto 5/90 connecté uniquement à la base de l'application (${chron.length} tirages, mode ${dbMode}).
+Dernier tirage : ${lastDraw ? `${lastDraw.date} — ${lastDraw.label} [${(lastDraw.gagnants || []).join(', ')}]` : 'aucun'}.
 
 Consignes :
-- Utilise tes outils (analyze_followers, verify_schema, search_draws, list_schemas) pour vérifier tes affirmations sur toute la base avant de répondre.
-- Prends bien en compte les numéros du dernier tirage comme déclencheurs d'analyse.
-- Priorise des nouveaux numéros (absents du dernier tirage) pour le Two sûr et la Perm. Si un numéro du dernier tirage ressort vraiment fort dans tes outils (vrai compteur de répétition ou schéma déclenché), tu peux le signaler à part sur une ligne "Répétition possible : XX (raison chiffrée)" — ne le mets dans la Perm que si les chiffres le justifient vraiment, jamais par habitude.
-- Si l'utilisateur demande d'enregistrer un schéma, utilise save_schema.
-- Réponds en texte simple sans Markdown (pas de #, pas de **, pas de ---).
-- Cite les vrais chiffres retournés par tes outils et rappelle brièvement que les tirages restent aléatoires et indépendants.`;
+- Utilise analyze_followers(), verify_schema(), search_draws(), list_schemas() pour vérifier les vrais chiffres sur la base avant de répondre.
+- Priorise des nouveaux numéros (absents du dernier tirage) pour Two sûr et Perm. Si un numéro du dernier tirage ressort vraiment fort dans tes outils, ajoute la ligne "Répétition possible : XX (YY %)".
+- Si l'utilisateur demande d'enregistrer un schéma, utilise save_schema().
+- Réponds de façon très courte et directe en texte simple sans Markdown (pas de #, pas de **, pas de ---).`;
 
     const contents = [];
     for (let i = 0; i < safeMessages.length; i++) {
@@ -887,7 +877,7 @@ Consignes :
   }
 });
 
-// Analyse manuelle 1 clic (séparée du calcul local)
+// Analyse manuelle 1 clic (format ultra-court : résultats + % uniquement)
 app.post('/api/ai-predict', requireAdminPin, async (req, res) => {
   try {
     if (!GEMINI_API_KEY) {
@@ -901,22 +891,17 @@ app.post('/api/ai-predict', requireAdminPin, async (req, res) => {
       return res.status(400).json({ ok: false, error: 'Aucun tirage enregistré dans la base.' });
     }
 
-    const systemText = `Tu es un agent d'analyse Loto 5/90 connecté à la base de données (${chron.length} tirages, mode ${dbMode}).
-Dernier tirage enregistré : ${lastDraw.date} — ${lastDraw.label} | Gagnants: [${(lastDraw.gagnants || []).join(', ')}].
+    const systemText = `Tu es un agent d'analyse Loto 5/90 connecté à la base (${dbMode}).
+Dernier tirage : ${lastDraw.date} — ${lastDraw.label} [${(lastDraw.gagnants || []).join(', ')}].
 
-Utilise tes outils (list_schemas, analyze_followers sur au moins 2 numéros du dernier tirage, et verify_schema sur tes candidats) pour vérifier les vrais chiffres.
+Utilise analyze_followers() sur au moins 2 numéros du dernier tirage et verify_schema() sur tes candidats pour obtenir les vrais taux historiques (%).
 
 Règles strictes :
-- Prends bien en compte les 5 numéros du dernier tirage comme déclencheurs d'analyse.
-- Priorise des nouveaux numéros (absents du dernier tirage) pour le Two sûr et la Perm. Si un numéro du dernier tirage ressort vraiment fort dans tes outils (vrai compteur de répétition ou schéma déclenché), tu peux le signaler à part sur une ligne "Répétition possible : XX (raison chiffrée)" — ne le mets dans la Perm que si les chiffres le justifient vraiment, jamais par habitude.
-- Cite les vrais chiffres retournés par tes outils (occurrences, taux %, dates d'exemples).
-- Réponds en texte simple sans Markdown (pas de #, pas de **, pas de ---).
-- Structure courte :
-  Dernier tirage analysé : ...
-  Ce que la base montre : ...
-  Two sûr : XX - YY
-  Perm : AA - BB - CC - DD
-  Rappel : tirages aléatoires et indépendants.`;
+- Priorise des nouveaux numéros (absents du dernier tirage). Si un numéro du dernier tirage ressort vraiment fort dans tes outils, ajoute la ligne "Répétition possible : XX (YY %)" sinon ne l'ajoute pas.
+- N'écris AUCUNE explication, AUCUN paragraphe, AUCUN Markdown (#, **, ---).
+- Réponds UNIQUEMENT avec ces lignes exactes :
+Two sûr : XX - YY (ZZ % historique)
+Perm : AA - BB - CC - DD (WW % historique)`;
 
     const result = await runGeminiAgentLoop({
       contents: [
@@ -924,7 +909,7 @@ Règles strictes :
           role: 'user',
           parts: [
             {
-              text: `Analyse la base à partir du dernier tirage (${lastDraw.date} ${lastDraw.label} [${(lastDraw.gagnants || []).join('-')}]) et propose un Two sûr et une Perm.`
+              text: `Analyse la base à partir du dernier tirage (${lastDraw.date} ${lastDraw.label} [${(lastDraw.gagnants || []).join('-')}]) et donne uniquement le Two sûr, la Perm et les % historiques.`
             }
           ]
         }
@@ -937,6 +922,7 @@ Règles strictes :
     res.json({
       ok: true,
       dbMode,
+      lastDrawLabel: `${lastDraw.date} — ${lastDraw.label} (${(lastDraw.gagnants || []).join('-')})`,
       reply: result.reply,
       toolsUsed: Array.from(new Set(result.toolsUsed))
     });
