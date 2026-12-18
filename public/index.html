@@ -89,6 +89,18 @@
       border: 1px solid rgba(16, 185, 129, 0.4);
     }
 
+    .tool-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--blue-soft);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      margin: 4px 4px 0 0;
+    }
+
     .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .sub-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 10px; }
 
@@ -172,12 +184,6 @@
       border: 1px solid rgba(16, 185, 129, 0.5);
     }
 
-    .ball.blue {
-      background: var(--blue-soft);
-      color: #7dd3fc;
-      border-color: rgba(56, 189, 248, 0.55);
-    }
-
     .ranked-ball-item {
       display: inline-flex;
       align-items: center;
@@ -193,9 +199,8 @@
     .ranked-count { color: #6ee7b7; }
     .history-head, .draft-row-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 
-    /* Styles Chat Gemini */
     .chat-box {
-      max-height: 380px;
+      max-height: 400px;
       overflow-y: auto;
       background: rgba(7, 14, 24, 0.75);
       border: 1px solid var(--border);
@@ -388,31 +393,37 @@
           <div id="autoPatternAlertBody" class="muted">Analyse en cours...</div>
         </div>
 
-        <!-- 2. ANALYSE IA GEMINI RAPIDE (SÉPARÉE DU CALCUL LOCAL) -->
+        <!-- 2. AGENT IA AUTONOME (RAPPORT AUTO APRÈS AJOUT + BOUTON MANUEL) -->
         <div class="gemini-card">
-          <div class="kicker blue">PRONOSTICS IA GEMINI — SÉPARÉS DU CALCUL LOCAL</div>
-          <div class="card-title">Analyse Gemini rapide sur toute ta base</div>
+          <div class="kicker blue">AGENT IA GEMINI — VÉRIFICATION AUTOMATIQUE SUR LA BASE</div>
+          <div class="card-title">Dernier rapport automatique &amp; analyse rapide</div>
           <div class="muted">
-            Indépendant du calcul local ci-dessus. Clique pour lancer une proposition sur l'ensemble des tirages en base.
+            Cet agent se déclenche automatiquement dès que tu ajoutes un nouveau tirage. Il utilise de vrais outils sur MongoDB (sans modifier ton calcul local ni le formulaire Visiteur).
           </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
+          <div id="autoAgentReportBox" class="insight-box" style="margin-top:10px;">
+            <div class="muted">Aucun rapport automatique pour l'instant. Ajoute un nouveau tirage pour le déclencher.</div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
             <button id="btnActivateGemini" class="btn blue" style="margin-top:0;" onclick="activateGeminiAnalysis()">
-              Activer l'analyse Gemini
+              Lancer une vérification maintenant
+            </button>
+            <button type="button" class="btn ghost" style="margin-top:0;" onclick="refreshAutoAgentReport()">
+              Actualiser le rapport auto
             </button>
           </div>
           <div id="geminiResultBox" class="insight-box" style="display:none; margin-top:10px;"></div>
         </div>
 
-        <!-- 3. DISCUSSION INTERACTIVE GEMINI (SCHÉMAS + IMAGES + VÉRIFICATION DB) -->
+        <!-- 3. DISCUSSION INTERACTIVE AVEC L'AGENT IA (SCHÉMAS + IMAGES) -->
         <div class="gemini-card">
-          <div class="kicker blue">DISCUSSION INTERACTIVE GEMINI — SCHÉMAS &amp; IMAGES</div>
-          <div class="card-title">Explique tes schémas à Gemini et vérifie sur ta base</div>
+          <div class="kicker blue">DISCUTER AVEC L'AGENT IA — SCHÉMAS &amp; IMAGES</div>
+          <div class="card-title">Montre tes schémas à l'agent</div>
           <div class="muted">
-            Décris un schéma que tu remarques ou joins une image : Gemini vérifie tes explications avec les statistiques exactes de ta base et te répond en gardant le fil de la discussion.
+            Explique un schéma ou joins une image : l'agent choisit ses outils (recherche, taux de réussite, suivants, sauvegarde de schéma) pour vérifier sur toute ta base avant de te répondre.
           </div>
 
           <div id="geminiChatMessages" class="chat-box">
-            <div class="muted">Aucune discussion en cours. Explique un schéma ou joins une image ci-dessous pour commencer.</div>
+            <div class="muted">Aucune discussion en cours. Explique un schéma ou joins une image ci-dessous.</div>
           </div>
 
           <label for="geminiChatFile">Joindre une image / capture (optionnel)</label>
@@ -422,11 +433,11 @@
             <button type="button" class="btn danger" style="margin-top:6px;" onclick="clearGeminiChatImage()">Retirer l'image</button>
           </div>
 
-          <label for="geminiChatInput">Ton message / explication</label>
-          <textarea id="geminiChatInput" placeholder="Ex : Je remarque que quand le 18 sort avec un numéro dans les 70, un numéro autour de 40 suit souvent. Vérifie dans ma base et donne-moi ton avis..."></textarea>
+          <label for="geminiChatInput">Ton message / schéma à analyser</label>
+          <textarea id="geminiChatInput" placeholder="Ex : Vérifie si quand 18 sort, le 79 revient au tirage suivant dans ma base. Si le taux est bon, enregistre ce schéma."></textarea>
 
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button id="btnSendGeminiChat" class="btn blue" onclick="sendGeminiChat()">Envoyer à Gemini</button>
+            <button id="btnSendGeminiChat" class="btn blue" onclick="sendGeminiChat()">Envoyer à l'agent</button>
             <button type="button" class="btn ghost" onclick="clearGeminiChat()">Nouvelle discussion</button>
           </div>
         </div>
@@ -565,11 +576,11 @@
         perm: '10-40-20-50',
         note: ''
       },
+      lastAgentReport: null,
       pin: localStorage.getItem('lotopro_admin_pin') || '',
       isAdmin: false,
       visitorDaysLimit: 2,
       anticipatedNumbers: [],
-      lastGeminiPrediction: null,
       geminiChatHistory: [],
       geminiChatImage: null,
       pendingDraftDraws: [],
@@ -598,6 +609,46 @@
       el.style.display = 'block';
       clearTimeout(window._toastT);
       window._toastT = setTimeout(() => { el.style.display = 'none'; }, 3200);
+    }
+
+    function renderToolBadges(tools) {
+      if (!Array.isArray(tools) || !tools.length) return '';
+      return `<div style="margin-top:6px;">${tools.map(t => `<span class="tool-badge">Outil : ${escapeHtml(t)}</span>`).join('')}</div>`;
+    }
+
+    function renderAutoAgentReport() {
+      const box = document.getElementById('autoAgentReportBox');
+      if (!box) return;
+      const rep = state.lastAgentReport;
+      if (!rep) {
+        box.innerHTML = '<div class="muted">Aucun rapport automatique pour l\'instant. Ajoute un nouveau tirage pour le déclencher.</div>';
+        return;
+      }
+      if (rep.error) {
+        box.innerHTML = `<div style="color:var(--red); font-weight:700;">Dernière erreur agent auto : ${escapeHtml(rep.error)}</div>`;
+        return;
+      }
+      box.innerHTML = `
+        <div class="kicker blue">DERNIER RAPPORT AUTO • ${escapeHtml(rep.triggeredBy || '')}</div>
+        <div style="margin-top:6px; font-size:13.5px;">${escapeHtml(rep.reply || '').replace(/\n/g, '<br>')}</div>
+        ${renderToolBadges(rep.toolsUsed)}
+        <div class="muted" style="font-size:11px; margin-top:6px;">Généré le : ${escapeHtml(rep.createdAt ? new Date(rep.createdAt).toLocaleString('fr-FR') : '')}</div>
+      `;
+    }
+
+    async function refreshAutoAgentReport() {
+      if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
+      try {
+        const res = await fetch('/api/agent-report', { headers: adminHeaders() });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok) {
+          state.lastAgentReport = data.lastAgentReport;
+          renderAutoAgentReport();
+          showToast('Rapport agent actualisé.');
+        }
+      } catch (err) {
+        showToast('Erreur réseau : ' + err.message, true);
+      }
     }
 
     function normalizeMachineArray(m) {
@@ -895,6 +946,7 @@
       syncAdminGateUI();
       runAutoPatternEngine();
       runNumberFollowerSearch();
+      renderAutoAgentReport();
     }
 
     function syncAdminGateUI() {
@@ -919,6 +971,7 @@
         syncAdminGateUI();
         runAutoPatternEngine();
         runNumberFollowerSearch();
+        renderAutoAgentReport();
         renderAdminDraws();
         showToast('Espace Admin débloqué.');
       } catch (_) {
@@ -943,21 +996,15 @@
       `).join('')}</div>`;
     }
 
-    function renderBlueBalls(nums) {
-      if (!nums || !nums.length) return '<span class="muted">—</span>';
-      return `<div class="balls">${nums.map(num => `<span class="ball blue">${String(num).padStart(2, '0')}</span>`).join('')}</div>`;
-    }
-
-    // --- ANALYSE GEMINI RAPIDE (1 CLIC, SÉPARÉE DU CALCUL LOCAL) ---
     async function activateGeminiAnalysis() {
       if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
 
       const btn = document.getElementById('btnActivateGemini');
       const box = document.getElementById('geminiResultBox');
       btn.disabled = true;
-      btn.textContent = 'Analyse Gemini en cours...';
+      btn.textContent = 'Vérification agent en cours...';
       box.style.display = 'block';
-      box.innerHTML = '<div class="muted">Lecture de la base de données et analyse Gemini en cours...</div>';
+      box.innerHTML = '<div class="muted">L\'agent interroge ta base MongoDB...</div>';
 
       try {
         const res = await fetch('/api/ai-predict', {
@@ -968,62 +1015,29 @@
         const data = await res.json().catch(() => ({}));
 
         if (!res.ok || !data.ok) {
-          box.innerHTML = `<div style="color:var(--red); font-weight:700;">${escapeHtml(data.error || 'Erreur lors de l’analyse Gemini.')}</div>`;
+          box.innerHTML = `<div style="color:var(--red); font-weight:700;">${escapeHtml(data.error || 'Erreur lors de la vérification.')}</div>`;
           return;
         }
 
-        const pred = data.prediction || {};
-        const twoSurNums = Array.isArray(pred.twoSur) ? pred.twoSur : [];
-        const permNums = Array.isArray(pred.perm) ? pred.perm : [];
-        const twoSurStr = twoSurNums.map(n => String(n).padStart(2, '0')).join('-');
-        const permStr = permNums.map(n => String(n).padStart(2, '0')).join('-');
-
-        state.lastGeminiPrediction = {
-          twoSur: twoSurStr,
-          perm: permStr,
-          note: pred.note || '',
-          analyse: pred.analyse || ''
-        };
-
         box.innerHTML = `
-          <div class="kicker blue">PROPOSITION GEMINI • ${data.analyzedCount} TIRAGES (${escapeHtml(String(data.dbMode || '').toUpperCase())})</div>
-          ${data.lastDrawLabel ? `<div class="muted" style="font-size:12px; margin-bottom:8px;">Dernier tirage pris en compte : ${escapeHtml(data.lastDrawLabel)}</div>` : ''}
-          <div class="muted" style="font-weight:700;">Two sur (Gemini)</div>
-          ${renderBlueBalls(twoSurNums)}
-          <div class="muted" style="font-weight:700; margin-top:10px;">Perm (Gemini)</div>
-          ${renderBlueBalls(permNums)}
-          <div class="muted" style="margin-top:10px;"><strong>Analyse :</strong> ${escapeHtml(pred.analyse || '')}</div>
-          ${pred.note ? `<div class="muted" style="margin-top:6px;"><strong>Note :</strong> ${escapeHtml(pred.note)}</div>` : ''}
-          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
-            <button type="button" class="btn ghost" style="margin-top:0;" onclick="copyGeminiToPronoForm()">Copier vers le formulaire Visiteur</button>
-          </div>
+          <div class="kicker blue">VÉRIFICATION AGENT • ${escapeHtml(String(data.dbMode || '').toUpperCase())}</div>
+          <div style="margin-top:6px; font-size:13.5px;">${escapeHtml(data.reply || '').replace(/\n/g, '<br>')}</div>
+          ${renderToolBadges(data.toolsUsed)}
         `;
-        showToast('Pronostic Gemini prêt (séparé du calcul local).');
+        showToast('Vérification agent terminée !');
       } catch (err) {
         box.innerHTML = `<div style="color:var(--red); font-weight:700;">Erreur réseau : ${escapeHtml(err.message)}</div>`;
       } finally {
         btn.disabled = false;
-        btn.textContent = "Activer l'analyse Gemini";
+        btn.textContent = 'Lancer une vérification maintenant';
       }
     }
 
-    function copyGeminiToPronoForm(customPred = null) {
-      const p = customPred || state.lastGeminiPrediction;
-      if (!p) return showToast('Aucun pronostic Gemini disponible.', true);
-      if (p.twoSur) document.getElementById('pronoTwoSur').value = p.twoSur;
-      if (p.perm) document.getElementById('pronoPerm').value = p.perm;
-      if (p.note) document.getElementById('pronoNote').value = p.note;
-      showToast('Pronostic Gemini copié dans le formulaire (non publié).');
-    }
-
-    // --- CHAT INTERACTIF GEMINI (SCHÉMAS + IMAGES) ---
+    // --- CHAT INTERACTIF AVEC L'AGENT IA ---
     function onGeminiChatFileChange() {
       const input = document.getElementById('geminiChatFile');
       const file = input && input.files && input.files[0];
-      if (!file) {
-        clearGeminiChatImage();
-        return;
-      }
+      if (!file) { clearGeminiChatImage(); return; }
       const reader = new FileReader();
       reader.onload = () => {
         const dataUrl = String(reader.result || '');
@@ -1058,79 +1072,31 @@
       const box = document.getElementById('geminiChatMessages');
       if (!box) return;
       if (!state.geminiChatHistory.length) {
-        box.innerHTML = '<div class="muted">Aucune discussion en cours. Explique un schéma ou joins une image ci-dessous pour commencer.</div>';
+        box.innerHTML = '<div class="muted">Aucune discussion en cours. Explique un schéma ou joins une image ci-dessous.</div>';
         return;
       }
 
-      box.innerHTML = state.geminiChatHistory.map((m, idx) => {
-        const roleLabel = m.role === 'user' ? 'Toi' : 'Gemini';
+      box.innerHTML = state.geminiChatHistory.map(m => {
+        const roleLabel = m.role === 'user' ? 'Toi' : 'Agent IA';
         const formattedText = escapeHtml(m.text || '').replace(/\n/g, '<br>');
         const imgHtml = m.imageDataUrl ? `<img class="chat-thumb" src="${m.imageDataUrl}" alt="Image jointe" />` : '';
-
-        let extraHtml = '';
-        if (m.role === 'model') {
-          const twoSur = Array.isArray(m.twoSur) ? m.twoSur : [];
-          const perm = Array.isArray(m.perm) ? m.perm : [];
-          if (twoSur.length || perm.length) {
-            extraHtml += `
-              <div class="insight-box" style="margin-top:8px;">
-                ${twoSur.length ? `<div class="muted" style="font-weight:700;">Two sur :</div>${renderBlueBalls(twoSur)}` : ''}
-                ${perm.length ? `<div class="muted" style="font-weight:700; margin-top:6px;">Perm :</div>${renderBlueBalls(perm)}` : ''}
-                <button type="button" class="btn ghost" style="margin-top:8px;" onclick="copyChatPrediction(${idx})">Copier vers le formulaire Visiteur</button>
-              </div>
-            `;
-          }
-          if (m.saveSchema && m.saveSchema.title) {
-            extraHtml += `
-              <div class="insight-box" style="margin-top:8px; border-color:rgba(16,185,129,0.5);">
-                <div class="kicker">SCHÉMA PROPOSÉ</div>
-                <div style="font-weight:800;">${escapeHtml(m.saveSchema.title)}</div>
-                <div class="muted" style="font-size:12px;">Déclencheurs : ${(m.saveSchema.triggers || []).join(', ') || '—'} | Cibles : ${(m.saveSchema.targets || []).join(', ') || '—'}</div>
-                <button type="button" class="btn" style="margin-top:8px;" onclick="saveSchemaFromChat(${idx})">Enregistrer ce schéma en base</button>
-              </div>
-            `;
-          }
-        }
+        const toolsHtml = m.role === 'model' ? renderToolBadges(m.toolsUsed) : '';
+        const savedHtml = (m.role === 'model' && Array.isArray(m.savedSchemas) && m.savedSchemas.length)
+          ? `<div style="margin-top:6px; font-size:12px; color:#6ee7b7; font-weight:700;">Schéma(s) enregistré(s) en base : ${m.savedSchemas.map(s => escapeHtml(s.title)).join(', ')}</div>`
+          : '';
 
         return `
           <div class="chat-msg ${m.role === 'user' ? 'user' : 'model'}">
             <div class="chat-msg-role">${roleLabel}</div>
             <div>${formattedText}</div>
             ${imgHtml}
-            ${extraHtml}
+            ${toolsHtml}
+            ${savedHtml}
           </div>
         `;
       }).join('');
 
       box.scrollTop = box.scrollHeight;
-    }
-
-    function copyChatPrediction(idx) {
-      const m = state.geminiChatHistory[idx];
-      if (!m) return;
-      copyGeminiToPronoForm({
-        twoSur: (m.twoSur || []).map(n => String(n).padStart(2, '0')).join('-'),
-        perm: (m.perm || []).map(n => String(n).padStart(2, '0')).join('-'),
-        note: ''
-      });
-    }
-
-    async function saveSchemaFromChat(idx) {
-      if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
-      const m = state.geminiChatHistory[idx];
-      if (!m || !m.saveSchema) return;
-      try {
-        const res = await fetch('/api/schemas', {
-          method: 'POST',
-          headers: adminHeaders(),
-          body: JSON.stringify({ schema: m.saveSchema })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.ok) return showToast(data.error || 'Erreur lors de la sauvegarde du schéma.', true);
-        showToast(`Schéma « ${m.saveSchema.title} » enregistré en base !`);
-      } catch (err) {
-        showToast('Erreur réseau : ' + err.message, true);
-      }
     }
 
     async function sendGeminiChat() {
@@ -1142,17 +1108,16 @@
 
       if (!text && !img) return showToast('Écris un message ou joins une image.', true);
 
-      const userEntry = {
+      state.geminiChatHistory.push({
         role: 'user',
-        text: text || 'Analyse cette image par rapport à ma base de données.',
+        text: text || 'Analyse cette image et vérifie les schémas dans ma base.',
         imageDataUrl: img ? img.dataUrl : null
-      };
-      state.geminiChatHistory.push(userEntry);
+      });
       renderGeminiChatMessages();
 
       input.value = '';
       btn.disabled = true;
-      btn.textContent = 'Vérification en cours...';
+      btn.textContent = 'L\'agent vérifie la base...';
 
       const payloadMessages = state.geminiChatHistory.map(m => ({ role: m.role, text: m.text }));
       const imgBase64 = img ? img.base64 : null;
@@ -1173,16 +1138,15 @@
         if (!res.ok || !data.ok) {
           state.geminiChatHistory.push({
             role: 'model',
-            text: `Erreur : ${data.error || 'Impossible de contacter Gemini.'}`
+            text: `Erreur : ${data.error || 'Impossible de contacter l\'agent.'}`
           });
         } else {
           const r = data.response || {};
           state.geminiChatHistory.push({
             role: 'model',
             text: r.reply || 'Analyse terminée.',
-            twoSur: r.twoSur || [],
-            perm: r.perm || [],
-            saveSchema: r.saveSchema || null
+            toolsUsed: r.toolsUsed || [],
+            savedSchemas: r.savedSchemas || []
           });
         }
       } catch (err) {
@@ -1192,7 +1156,7 @@
         });
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Envoyer à Gemini';
+        btn.textContent = "Envoyer à l'agent";
         renderGeminiChatMessages();
       }
     }
@@ -1311,6 +1275,7 @@
           if (data.dailyProno && (data.dailyProno.twoSur || data.dailyProno.perm || data.dailyProno.title)) {
             state.dailyProno = { ...state.dailyProno, ...data.dailyProno };
           }
+          if (data.lastAgentReport) state.lastAgentReport = data.lastAgentReport;
           localStorage.setItem('lotopro_full_cache', JSON.stringify({ draws: state.draws, dailyProno: state.dailyProno }));
         }
       } catch (_) {
@@ -1336,6 +1301,7 @@
       renderVisitorView();
       runAutoPatternEngine();
       runNumberFollowerSearch();
+      renderAutoAgentReport();
       renderAdminDraws();
       syncAdminGateUI();
     }
@@ -1676,6 +1642,7 @@
               <div style="font-size:13px; color:#60a5fa; font-weight:700;">Machine : ${formatNumsDash(d.machine)}</div>
             </div>
           `).join('')}
+          ${resData && resData.agentTriggered ? '<div class="muted" style="margin-top:8px;">Agent IA lancé en arrière-plan : clique sur « Actualiser le rapport auto » dans quelques secondes.</div>' : ''}
         </div>
       `;
 
@@ -1688,7 +1655,7 @@
       runAutoPatternEngine();
       runNumberFollowerSearch();
       renderAdminDraws();
-      showToast('Résultats enregistrés avec la date commune !');
+      showToast('Résultats enregistrés !');
     }
 
     async function validateAndUpdateFromImage() {
@@ -1780,7 +1747,7 @@
       runAutoPatternEngine();
       runNumberFollowerSearch();
       renderAdminDraws();
-      showToast('Résultat enregistré et analysé.');
+      showToast('Résultat enregistré et agent IA lancé en arrière-plan !');
     }
 
     async function deleteAdminDraw(id) {
