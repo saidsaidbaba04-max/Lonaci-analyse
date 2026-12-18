@@ -271,4 +271,383 @@
     }
 
     .toast {
-      margin
+      margin-top: 8px;
+      font-size: 13px;
+      color: #7dd3fc;
+      min-height: 18px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <div class="eyebrow">LotoPro 5/90</div>
+      <h1>Analyse & Agent IA</h1>
+      <div class="muted">Base synchronisée, analyse auto après chaque tirage et chat avec image.</div>
+      <div id="statusPill" class="status-pill">Chargement...</div>
+    </div>
+
+    <div class="gemini-card">
+      <div class="eyebrow">Agent IA Gemini • Base uniquement</div>
+      <h2>Résultat automatique</h2>
+      <div class="muted">Une seule analyse conservée : chaque nouveau tirage ou vérification remplace la précédente.</div>
+
+      <div id="agentSingleResultBox" class="insight-box">
+        Aucune analyse pour l'instant. Ajoute un tirage ou lance une vérification.
+      </div>
+      <div id="agentResultMeta" class="insight-meta"></div>
+
+      <button id="btnRunAgent" class="btn btn-primary" type="button">Lancer une vérification maintenant</button>
+      <button id="btnRefreshAgent" class="btn btn-secondary" type="button">Actualiser le rapport auto</button>
+      <div id="agentToast" class="toast"></div>
+    </div>
+
+    <div class="gemini-card">
+      <div class="eyebrow">Discussion & Schémas</div>
+      <h2>Montre tes schémas à l'agent</h2>
+      <div class="muted">Pose une question ou joins une capture d'écran dans le même envoi.</div>
+
+      <div id="chatLog" class="chat-log"></div>
+
+      <label for="chatImage">Joindre une image / capture (optionnel)</label>
+      <input id="chatImage" type="file" accept="image/*" />
+
+      <label for="chatInput">Ton message / schéma à analyser</label>
+      <textarea id="chatInput" placeholder="Ex : Vérifie si quand 18 sort, le 79 revient au tirage suivant."></textarea>
+
+      <button id="btnSendChat" class="btn btn-primary" type="button">Envoyer à l'agent</button>
+      <button id="btnResetChat" class="btn btn-secondary" type="button">Nouvelle discussion</button>
+    </div>
+
+    <div class="card">
+      <div class="eyebrow">Saisie</div>
+      <h2>Ajouter un tirage</h2>
+      <label for="drawDate">Date</label>
+      <input id="drawDate" type="date" />
+
+      <label for="drawGame">Tirage / Jeu</label>
+      <input id="drawGame" type="text" value="Cash" placeholder="Cash, Wari, etc." />
+
+      <label>Les 5 numéros (1 à 90)</label>
+      <div class="num-grid">
+        <input id="n1" type="number" min="1" max="90" placeholder="N1" inputmode="numeric" />
+        <input id="n2" type="number" min="1" max="90" placeholder="N2" inputmode="numeric" />
+        <input id="n3" type="number" min="1" max="90" placeholder="N3" inputmode="numeric" />
+        <input id="n4" type="number" min="1" max="90" placeholder="N4" inputmode="numeric" />
+        <input id="n5" type="number" min="1" max="90" placeholder="N5" inputmode="numeric" />
+      </div>
+
+      <button id="btnAddDraw" class="btn btn-primary" type="button">Enregistrer le tirage</button>
+      <div id="drawToast" class="toast"></div>
+    </div>
+
+    <div class="card">
+      <div class="eyebrow">Calcul local rapide</div>
+      <h2>Suiveurs du dernier tirage</h2>
+      <div id="localPatternBody" class="insight-box">Ajoute au moins 2 tirages pour voir le calcul local.</div>
+    </div>
+
+    <div class="card">
+      <div class="eyebrow">Visiteur (manuel uniquement)</div>
+      <h2>Pronostic Visiteur</h2>
+      <div class="muted">L'agent IA ne modifie jamais ces champs.</div>
+
+      <label for="pronoTwoSur">Two sûr</label>
+      <input id="pronoTwoSur" type="text" placeholder="Ex : 18 - 79" />
+
+      <label for="pronoPerm">Perm</label>
+      <input id="pronoPerm" type="text" placeholder="Ex : 18 - 37 - 48 - 79" />
+
+      <label for="pronoNote">Note</label>
+      <textarea id="pronoNote" placeholder="Note optionnelle..."></textarea>
+
+      <button id="btnSaveProno" class="btn btn-secondary" type="button">Enregistrer le pronostic Visiteur</button>
+      <div id="pronoToast" class="toast"></div>
+    </div>
+
+    <div class="card">
+      <div class="eyebrow">Base de données</div>
+      <h2>Derniers tirages</h2>
+      <div id="drawsList" class="history-list"></div>
+    </div>
+  </div>
+
+  <script>
+    const chatHistory = [];
+    const el = (id) => document.getElementById(id);
+
+    function pad2(n) {
+      return String(n).padStart(2, '0');
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function renderAgentReport(report) {
+      const box = el('agentSingleResultBox');
+      const meta = el('agentResultMeta');
+      if (!report || !report.text) {
+        box.textContent = "Aucune analyse pour l'instant. Ajoute un tirage ou lance une vérification.";
+        meta.textContent = '';
+        return;
+      }
+      box.textContent = report.text;
+      const d = report.generatedAt ? new Date(report.generatedAt).toLocaleString('fr-FR') : '';
+      const last = report.latestDraw
+        ? `Basé sur ${report.latestDraw.game} (${report.latestDraw.date}) [${(report.latestDraw.numbers || []).map(pad2).join(', ')}]`
+        : '';
+      meta.textContent = [last, d ? `Mis à jour : ${d}` : ''].filter(Boolean).join(' • ');
+    }
+
+    function renderLocalCalculation(draws) {
+      const body = el('localPatternBody');
+      if (!draws || draws.length < 2) {
+        body.textContent = 'Ajoute au moins 2 tirages pour voir le calcul local.';
+        return;
+      }
+      const latest = draws[0];
+      const drawsAsc = [...draws].reverse();
+      const scores = {};
+      for (const trig of latest.numbers || []) {
+        for (let i = 0; i < drawsAsc.length - 1; i++) {
+          if ((drawsAsc[i].numbers || []).includes(trig)) {
+            for (const nxt of drawsAsc[i + 1].numbers || []) {
+              if (!(latest.numbers || []).includes(nxt)) {
+                scores[nxt] = (scores[nxt] || 0) + 1;
+              }
+            }
+          }
+        }
+      }
+      const top = Object.entries(scores)
+        .sort((a, b) => b[1] - a[1] || Number(a[0]) - Number(b[0]))
+        .slice(0, 6)
+        .map(([num, c]) => `${pad2(num)} (${c}x)`);
+      body.textContent = top.length
+        ? `Top suiveurs (hors dernier tirage) :\n${top.join('  •  ')}`
+        : 'Pas assez de répétitions dans la base.';
+    }
+
+    function renderDraws(draws) {
+      const list = el('drawsList');
+      if (!draws || draws.length === 0) {
+        list.innerHTML = '<div class="muted">Aucun tirage enregistré.</div>';
+        return;
+      }
+      list.innerHTML = draws.slice(0, 20).map((d) => {
+        const balls = (d.numbers || []).map((n) => `<span class="ball">${pad2(n)}</span>`).join('');
+        return `
+          <div class="history-item">
+            <div>
+              <div style="font-size:12px;color:#94a3b8;">${escapeHtml(d.date)} • ${escapeHtml(d.game)}</div>
+              <div class="balls">${balls}</div>
+            </div>
+            <button class="btn btn-danger" type="button" onclick="deleteDraw('${escapeHtml(d._id)}')">Suppr.</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function appendChatBubble(role, text) {
+      const log = el('chatLog');
+      const div = document.createElement('div');
+      div.className = `bubble ${role === 'user' ? 'bubble-user' : 'bubble-ai'}`;
+      div.innerHTML = `<div class="bubble-role">${role === 'user' ? 'Toi' : 'Agent IA'}</div>${escapeHtml(text)}`;
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    async function loadAll() {
+      try {
+        const [stRes, drRes, agRes, prRes] = await Promise.all([
+          fetch('/api/status'),
+          fetch('/api/draws'),
+          fetch('/api/agent-report'),
+          fetch('/api/prono')
+        ]);
+        const st = await stRes.json();
+        const dr = await drRes.json();
+        const ag = await agRes.json();
+        const pr = await prRes.json();
+
+        if (st.ok) {
+          el('statusPill').textContent = `${st.dbMode === 'mongodb' ? 'MongoDB connecté' : 'Stockage local'} • ${st.totalDraws} tirages`;
+        }
+        if (dr.ok) {
+          renderDraws(dr.draws || []);
+          renderLocalCalculation(dr.draws || []);
+        }
+        if (ag.ok) {
+          renderAgentReport(ag.report);
+        }
+        if (pr.ok) {
+          el('pronoTwoSur').value = pr.pronoTwoSur || '';
+          el('pronoPerm').value = pr.pronoPerm || '';
+          el('pronoNote').value = pr.pronoNote || '';
+        }
+      } catch (err) {
+        el('statusPill').textContent = 'Erreur de chargement';
+      }
+    }
+
+    async function deleteDraw(id) {
+      if (!confirm('Supprimer ce tirage ?')) return;
+      await fetch(`/api/draws/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      loadAll();
+    }
+
+    el('btnAddDraw').addEventListener('click', async () => {
+      const numbers = [el('n1').value, el('n2').value, el('n3').value, el('n4').value, el('n5').value]
+        .map((v) => parseInt(v, 10));
+      el('drawToast').textContent = 'Enregistrement...';
+      try {
+        const res = await fetch('/api/draws', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            date: el('drawDate').value,
+            game: el('drawGame').value,
+            numbers
+          })
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          el('drawToast').textContent = data.error || 'Erreur.';
+          return;
+        }
+        ['n1', 'n2', 'n3', 'n4', 'n5'].forEach((id) => { el(id).value = ''; });
+        el('drawToast').textContent = 'Tirage ajouté. Analyse auto lancée en arrière-plan.';
+        await loadAll();
+        setTimeout(() => el('btnRefreshAgent').click(), 6000);
+      } catch (err) {
+        el('drawToast').textContent = 'Erreur réseau : ' + err.message;
+      }
+    });
+
+    el('btnRunAgent').addEventListener('click', async () => {
+      const btn = el('btnRunAgent');
+      btn.disabled = true;
+      el('agentToast').textContent = 'Analyse en cours...';
+      try {
+        const res = await fetch('/api/ai-predict', { method: 'POST' });
+        const data = await res.json();
+        if (!data.ok) {
+          el('agentToast').textContent = data.error || 'Erreur.';
+          return;
+        }
+        renderAgentReport(data.report);
+        el('agentToast').textContent = 'Analyse mise à jour.';
+      } catch (err) {
+        el('agentToast').textContent = 'Erreur réseau : ' + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    el('btnRefreshAgent').addEventListener('click', async () => {
+      try {
+        const res = await fetch('/api/agent-report');
+        const data = await res.json();
+        if (data.ok) {
+          renderAgentReport(data.report);
+          el('agentToast').textContent = 'Rapport actualisé.';
+        }
+      } catch (err) {
+        el('agentToast').textContent = 'Erreur réseau : ' + err.message;
+      }
+    });
+
+    el('btnSaveProno').addEventListener('click', async () => {
+      el('pronoToast').textContent = 'Enregistrement...';
+      try {
+        const res = await fetch('/api/prono', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            pronoTwoSur: el('pronoTwoSur').value,
+            pronoPerm: el('pronoPerm').value,
+            pronoNote: el('pronoNote').value
+          })
+        });
+        const data = await res.json();
+        el('pronoToast').textContent = data.ok ? 'Pronostic Visiteur enregistré.' : (data.error || 'Erreur.');
+      } catch (err) {
+        el('pronoToast').textContent = 'Erreur réseau : ' + err.message;
+      }
+    });
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const res = String(reader.result || '');
+          resolve(res.split(',')[1] || '');
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    el('btnSendChat').addEventListener('click', async () => {
+      const input = el('chatInput');
+      const fileInput = el('chatImage');
+      const message = input.value.trim();
+      const file = fileInput.files && fileInput.files[0];
+
+      if (!message && !file) return;
+
+      const btn = el('btnSendChat');
+      btn.disabled = true;
+      appendChatBubble('user', message || '[Image envoyée]');
+
+      try {
+        let imageBase64 = '';
+        let imageMimeType = '';
+        if (file) {
+          imageBase64 = await fileToBase64(file);
+          imageMimeType = file.type || 'image/jpeg';
+        }
+
+        const res = await fetch('/api/ai-chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message,
+            imageBase64,
+            imageMimeType,
+            history: chatHistory
+          })
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          appendChatBubble('model', 'Erreur : ' + (data.error || 'réponse impossible.'));
+        } else {
+          appendChatBubble('model', data.reply);
+          chatHistory.push({ role: 'user', text: message || '[Image]' });
+          chatHistory.push({ role: 'model', text: data.reply });
+        }
+      } catch (err) {
+        appendChatBubble('model', 'Erreur réseau : ' + err.message);
+      } finally {
+        input.value = '';
+        fileInput.value = '';
+        btn.disabled = false;
+      }
+    });
+
+    el('btnResetChat').addEventListener('click', () => {
+      chatHistory.length = 0;
+      el('chatLog').innerHTML = '';
+      el('chatInput').value = '';
+      el('chatImage').value = '';
+    });
+
+    el('drawDate').value = new Date().toISOString().slice(0, 10);
+    loadAll();
+  </script>
+</body>
+</html>
