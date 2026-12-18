@@ -14,7 +14,7 @@ const PORT = process.env.PORT || 3000;
 const ADMIN_PIN = (process.env.ADMIN_PIN || '1234').trim();
 const MONGODB_URI = (process.env.MONGODB_URI || '').trim();
 const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
-const GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
+const GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
 
 const DATA_DIR = path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'lotopro_db.json');
