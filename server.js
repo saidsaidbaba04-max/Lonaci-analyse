@@ -101,11 +101,82 @@ function cleanNumList(arr, maxLen = 8) {
   return out;
 }
 
-// Clé de doublon : date + 5 gagnants triés (jamais le nom du jeu)
 function drawUniqueKey(d, fallbackDate = todayISO()) {
   const dt = normalizeDateStr(d.date, fallbackDate);
   const gag = cleanFiveNums(d.gagnants).slice().sort((a, b) => a - b).join('-');
   return `${dt}__${gag}`;
+}
+
+function sortDrawsChronologically(draws) {
+  return [...(draws || [])].sort((a, b) => {
+    if (a.date !== b.date) return String(a.date).localeCompare(String(b.date));
+    return Number(a.slot || 0) - Number(b.slot || 0);
+  });
+}
+
+// Statistiques exactes calculées sur TOUTE la base de données
+function computeExactDbStats(chronDraws) {
+  const totalDraws = chronDraws.length;
+  const allFreq = new Map();
+  const recent20Freq = new Map();
+  const followersAfterLast = new Map();
+
+  for (const d of chronDraws) {
+    for (const n of (d.gagnants || []).slice(0, 5)) {
+      if (n >= 1 && n <= 90) allFreq.set(n, (allFreq.get(n) || 0) + 1);
+    }
+  }
+
+  for (const d of chronDraws.slice(-20)) {
+    for (const n of (d.gagnants || []).slice(0, 5)) {
+      if (n >= 1 && n <= 90) recent20Freq.set(n, (recent20Freq.get(n) || 0) + 1);
+    }
+  }
+
+  const lastDraw = chronDraws[chronDraws.length - 1] || null;
+  if (lastDraw) {
+    const lastSet = new Set((lastDraw.gagnants || []).slice(0, 5));
+    for (let i = 0; i < chronDraws.length - 1; i++) {
+      const gA = (chronDraws[i].gagnants || []).slice(0, 5);
+      if (gA.some(num => lastSet.has(num))) {
+        const gNext = (chronDraws[i + 1].gagnants || []).slice(0, 5);
+        for (const nxt of gNext) {
+          if (nxt >= 1 && nxt <= 90) {
+            followersAfterLast.set(nxt, (followersAfterLast.get(nxt) || 0) + 1);
+          }
+        }
+      }
+    }
+  }
+
+  const topMap = (m, limit = 15) =>
+    Array.from(m.entries())
+      .sort((a, b) => b[1] - a[1] || a[0] - b[0])
+      .slice(0, limit)
+      .map(([num, count]) => ({ num, count }));
+
+  return {
+    totalDraws,
+    lastDraw: lastDraw
+      ? {
+          date: lastDraw.date,
+          slot: lastDraw.slot,
+          label: lastDraw.label,
+          gagnants: lastDraw.gagnants,
+          machine: lastDraw.machine
+        }
+      : null,
+    topFrequenciesAllDraws: topMap(allFreq, 15),
+    topFrequenciesLast20Draws: topMap(recent20Freq, 15),
+    topFollowersAfterLastDraw: topMap(followersAfterLast, 15),
+    recentDraws: chronDraws.slice(-25).map(d => ({
+      date: d.date,
+      slot: d.slot,
+      label: d.label,
+      gagnants: d.gagnants,
+      machine: d.machine
+    }))
+  };
 }
 
 function defaultState() {
@@ -395,7 +466,7 @@ app.post('/api/schemas', requireAdminPin, async (req, res) => {
   }
 });
 
-// NOUVELLE ROUTE : Analyse Gemini séparée basée directement sur la base de données
+// Analyse Gemini en 1 clic (séparée du calcul local)
 app.post('/api/ai-predict', requireAdminPin, async (req, res) => {
   try {
     if (!GEMINI_API_KEY) {
@@ -403,53 +474,33 @@ app.post('/api/ai-predict', requireAdminPin, async (req, res) => {
     }
 
     const state = await getFullState();
-    const draws = Array.isArray(state.draws) ? [...state.draws] : [];
-
-    draws.sort((a, b) => {
-      if (a.date !== b.date) return String(a.date).localeCompare(String(b.date));
-      return Number(a.slot || 0) - Number(b.slot || 0);
-    });
-
-    if (draws.length < 2) {
+    const chronDraws = sortDrawsChronologically(state.draws);
+    if (chronDraws.length < 2) {
       return res.status(400).json({
         ok: false,
         error: 'Ajoutez au moins 2 tirages dans la base pour lancer une analyse Gemini.'
       });
     }
 
-    const recentDraws = draws.slice(-40).map(d => ({
-      date: d.date,
-      slot: d.slot,
-      label: d.label,
-      gagnants: d.gagnants,
-      machine: d.machine
-    }));
-
+    const stats = computeExactDbStats(chronDraws);
     const schemas = (state.schemas || []).slice(0, 15).map(s => ({
       title: s.title,
       triggers: s.triggers,
       targets: s.targets
     }));
 
-    const lastDraw = recentDraws[recentDraws.length - 1];
-
     const prompt = `Tu es un assistant d'analyse statistique Loto 5/90.
-Analyse l'historique réel des tirages (triés du plus ancien au plus récent) et les schémas enregistrés ci-dessous.
-Total en base : ${draws.length} tirages (ci-dessous les ${recentDraws.length} plus récents).
-Dernier tirage : ${JSON.stringify(lastDraw)}
-Tirages : ${JSON.stringify(recentDraws)}
-Schémas connus : ${JSON.stringify(schemas)}
+Statistiques exactes calculées sur TOUTE la base (${stats.totalDraws} tirages) :
+${JSON.stringify(stats)}
+Schémas connus enregistrés :
+${JSON.stringify(schemas)}
 
-Examine :
-- Les fréquences récentes dans les Gagnants
-- Les numéros qui apparaissent souvent après les numéros du dernier tirage (${JSON.stringify(lastDraw.gagnants)})
-- Les éventuels schémas déclenchés par les tirages récents
-
+Examine les fréquences globales et récentes, les numéros qui suivent souvent le dernier tirage, et les éventuels schémas déclenchés.
 Réponds uniquement en JSON valide :
 {
   "twoSur": [10, 40],
   "perm": [10, 40, 20, 50],
-  "analyse": "Explication concise en français (3 à 4 phrases) basée uniquement sur les tirages fournis.",
+  "analyse": "Explication concise en français (3 à 4 phrases) basée uniquement sur les chiffres exacts fournis.",
   "note": "Résumé court des signaux observés"
 }
 Règles strictes :
@@ -475,20 +526,142 @@ Règles strictes :
     const rawText = (((json.candidates || [])[0] || {}).content || {}).parts?.[0]?.text || '{}';
     const parsed = JSON.parse(rawText);
 
-    const twoSur = cleanNumList(parsed.twoSur, 2);
-    const perm = cleanNumList(parsed.perm, 4);
+    res.json({
+      ok: true,
+      dbMode,
+      analyzedCount: stats.totalDraws,
+      lastDrawLabel: stats.lastDraw ? `${stats.lastDraw.date} — ${stats.lastDraw.label || ''}`.trim() : '',
+      prediction: {
+        twoSur: cleanNumList(parsed.twoSur, 2),
+        perm: cleanNumList(parsed.perm, 4),
+        analyse: String(parsed.analyse || 'Analyse terminée.').trim(),
+        note: String(parsed.note || '').trim(),
+        generatedAt: new Date().toISOString()
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// NOUVELLE ROUTE : Chat interactif Gemini (texte + image + vérification sur toute la base)
+app.post('/api/ai-chat', requireAdminPin, async (req, res) => {
+  try {
+    if (!GEMINI_API_KEY) {
+      return res.status(400).json({ ok: false, error: 'GEMINI_API_KEY non configurée.' });
+    }
+
+    const { messages, imageBase64, mimeType } = req.body || {};
+    const safeMessages = Array.isArray(messages) ? messages.slice(-16) : [];
+    if (!safeMessages.length && !imageBase64) {
+      return res.status(400).json({ ok: false, error: 'Écris un message ou joins une image.' });
+    }
+
+    const state = await getFullState();
+    const chronDraws = sortDrawsChronologically(state.draws);
+    const stats = computeExactDbStats(chronDraws);
+    const schemas = (state.schemas || []).slice(0, 20).map(s => ({
+      title: s.title,
+      triggers: s.triggers,
+      targets: s.targets
+    }));
+
+    const systemText = `Tu es un assistant interactif d'analyse statistique Loto 5/90 connecté directement à la base de données de l'utilisateur (${stats.totalDraws} tirages en mode ${dbMode}).
+
+Voici les statistiques exactes calculées sur TOUTE la base de données :
+${JSON.stringify(stats)}
+
+Voici les schémas déjà enregistrés en base :
+${JSON.stringify(schemas)}
+
+Consignes :
+- L'utilisateur peut t'expliquer un schéma, un comportement observé ou te joindre une image/capture.
+- Vérifie ses hypothèses en te basant UNIQUEMENT sur les chiffres exacts et tirages fournis (ne jamais inventer un tirage absent).
+- Si les tirages récents ne suffisent pas à confirmer un motif précis, dis-le honnêtement et explique ce que les données montrent réellement.
+- Rappelle brièvement, si pertinent, que les tirages 5/90 restent aléatoires et indépendants.
+- Quand tu proposes un pronostic concret, renseigne "twoSur" (2 entiers distincts 1..90) et "perm" (4 entiers distincts 1..90). Sinon mets [].
+- Si l'utilisateur explique un schéma clair qui mérite d'être sauvegardé en base, renseigne "saveSchema" avec {"title":"...","triggers":[...],"targets":[...]}. Sinon mets null.
+
+Réponds uniquement en JSON valide :
+{
+  "reply": "Ta réponse complète et claire en français.",
+  "twoSur": [],
+  "perm": [],
+  "saveSchema": null
+}`;
+
+    const contents = [];
+    for (let i = 0; i < safeMessages.length; i++) {
+      const m = safeMessages[i] || {};
+      const role = m.role === 'model' ? 'model' : 'user';
+      const text = String(m.text || '').trim();
+      const parts = [];
+      if (text) parts.push({ text });
+      // Attache l'image uniquement au tout dernier message utilisateur
+      if (i === safeMessages.length - 1 && role === 'user' && imageBase64) {
+        parts.push({
+          inlineData: {
+            mimeType: mimeType || 'image/jpeg',
+            data: imageBase64
+          }
+        });
+      }
+      if (parts.length > 0) contents.push({ role, parts });
+    }
+
+    if (contents.length === 0 && imageBase64) {
+      contents.push({
+        role: 'user',
+        parts: [
+          { text: 'Analyse cette image en te basant sur ma base de données.' },
+          { inlineData: { mimeType: mimeType || 'image/jpeg', data: imageBase64 } }
+        ]
+      });
+    }
+
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemText }] },
+        contents,
+        generationConfig: { responseMimeType: 'application/json' }
+      })
+    });
+
+    const json = await response.json();
+    if (!response.ok) {
+      const apiErr = (json.error && json.error.message) || `Erreur API Gemini (${response.status})`;
+      return res.status(response.status).json({ ok: false, error: apiErr });
+    }
+
+    const rawText = (((json.candidates || [])[0] || {}).content || {}).parts?.[0]?.text || '{}';
+    let parsed = {};
+    try {
+      parsed = JSON.parse(rawText);
+    } catch (_) {
+      parsed = { reply: rawText };
+    }
+
+    const cleanSchema =
+      parsed.saveSchema && typeof parsed.saveSchema === 'object' && parsed.saveSchema.title
+        ? {
+            title: String(parsed.saveSchema.title).trim().slice(0, 100),
+            triggers: cleanNumList(parsed.saveSchema.triggers, 8),
+            targets: cleanNumList(parsed.saveSchema.targets, 8)
+          }
+        : null;
 
     res.json({
       ok: true,
       dbMode,
-      analyzedCount: draws.length,
-      lastDrawLabel: `${lastDraw.date} — ${lastDraw.label || ''}`.trim(),
-      prediction: {
-        twoSur,
-        perm,
-        analyse: String(parsed.analyse || 'Analyse terminée.').trim(),
-        note: String(parsed.note || '').trim(),
-        generatedAt: new Date().toISOString()
+      analyzedCount: stats.totalDraws,
+      response: {
+        reply: String(parsed.reply || 'Analyse terminée.').trim(),
+        twoSur: cleanNumList(parsed.twoSur, 2),
+        perm: cleanNumList(parsed.perm, 4),
+        saveSchema: cleanSchema
       }
     });
   } catch (err) {
