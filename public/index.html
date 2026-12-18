@@ -431,7 +431,7 @@
           </div>
         </div>
 
-        <!-- 2bis. PLANS TWO SÛR EN COURS (RECHERCHE INVERSÉE J-1 À J-10) -->
+        <!-- 2bis. PLANS TWO SÛR EN COURS (CLIQUABLES, J-1 À J-10) -->
         <div class="card" style="border-color: var(--green);">
           <div class="kicker">PLANS TWO SÛR EN COURS (J-1 À J-10)</div>
           <div class="card-title">Alertes &amp; Two sûr à venir</div>
@@ -576,6 +576,20 @@
           </div>
         </div>
 
+        <!-- SAUVEGARDE & RESTAURATION -->
+        <div class="card" style="border-color: var(--amber);">
+          <div class="kicker">SAUVEGARDE &amp; RESTAURATION</div>
+          <div class="card-title">Exporter ou restaurer tous tes résultats</div>
+          <div class="muted">Garde une copie de tes tirages pour tout remettre en 1 clic en cas de problème.</div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+            <button type="button" class="btn amber" style="margin-top:0;" onclick="exportDrawsJson()">Télécharger (.json)</button>
+            <button type="button" class="btn ghost" style="margin-top:0;" onclick="copyDrawsAsText()">Copier en texte</button>
+          </div>
+          <label for="importBackupFile" style="margin-top:12px;">Restaurer depuis un fichier .json</label>
+          <input id="importBackupFile" type="file" accept=".json,application/json" onchange="importDrawsJson(event)" />
+          <div id="backupStatus" class="muted" style="margin-top:8px;"></div>
+        </div>
+
         <!-- BASE DES RÉSULTATS -->
         <div class="card">
           <div class="kicker">BASE DES RÉSULTATS</div>
@@ -686,6 +700,12 @@
       });
     }
 
+    function togglePlanDetails(idx) {
+      const el = document.getElementById('planDetails_' + idx);
+      if (!el) return;
+      el.style.display = el.style.display === 'none' ? 'block' : 'none';
+    }
+
     function renderTwoSurPlans(payload) {
       const box = document.getElementById('twoSurPlansList');
       if (!box) return;
@@ -704,21 +724,45 @@
         } catch (_) {}
       }
 
-      box.innerHTML = plans.map(p => {
+      box.innerHTML = plans.map((p, idx) => {
         const badge = p.drawsLeft === 0
           ? 'JOUR J (prochain tirage)'
           : p.drawsLeft === 1
             ? 'VEILLE / J-1'
             : `Dans ${p.drawsLeft} tirages`;
         const color = p.drawsLeft === 0 ? '#34d399' : p.drawsLeft === 1 ? '#f59e0b' : '#60a5fa';
+
+        const seqHtml = Array.isArray(p.repeatedSequence) && p.repeatedSequence.length
+          ? p.repeatedSequence.map(s => `J-${s.lag}: ${String(s.num).padStart(2, '0')}`).join(' → ')
+          : 'Aucune séquence répétée';
+
+        const occHtml = Array.isArray(p.occurrences) && p.occurrences.length
+          ? p.occurrences.map(o => {
+              const pairLine = `${escapeHtml(o.pairDate)} — ${escapeHtml(o.pairLabel || '')} [${formatNumsDash(o.pairGagnants)}]`;
+              const trigLine = o.triggerDate
+                ? `${escapeHtml(o.triggerDate)} — ${escapeHtml(o.triggerLabel || '')} [${formatNumsDash(o.triggerGagnants)}] ${o.triggerMatched ? '✓' : '—'}`
+                : 'Pas de tirage précédent';
+              return `
+                <div style="margin-top:6px; padding-top:6px; border-top:1px solid var(--border); font-size:12px;">
+                  <div style="color:#34d399; font-weight:700;">Sortie : ${pairLine}</div>
+                  <div class="muted">À J-${p.lag} : ${trigLine}</div>
+                </div>
+              `;
+            }).join('')
+          : '<div class="muted" style="margin-top:6px;">Aucun détail disponible.</div>';
+
         return `
-          <div class="insight-box" style="margin-top:8px; border-color:${color};">
+          <div class="insight-box" style="margin-top:8px; border-color:${color}; cursor:pointer;" onclick="togglePlanDetails(${idx})">
             <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
               <strong style="font-size:15px;">Two sûr : ${escapeHtml(p.pair)}</strong>
               <span style="font-size:12px; font-weight:800; color:${color};">${badge}</span>
             </div>
             <div class="muted" style="margin-top:4px;">
-              Déclencheur ${String(p.trigger).padStart(2, '0')} (${escapeHtml(p.triggerDate)} • écart ${p.lag}) — vu ${p.repeatCount}/${p.pairOccurrences} fois (${p.ratePercent} %)
+              Déclencheur ${String(p.trigger).padStart(2, '0')} (${escapeHtml(p.triggerDate)} • écart ${p.lag}) — vu ${p.repeatCount}/${p.pairOccurrences} fois (${p.ratePercent} %) • toucher pour voir le détail
+            </div>
+            <div id="planDetails_${idx}" style="display:none; margin-top:8px; padding-top:8px; border-top:1px dashed var(--border);">
+              <div style="font-size:12px; color:#60a5fa; font-weight:700;">Numéros répétés en ordre : ${escapeHtml(seqHtml)}</div>
+              ${occHtml}
             </div>
           </div>
         `;
@@ -739,6 +783,72 @@
           if (force) showToast('Plans Two sûr mis à jour.');
         }
       } catch (_) {}
+    }
+
+    function exportDrawsJson() {
+      const draws = getChronologicalDraws(state.draws);
+      if (!draws.length) return showToast('Aucun tirage à exporter.', true);
+      const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), draws }, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `lotopro_sauvegarde_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast(`${draws.length} tirage(s) exporté(s) !`);
+    }
+
+    async function copyDrawsAsText() {
+      const draws = getChronologicalDraws(state.draws);
+      if (!draws.length) return showToast('Aucun tirage à copier.', true);
+      const text = draws.map(d => {
+        const gag = (d.gagnants || []).map(n => String(n).padStart(2, '0')).join(' - ');
+        const mac = normalizeMachineArray(d.machine).map(n => String(n).padStart(2, '0')).join(' - ');
+        return `${d.date} — ${d.label}\nGagnants : ${gag}\nMachine : ${mac}`;
+      }).join('\n\n');
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(`${draws.length} tirage(s) copié(s) en texte !`);
+      } catch (_) {
+        document.getElementById('pasteRawText').value = text;
+        switchUpdateTab('paste');
+        showToast('Texte placé dans Option Copier-Coller.');
+      }
+    }
+
+    async function importDrawsJson(event) {
+      if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
+      const file = event.target.files && event.target.files[0];
+      const st = document.getElementById('backupStatus');
+      if (!file) return;
+      try {
+        const raw = JSON.parse(await file.text());
+        const list = Array.isArray(raw) ? raw : (Array.isArray(raw.draws) ? raw.draws : []);
+        if (!list.length) {
+          st.textContent = 'Fichier invalide ou vide.';
+          return;
+        }
+        st.textContent = `Importation de ${list.length} tirage(s)...`;
+        const res = await fetch('/api/draws', {
+          method: 'POST',
+          headers: adminHeaders(),
+          body: JSON.stringify({ draws: list })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          st.textContent = data.error || 'Erreur lors de la restauration.';
+          return;
+        }
+        st.textContent = `Restauration terminée : ${data.addedCount} ajouté(s), ${data.duplicatesSkipped} doublon(s) ignoré(s).`;
+        await loadAllData();
+        showToast('Sauvegarde restaurée !');
+      } catch (err) {
+        st.textContent = 'Erreur de lecture du fichier : ' + err.message;
+      } finally {
+        event.target.value = '';
+      }
     }
 
     function normalizeMachineArray(m) {
@@ -1119,7 +1229,6 @@
       }
     }
 
-    // --- CHAT INTERACTIF AVEC L'AGENT IA ---
     function onGeminiChatFileChange() {
       const input = document.getElementById('geminiChatFile');
       const file = input && input.files && input.files[0];
