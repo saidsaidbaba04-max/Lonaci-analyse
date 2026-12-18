@@ -431,6 +431,17 @@
           </div>
         </div>
 
+        <!-- 2bis. PLANS TWO SÛR EN COURS (RECHERCHE INVERSÉE J-1 À J-10) -->
+        <div class="card" style="border-color: var(--green);">
+          <div class="kicker">PLANS TWO SÛR EN COURS (J-1 À J-10)</div>
+          <div class="card-title">Alertes &amp; Two sûr à venir</div>
+          <div id="twoSurPlansList" class="muted">Chargement des plans en cours...</div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+            <button type="button" class="btn" style="margin-top:0;" onclick="refreshTwoSurPlans(true)">Actualiser les plans</button>
+            <button type="button" class="btn ghost" style="margin-top:0;" onclick="enableTwoSurNotifications()">Activer les alertes</button>
+          </div>
+        </div>
+
         <!-- 3. DISCUSSION INTERACTIVE AVEC L'AGENT IA (SCHÉMAS + IMAGES) -->
         <div class="gemini-card">
           <div class="kicker blue">DISCUTER AVEC L'AGENT IA — SCHÉMAS &amp; IMAGES</div>
@@ -664,6 +675,70 @@
       } catch (err) {
         showToast('Erreur réseau : ' + err.message, true);
       }
+    }
+
+    function enableTwoSurNotifications() {
+      if (!('Notification' in window)) {
+        return showToast('Notifications navigateur non disponibles sur cet appareil.', true);
+      }
+      Notification.requestPermission().then(perm => {
+        showToast(perm === 'granted' ? 'Alertes activées !' : 'Alertes refusées.', perm !== 'granted');
+      });
+    }
+
+    function renderTwoSurPlans(payload) {
+      const box = document.getElementById('twoSurPlansList');
+      if (!box) return;
+      const plans = (payload && payload.activePlans) || [];
+      if (!plans.length) {
+        box.innerHTML = `<div class="muted">Aucun plan actif pour l'instant (${(payload && payload.totalPatterns) || 0} schéma(s) enregistrés).</div>`;
+        return;
+      }
+
+      const alerts = plans.filter(p => p.drawsLeft === 0 || p.drawsLeft === 1);
+      if (alerts.length > 0 && 'Notification' in window && Notification.permission === 'granted') {
+        try {
+          new Notification('LotoPro 5/90 : Two sûr imminent', {
+            body: alerts.slice(0, 3).map(p => `${p.pair} (${p.drawsLeft === 0 ? 'Jour J' : 'Veille'})`).join(', ')
+          });
+        } catch (_) {}
+      }
+
+      box.innerHTML = plans.map(p => {
+        const badge = p.drawsLeft === 0
+          ? 'JOUR J (prochain tirage)'
+          : p.drawsLeft === 1
+            ? 'VEILLE / J-1'
+            : `Dans ${p.drawsLeft} tirages`;
+        const color = p.drawsLeft === 0 ? '#34d399' : p.drawsLeft === 1 ? '#f59e0b' : '#60a5fa';
+        return `
+          <div class="insight-box" style="margin-top:8px; border-color:${color};">
+            <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+              <strong style="font-size:15px;">Two sûr : ${escapeHtml(p.pair)}</strong>
+              <span style="font-size:12px; font-weight:800; color:${color};">${badge}</span>
+            </div>
+            <div class="muted" style="margin-top:4px;">
+              Déclencheur ${String(p.trigger).padStart(2, '0')} (${escapeHtml(p.triggerDate)} • écart ${p.lag}) — vu ${p.repeatCount}/${p.pairOccurrences} fois (${p.ratePercent} %)
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function refreshTwoSurPlans(force = false) {
+      if (!state.isAdmin) return;
+      try {
+        const url = force ? '/api/two-sur-patterns/refresh' : '/api/two-sur-patterns';
+        const res = await fetch(url, {
+          method: force ? 'POST' : 'GET',
+          headers: adminHeaders()
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok) {
+          renderTwoSurPlans(data);
+          if (force) showToast('Plans Two sûr mis à jour.');
+        }
+      } catch (_) {}
     }
 
     function normalizeMachineArray(m) {
@@ -962,6 +1037,7 @@
       runAutoPatternEngine();
       runNumberFollowerSearch();
       renderAutoAgentReport();
+      refreshTwoSurPlans(false);
     }
 
     function syncAdminGateUI() {
@@ -988,6 +1064,7 @@
         runNumberFollowerSearch();
         renderAutoAgentReport();
         renderAdminDraws();
+        refreshTwoSurPlans(false);
         showToast('Espace Admin débloqué.');
       } catch (_) {
         showToast('Erreur de vérification PIN.', true);
@@ -1310,6 +1387,7 @@
       renderAutoAgentReport();
       renderAdminDraws();
       syncAdminGateUI();
+      if (state.isAdmin) refreshTwoSurPlans(false);
     }
 
     function populateVisitorDateSelect() {
@@ -1660,6 +1738,7 @@
       runAutoPatternEngine();
       runNumberFollowerSearch();
       renderAdminDraws();
+      setTimeout(() => refreshTwoSurPlans(false), 1200);
       showToast('Résultats enregistrés !');
     }
 
@@ -1752,6 +1831,7 @@
       runAutoPatternEngine();
       runNumberFollowerSearch();
       renderAdminDraws();
+      setTimeout(() => refreshTwoSurPlans(false), 1200);
       showToast('Résultat enregistré et agent lancé !');
     }
 
@@ -1768,6 +1848,7 @@
       runAutoPatternEngine();
       runNumberFollowerSearch();
       renderAdminDraws();
+      setTimeout(() => refreshTwoSurPlans(false), 1200);
       showToast('Tirage supprimé.');
     }
 
