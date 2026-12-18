@@ -145,7 +145,6 @@
     .batch-date-bar > div { flex: 1 1 180px; }
 
     .prono-value { font-size: 16px; font-weight: 800; color: #6ee7b7; }
-    .prono-value.blue { color: #7dd3fc; }
     .line-gagnants { font-size: 14px; font-weight: 800; color: #34d399; margin-bottom: 3px; }
     .line-machine { font-size: 13px; font-weight: 700; color: #60a5fa; }
 
@@ -193,6 +192,58 @@
 
     .ranked-count { color: #6ee7b7; }
     .history-head, .draft-row-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    /* Styles Chat Gemini */
+    .chat-box {
+      max-height: 380px;
+      overflow-y: auto;
+      background: rgba(7, 14, 24, 0.75);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .chat-msg {
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 13.5px;
+      max-width: 92%;
+      word-break: break-word;
+    }
+
+    .chat-msg.user {
+      align-self: flex-end;
+      background: rgba(56, 189, 248, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+    }
+
+    .chat-msg.model {
+      align-self: flex-start;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+    }
+
+    .chat-msg-role {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .chat-thumb {
+      max-width: 140px;
+      max-height: 110px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      margin-top: 6px;
+      display: block;
+    }
 
     label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin: 8px 0 4px; }
 
@@ -330,19 +381,19 @@
           <button class="btn ghost" style="margin-top:0;" onclick="lockAdminView()">Verrouiller PIN</button>
         </div>
 
-        <!-- 1. ANALYSE LOCALE (CALCUL INTERNE DE L'APPLICATION) -->
+        <!-- 1. ANALYSE LOCALE -->
         <div class="alert-card">
           <div class="kicker">CALCUL LOCAL — NUMÉROS CHAUDS &amp; SUIVANTS (GAGNANTS)</div>
           <div class="card-title">Chauds du moment &amp; Top 5 suivants du résultat actuel</div>
           <div id="autoPatternAlertBody" class="muted">Analyse en cours...</div>
         </div>
 
-        <!-- 2. ANALYSE IA GEMINI (TOTALEMENT SÉPARÉE DU CALCUL LOCAL) -->
+        <!-- 2. ANALYSE IA GEMINI RAPIDE (SÉPARÉE DU CALCUL LOCAL) -->
         <div class="gemini-card">
           <div class="kicker blue">PRONOSTICS IA GEMINI — SÉPARÉS DU CALCUL LOCAL</div>
-          <div class="card-title">Analyse Gemini sur ta base de données</div>
+          <div class="card-title">Analyse Gemini rapide sur toute ta base</div>
           <div class="muted">
-            Cet espace est indépendant du calcul local ci-dessus. Il lit directement les tirages et schémas enregistrés en base pour afficher la proposition de Gemini sans modifier ton formulaire tant que tu ne cliques pas sur « Copier vers le formulaire ».
+            Indépendant du calcul local ci-dessus. Clique pour lancer une proposition sur l'ensemble des tirages en base.
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
             <button id="btnActivateGemini" class="btn blue" style="margin-top:0;" onclick="activateGeminiAnalysis()">
@@ -350,6 +401,34 @@
             </button>
           </div>
           <div id="geminiResultBox" class="insight-box" style="display:none; margin-top:10px;"></div>
+        </div>
+
+        <!-- 3. DISCUSSION INTERACTIVE GEMINI (SCHÉMAS + IMAGES + VÉRIFICATION DB) -->
+        <div class="gemini-card">
+          <div class="kicker blue">DISCUSSION INTERACTIVE GEMINI — SCHÉMAS &amp; IMAGES</div>
+          <div class="card-title">Explique tes schémas à Gemini et vérifie sur ta base</div>
+          <div class="muted">
+            Décris un schéma que tu remarques ou joins une image : Gemini vérifie tes explications avec les statistiques exactes de ta base et te répond en gardant le fil de la discussion.
+          </div>
+
+          <div id="geminiChatMessages" class="chat-box">
+            <div class="muted">Aucune discussion en cours. Explique un schéma ou joins une image ci-dessous pour commencer.</div>
+          </div>
+
+          <label for="geminiChatFile">Joindre une image / capture (optionnel)</label>
+          <input id="geminiChatFile" type="file" accept="image/*" onchange="onGeminiChatFileChange()" />
+          <div id="geminiChatFilePreview" style="display:none; margin-top:8px;">
+            <img id="geminiChatThumb" class="chat-thumb" alt="Aperçu" />
+            <button type="button" class="btn danger" style="margin-top:6px;" onclick="clearGeminiChatImage()">Retirer l'image</button>
+          </div>
+
+          <label for="geminiChatInput">Ton message / explication</label>
+          <textarea id="geminiChatInput" placeholder="Ex : Je remarque que quand le 18 sort avec un numéro dans les 70, un numéro autour de 40 suit souvent. Vérifie dans ma base et donne-moi ton avis..."></textarea>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="btnSendGeminiChat" class="btn blue" onclick="sendGeminiChat()">Envoyer à Gemini</button>
+            <button type="button" class="btn ghost" onclick="clearGeminiChat()">Nouvelle discussion</button>
+          </div>
         </div>
 
         <!-- RECHERCHE PAR NUMÉRO (GAGNANTS) -->
@@ -491,6 +570,8 @@
       visitorDaysLimit: 2,
       anticipatedNumbers: [],
       lastGeminiPrediction: null,
+      geminiChatHistory: [],
+      geminiChatImage: null,
       pendingDraftDraws: [],
       batchDate: new Date().toISOString().slice(0, 10),
       activeDraftTarget: 'paste'
@@ -867,7 +948,7 @@
       return `<div class="balls">${nums.map(num => `<span class="ball blue">${String(num).padStart(2, '0')}</span>`).join('')}</div>`;
     }
 
-    // --- ANALYSE GEMINI (TOTALEMENT SÉPARÉE DU CALCUL LOCAL) ---
+    // --- ANALYSE GEMINI RAPIDE (1 CLIC, SÉPARÉE DU CALCUL LOCAL) ---
     async function activateGeminiAnalysis() {
       if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
 
@@ -926,13 +1007,194 @@
       }
     }
 
-    function copyGeminiToPronoForm() {
-      const p = state.lastGeminiPrediction;
-      if (!p) return showToast('Lance d’abord l’analyse Gemini.', true);
+    function copyGeminiToPronoForm(customPred = null) {
+      const p = customPred || state.lastGeminiPrediction;
+      if (!p) return showToast('Aucun pronostic Gemini disponible.', true);
       if (p.twoSur) document.getElementById('pronoTwoSur').value = p.twoSur;
       if (p.perm) document.getElementById('pronoPerm').value = p.perm;
       if (p.note) document.getElementById('pronoNote').value = p.note;
       showToast('Pronostic Gemini copié dans le formulaire (non publié).');
+    }
+
+    // --- CHAT INTERACTIF GEMINI (SCHÉMAS + IMAGES) ---
+    function onGeminiChatFileChange() {
+      const input = document.getElementById('geminiChatFile');
+      const file = input && input.files && input.files[0];
+      if (!file) {
+        clearGeminiChatImage();
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = String(reader.result || '');
+        const commaIdx = dataUrl.indexOf(',');
+        const base64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : '';
+        state.geminiChatImage = {
+          dataUrl,
+          base64,
+          mimeType: file.type || 'image/jpeg'
+        };
+        document.getElementById('geminiChatThumb').src = dataUrl;
+        document.getElementById('geminiChatFilePreview').style.display = 'block';
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearGeminiChatImage() {
+      state.geminiChatImage = null;
+      const input = document.getElementById('geminiChatFile');
+      if (input) input.value = '';
+      document.getElementById('geminiChatFilePreview').style.display = 'none';
+      document.getElementById('geminiChatThumb').src = '';
+    }
+
+    function clearGeminiChat() {
+      state.geminiChatHistory = [];
+      clearGeminiChatImage();
+      renderGeminiChatMessages();
+    }
+
+    function renderGeminiChatMessages() {
+      const box = document.getElementById('geminiChatMessages');
+      if (!box) return;
+      if (!state.geminiChatHistory.length) {
+        box.innerHTML = '<div class="muted">Aucune discussion en cours. Explique un schéma ou joins une image ci-dessous pour commencer.</div>';
+        return;
+      }
+
+      box.innerHTML = state.geminiChatHistory.map((m, idx) => {
+        const roleLabel = m.role === 'user' ? 'Toi' : 'Gemini';
+        const formattedText = escapeHtml(m.text || '').replace(/\n/g, '<br>');
+        const imgHtml = m.imageDataUrl ? `<img class="chat-thumb" src="${m.imageDataUrl}" alt="Image jointe" />` : '';
+
+        let extraHtml = '';
+        if (m.role === 'model') {
+          const twoSur = Array.isArray(m.twoSur) ? m.twoSur : [];
+          const perm = Array.isArray(m.perm) ? m.perm : [];
+          if (twoSur.length || perm.length) {
+            extraHtml += `
+              <div class="insight-box" style="margin-top:8px;">
+                ${twoSur.length ? `<div class="muted" style="font-weight:700;">Two sur :</div>${renderBlueBalls(twoSur)}` : ''}
+                ${perm.length ? `<div class="muted" style="font-weight:700; margin-top:6px;">Perm :</div>${renderBlueBalls(perm)}` : ''}
+                <button type="button" class="btn ghost" style="margin-top:8px;" onclick="copyChatPrediction(${idx})">Copier vers le formulaire Visiteur</button>
+              </div>
+            `;
+          }
+          if (m.saveSchema && m.saveSchema.title) {
+            extraHtml += `
+              <div class="insight-box" style="margin-top:8px; border-color:rgba(16,185,129,0.5);">
+                <div class="kicker">SCHÉMA PROPOSÉ</div>
+                <div style="font-weight:800;">${escapeHtml(m.saveSchema.title)}</div>
+                <div class="muted" style="font-size:12px;">Déclencheurs : ${(m.saveSchema.triggers || []).join(', ') || '—'} | Cibles : ${(m.saveSchema.targets || []).join(', ') || '—'}</div>
+                <button type="button" class="btn" style="margin-top:8px;" onclick="saveSchemaFromChat(${idx})">Enregistrer ce schéma en base</button>
+              </div>
+            `;
+          }
+        }
+
+        return `
+          <div class="chat-msg ${m.role === 'user' ? 'user' : 'model'}">
+            <div class="chat-msg-role">${roleLabel}</div>
+            <div>${formattedText}</div>
+            ${imgHtml}
+            ${extraHtml}
+          </div>
+        `;
+      }).join('');
+
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function copyChatPrediction(idx) {
+      const m = state.geminiChatHistory[idx];
+      if (!m) return;
+      copyGeminiToPronoForm({
+        twoSur: (m.twoSur || []).map(n => String(n).padStart(2, '0')).join('-'),
+        perm: (m.perm || []).map(n => String(n).padStart(2, '0')).join('-'),
+        note: ''
+      });
+    }
+
+    async function saveSchemaFromChat(idx) {
+      if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
+      const m = state.geminiChatHistory[idx];
+      if (!m || !m.saveSchema) return;
+      try {
+        const res = await fetch('/api/schemas', {
+          method: 'POST',
+          headers: adminHeaders(),
+          body: JSON.stringify({ schema: m.saveSchema })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) return showToast(data.error || 'Erreur lors de la sauvegarde du schéma.', true);
+        showToast(`Schéma « ${m.saveSchema.title} » enregistré en base !`);
+      } catch (err) {
+        showToast('Erreur réseau : ' + err.message, true);
+      }
+    }
+
+    async function sendGeminiChat() {
+      if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
+      const input = document.getElementById('geminiChatInput');
+      const btn = document.getElementById('btnSendGeminiChat');
+      const text = (input.value || '').trim();
+      const img = state.geminiChatImage;
+
+      if (!text && !img) return showToast('Écris un message ou joins une image.', true);
+
+      const userEntry = {
+        role: 'user',
+        text: text || 'Analyse cette image par rapport à ma base de données.',
+        imageDataUrl: img ? img.dataUrl : null
+      };
+      state.geminiChatHistory.push(userEntry);
+      renderGeminiChatMessages();
+
+      input.value = '';
+      btn.disabled = true;
+      btn.textContent = 'Vérification en cours...';
+
+      const payloadMessages = state.geminiChatHistory.map(m => ({ role: m.role, text: m.text }));
+      const imgBase64 = img ? img.base64 : null;
+      const imgMime = img ? img.mimeType : null;
+      clearGeminiChatImage();
+
+      try {
+        const res = await fetch('/api/ai-chat', {
+          method: 'POST',
+          headers: adminHeaders(),
+          body: JSON.stringify({
+            messages: payloadMessages,
+            imageBase64: imgBase64,
+            mimeType: imgMime
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          state.geminiChatHistory.push({
+            role: 'model',
+            text: `Erreur : ${data.error || 'Impossible de contacter Gemini.'}`
+          });
+        } else {
+          const r = data.response || {};
+          state.geminiChatHistory.push({
+            role: 'model',
+            text: r.reply || 'Analyse terminée.',
+            twoSur: r.twoSur || [],
+            perm: r.perm || [],
+            saveSchema: r.saveSchema || null
+          });
+        }
+      } catch (err) {
+        state.geminiChatHistory.push({
+          role: 'model',
+          text: `Erreur réseau : ${err.message}`
+        });
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Envoyer à Gemini';
+        renderGeminiChatMessages();
+      }
     }
 
     function runAutoPatternEngine() {
