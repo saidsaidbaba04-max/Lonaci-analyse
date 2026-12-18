@@ -395,6 +395,107 @@ app.post('/api/schemas', requireAdminPin, async (req, res) => {
   }
 });
 
+// NOUVELLE ROUTE : Analyse Gemini séparée basée directement sur la base de données
+app.post('/api/ai-predict', requireAdminPin, async (req, res) => {
+  try {
+    if (!GEMINI_API_KEY) {
+      return res.status(400).json({ ok: false, error: 'GEMINI_API_KEY non configurée.' });
+    }
+
+    const state = await getFullState();
+    const draws = Array.isArray(state.draws) ? [...state.draws] : [];
+
+    draws.sort((a, b) => {
+      if (a.date !== b.date) return String(a.date).localeCompare(String(b.date));
+      return Number(a.slot || 0) - Number(b.slot || 0);
+    });
+
+    if (draws.length < 2) {
+      return res.status(400).json({
+        ok: false,
+        error: 'Ajoutez au moins 2 tirages dans la base pour lancer une analyse Gemini.'
+      });
+    }
+
+    const recentDraws = draws.slice(-40).map(d => ({
+      date: d.date,
+      slot: d.slot,
+      label: d.label,
+      gagnants: d.gagnants,
+      machine: d.machine
+    }));
+
+    const schemas = (state.schemas || []).slice(0, 15).map(s => ({
+      title: s.title,
+      triggers: s.triggers,
+      targets: s.targets
+    }));
+
+    const lastDraw = recentDraws[recentDraws.length - 1];
+
+    const prompt = `Tu es un assistant d'analyse statistique Loto 5/90.
+Analyse l'historique réel des tirages (triés du plus ancien au plus récent) et les schémas enregistrés ci-dessous.
+Total en base : ${draws.length} tirages (ci-dessous les ${recentDraws.length} plus récents).
+Dernier tirage : ${JSON.stringify(lastDraw)}
+Tirages : ${JSON.stringify(recentDraws)}
+Schémas connus : ${JSON.stringify(schemas)}
+
+Examine :
+- Les fréquences récentes dans les Gagnants
+- Les numéros qui apparaissent souvent après les numéros du dernier tirage (${JSON.stringify(lastDraw.gagnants)})
+- Les éventuels schémas déclenchés par les tirages récents
+
+Réponds uniquement en JSON valide :
+{
+  "twoSur": [10, 40],
+  "perm": [10, 40, 20, 50],
+  "analyse": "Explication concise en français (3 à 4 phrases) basée uniquement sur les tirages fournis.",
+  "note": "Résumé court des signaux observés"
+}
+Règles strictes :
+- "twoSur" : exactement 2 entiers distincts entre 1 et 90.
+- "perm" : exactement 4 entiers distincts entre 1 et 90 (incluant les 2 du twoSur).`;
+
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: 'application/json' }
+      })
+    });
+
+    const json = await response.json();
+    if (!response.ok) {
+      const apiErr = (json.error && json.error.message) || `Erreur API Gemini (${response.status})`;
+      return res.status(response.status).json({ ok: false, error: apiErr });
+    }
+
+    const rawText = (((json.candidates || [])[0] || {}).content || {}).parts?.[0]?.text || '{}';
+    const parsed = JSON.parse(rawText);
+
+    const twoSur = cleanNumList(parsed.twoSur, 2);
+    const perm = cleanNumList(parsed.perm, 4);
+
+    res.json({
+      ok: true,
+      dbMode,
+      analyzedCount: draws.length,
+      lastDrawLabel: `${lastDraw.date} — ${lastDraw.label || ''}`.trim(),
+      prediction: {
+        twoSur,
+        perm,
+        analyse: String(parsed.analyse || 'Analyse terminée.').trim(),
+        note: String(parsed.note || '').trim(),
+        generatedAt: new Date().toISOString()
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 app.post('/api/parse-image', requireAdminPin, async (req, res) => {
   try {
     if (!GEMINI_API_KEY) {
@@ -441,6 +542,11 @@ Réponds uniquement en JSON valide :
     });
 
     const json = await response.json();
+    if (!response.ok) {
+      const apiErr = (json.error && json.error.message) || `Erreur API Gemini (${response.status})`;
+      return res.status(response.status).json({ ok: false, error: apiErr });
+    }
+
     const rawText = (((json.candidates || [])[0] || {}).content || {}).parts?.[0]?.text || '{}';
     const parsed = JSON.parse(rawText);
 
@@ -502,6 +608,11 @@ où "targets" contient 2 à 5 entiers entre 1 et 90.`;
     });
 
     const json = await response.json();
+    if (!response.ok) {
+      const apiErr = (json.error && json.error.message) || `Erreur API Gemini (${response.status})`;
+      return res.status(response.status).json({ ok: false, error: apiErr });
+    }
+
     const rawText = (((json.candidates || [])[0] || {}).content || {}).parts?.[0]?.text || '{}';
     const parsed = JSON.parse(rawText);
 
