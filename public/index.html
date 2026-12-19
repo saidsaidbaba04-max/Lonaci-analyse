@@ -47,9 +47,26 @@
       line-height: 1.45;
     }
 
-    .wrap { max-width: 960px; width: 100%; margin: 0 auto; padding: 16px 14px; }
+    .wrap { max-width: 960px; width: 100%; margin: 0 auto; padding: 14px; }
 
-    .top-header, .card, .alert-card, .prono-banner, .gemini-card {
+    /* EN-TÊTE HERO AVEC PHOTO (public/hero.jpg) */
+    .top-header {
+      position: relative;
+      border-radius: 22px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 150px 16px 16px;
+      margin-bottom: 14px;
+      overflow: hidden;
+      background-color: #0b1422;
+      background-image:
+        linear-gradient(180deg, rgba(7, 14, 24, 0.15) 0%, rgba(7, 14, 24, 0.72) 56%, rgba(7, 14, 24, 0.96) 100%),
+        url('/hero.jpg');
+      background-size: cover;
+      background-position: center 22%;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    .card, .alert-card, .prono-banner, .gemini-card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 18px;
@@ -72,7 +89,7 @@
 
     .prono-banner {
       background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(56, 189, 248, 0.10));
-      border-color: rgba(16, 185, 129, 0.45);
+      border-color: rgba(16, 185, 129, 0.5);
     }
 
     .sec-head {
@@ -112,35 +129,39 @@
 
     .brand-row {
       display: flex;
-      align-items: center;
+      align-items: flex-end;
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 10px;
       margin-bottom: 14px;
     }
 
-    .brand-left { display: flex; align-items: center; gap: 12px; }
+    .brand-left { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 
     .badge-590 {
+      display: inline-block;
       background: linear-gradient(135deg, var(--green), #059669);
       color: #04130d;
       font-weight: 900;
-      font-size: 15px;
-      padding: 10px 12px;
-      border-radius: 12px;
+      font-size: 13px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      letter-spacing: 0.3px;
     }
 
-    .brand-title { font-size: 19px; font-weight: 800; }
-    .brand-sub, .muted { font-size: 13px; color: var(--muted); }
+    .brand-title { font-size: 24px; font-weight: 900; letter-spacing: -0.3px; line-height: 1.1; }
+    .brand-sub { font-size: 13px; color: #cbd5e1; }
+    .muted { font-size: 13px; color: var(--muted); }
 
     .status-pill {
-      font-size: 12px;
-      font-weight: 700;
-      padding: 6px 11px;
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 5px 10px;
       border-radius: 999px;
-      background: var(--green-soft);
+      background: rgba(16, 185, 129, 0.2);
       color: #6ee7b7;
-      border: 1px solid rgba(16, 185, 129, 0.4);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      backdrop-filter: blur(6px);
     }
 
     .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -150,12 +171,13 @@
     .mode-btn, .sub-tab {
       padding: 13px 10px;
       border-radius: 13px;
-      border: 1px solid var(--border);
-      background: var(--card-2);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(20, 34, 54, 0.85);
       color: var(--text);
       font-size: 14px;
       font-weight: 800;
       cursor: pointer;
+      backdrop-filter: blur(8px);
     }
 
     .mode-btn.visitor.active { background: var(--green); color: #04130d; border-color: var(--green); }
@@ -227,9 +249,52 @@
 
     .batch-date-bar > div { flex: 1 1 180px; }
 
-    .prono-value { font-size: 16px; font-weight: 800; color: #6ee7b7; }
-    .line-gagnants { font-size: 14px; font-weight: 800; color: #34d399; margin-bottom: 3px; }
-    .line-machine { font-size: 13px; font-weight: 700; color: #60a5fa; }
+    .prono-value { font-size: 17px; font-weight: 900; color: #34d399; letter-spacing: 0.4px; }
+
+    .draw-row-balls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+
+    .draw-row-label {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--muted);
+      min-width: 72px;
+    }
+
+    .balls-inline {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .ball-win, .ball-mac {
+      width: 31px;
+      height: 31px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 12.5px;
+    }
+
+    .ball-win {
+      background: var(--green);
+      color: #04130d;
+      box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
+    }
+
+    .ball-mac {
+      background: var(--blue);
+      color: #04131f;
+      box-shadow: 0 2px 8px rgba(56, 189, 248, 0.25);
+    }
 
     .day-heading {
       font-size: 14px;
@@ -379,6 +444,7 @@
 
     @media (max-width: 480px) {
       .wrap { padding: 12px 10px; }
+      .top-header { padding: 145px 14px 14px; }
       .sub-tabs { grid-template-columns: 1fr; }
       .two-sur-tabs { grid-template-columns: 1fr 1fr; }
       .grid-2, .grid-3 { grid-template-columns: 1fr; }
@@ -814,6 +880,11 @@
         body.classList.toggle('collapsed', !open);
         if (btn) btn.textContent = open ? 'Plier' : 'Déplier';
       }
+    }
+
+    function renderBallBadges(nums, cls) {
+      const list = normalizeMachineArray(nums);
+      return `<div class="balls-inline">${list.map(n => `<span class="${cls}">${String(n).padStart(2, '0')}</span>`).join('')}</div>`;
     }
 
     function showSingleAgentResult(headerLabel, bodyText, isError = false) {
@@ -1735,7 +1806,7 @@
         } catch (_) {}
       }
 
-      document.getElementById('headerSummary').textContent = `${state.draws.length} tirages`;
+      document.getElementById('headerSummary').textContent = `${state.draws.length} tirages enregistrés`;
       populateVisitorDateSelect();
       fillPronoFormFromState();
       renderVisitorView();
@@ -1824,9 +1895,15 @@
         <div class="day-heading">${formatFrenchDayHeading(dt)}</div>
         ${drawsOfDay.map(d => `
           <div class="draw-sheet">
-            <div style="font-weight:800; margin-bottom:4px;">${escapeHtml(d.label || `Créneau #${d.slot}`)}</div>
-            <div class="line-gagnants">Gagnants: ${formatNumsDash(d.gagnants)}</div>
-            <div class="line-machine">Machine: ${formatNumsDash(d.machine)}</div>
+            <div style="font-weight:800; margin-bottom:6px;">${escapeHtml(d.label || `Créneau #${d.slot}`)}</div>
+            <div class="draw-row-balls">
+              <span class="draw-row-label">Gagnants</span>
+              ${renderBallBadges(d.gagnants, 'ball-win')}
+            </div>
+            <div class="draw-row-balls">
+              <span class="draw-row-label">Machine</span>
+              ${renderBallBadges(d.machine, 'ball-mac')}
+            </div>
           </div>
         `).join('')}
       `).join('');
@@ -2068,7 +2145,7 @@
       state.draws = dedupePreserveOrder([...uniqueNewDraws, ...state.draws]);
       localStorage.setItem('lotopro_full_cache', JSON.stringify({ draws: state.draws, dailyProno: state.dailyProno }));
       state.pendingDraftDraws = [];
-      document.getElementById('headerSummary').textContent = `${state.draws.length} tirages`;
+      document.getElementById('headerSummary').textContent = `${state.draws.length} tirages enregistrés`;
 
       const addedCount = (resData && typeof resData.addedCount === 'number') ? resData.addedCount : uniqueNewDraws.length;
       const dbMode = (resData && resData.dbMode) ? String(resData.dbMode) : 'local';
@@ -2182,7 +2259,7 @@
 
       document.getElementById('drawGagnants').value = '';
       document.getElementById('drawMachine').value = '';
-      document.getElementById('headerSummary').textContent = `${state.draws.length} tirages`;
+      document.getElementById('headerSummary').textContent = `${state.draws.length} tirages enregistrés`;
       populateVisitorDateSelect();
       renderVisitorHistory();
       runAutoPatternEngine();
@@ -2199,7 +2276,7 @@
       } catch (_) {}
       state.draws = dedupePreserveOrder(state.draws.filter(d => String(d.id) !== String(id)));
       localStorage.setItem('lotopro_full_cache', JSON.stringify({ draws: state.draws, dailyProno: state.dailyProno }));
-      document.getElementById('headerSummary').textContent = `${state.draws.length} tirages`;
+      document.getElementById('headerSummary').textContent = `${state.draws.length} tirages enregistrés`;
       populateVisitorDateSelect();
       renderVisitorHistory();
       runAutoPatternEngine();
