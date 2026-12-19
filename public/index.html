@@ -75,6 +75,41 @@
       border-color: rgba(16, 185, 129, 0.45);
     }
 
+    .sec-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      cursor: pointer;
+    }
+
+    .sec-head-title { flex: 1; min-width: 0; }
+    .sec-head .card-title { margin-bottom: 0; }
+
+    .toggle-sec-btn {
+      flex-shrink: 0;
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .sec-body { margin-top: 12px; }
+    .sec-body.collapsed { display: none; }
+
+    .admin-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
     .brand-row {
       display: flex;
       align-items: center;
@@ -430,217 +465,281 @@
       </div>
 
       <div id="adminWorkspace" style="display:none;">
-        <div style="display:flex; justify-content:flex-end; margin-bottom:10px;">
-          <button class="btn ghost" style="margin-top:0;" onclick="lockAdminView()">Verrouiller PIN</button>
+        <div class="admin-toolbar">
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn ghost" style="margin-top:0;" onclick="setAllSections(true)">Tout déplier</button>
+            <button type="button" class="btn ghost" style="margin-top:0;" onclick="setAllSections(false)">Tout plier</button>
+          </div>
+          <button type="button" class="btn ghost" style="margin-top:0;" onclick="lockAdminView()">Verrouiller PIN</button>
         </div>
 
-        <!-- 1. ANALYSE LOCALE -->
+        <!-- 1. ANALYSE LOCALE (PLIÉE PAR DÉFAUT) -->
         <div class="alert-card">
-          <div class="kicker">CALCUL LOCAL — NUMÉROS CHAUDS &amp; SUIVANTS (GAGNANTS)</div>
-          <div class="card-title">Chauds du moment &amp; Top 5 suivants du résultat actuel</div>
-          <div id="autoPatternAlertBody" class="muted">Analyse en cours...</div>
+          <div class="sec-head" onclick="toggleSection('secLocal')">
+            <div class="sec-head-title">
+              <div class="kicker">CALCUL LOCAL — NUMÉROS CHAUDS &amp; SUIVANTS (GAGNANTS)</div>
+              <div class="card-title">Chauds du moment &amp; Top 5 suivants</div>
+            </div>
+            <button type="button" class="toggle-sec-btn" id="btn_secLocal">Déplier</button>
+          </div>
+          <div class="sec-body collapsed" id="secLocal">
+            <div id="autoPatternAlertBody" class="muted">Analyse en cours...</div>
+          </div>
         </div>
 
-        <!-- 2. AGENT IA (1 SEULE ANALYSE AFFICHÉE À LA FOIS) -->
+        <!-- 2. AGENT IA (OUVERTE PAR DÉFAUT) -->
         <div class="gemini-card">
-          <div class="kicker blue">AGENT IA GEMINI — RÉSULTATS &amp; % HISTORIQUES</div>
-          <div class="card-title">Dernière proposition de l'agent</div>
-          <div id="agentSingleResultBox" class="insight-box" style="margin-top:8px;">
-            <div class="muted">Aucune analyse pour l'instant. Ajoute un nouveau tirage ou clique sur vérifier.</div>
+          <div class="sec-head" onclick="toggleSection('secAgent')">
+            <div class="sec-head-title">
+              <div class="kicker blue">AGENT IA GEMINI — RÉSULTATS &amp; % HISTORIQUES</div>
+              <div class="card-title">Dernière proposition de l'agent</div>
+            </div>
+            <button type="button" class="toggle-sec-btn" id="btn_secAgent">Plier</button>
           </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
-            <button id="btnActivateGemini" class="btn blue" style="margin-top:0;" onclick="activateGeminiAnalysis()">
-              Lancer une vérification
-            </button>
-            <button type="button" class="btn ghost" style="margin-top:0;" onclick="refreshAutoAgentReport()">
-              Actualiser
-            </button>
+          <div class="sec-body" id="secAgent">
+            <div id="agentSingleResultBox" class="insight-box" style="margin-top:0;">
+              <div class="muted">Aucune analyse pour l'instant. Ajoute un nouveau tirage ou clique sur vérifier.</div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+              <button id="btnActivateGemini" class="btn blue" style="margin-top:0;" onclick="activateGeminiAnalysis()">
+                Lancer une vérification
+              </button>
+              <button type="button" class="btn ghost" style="margin-top:0;" onclick="refreshAutoAgentReport()">
+                Actualiser
+              </button>
+            </div>
           </div>
         </div>
 
-        <!-- 2bis. TWO SÛR : 2 BOUTONS SÉPARÉS (DÉJÀ JOUÉS & À VENIR) -->
+        <!-- 2bis. TWO SÛR (OUVERTE PAR DÉFAUT) -->
         <div class="card" style="border-color: var(--green);">
-          <div class="kicker">SUIVI TWO SÛR (2 FOIS ET PLUS • GAGNANTS &amp; MACHINE)</div>
-          <div class="card-title">Two sûr déjà joués &amp; plans à venir</div>
-
-          <div class="two-sur-tabs">
-            <button id="tabTwoSurPlayed" type="button" class="sub-tab active-green" onclick="switchTwoSurTab('played')">
-              Déjà joués <span id="countTwoSurPlayed"></span>
-            </button>
-            <button id="tabTwoSurUpcoming" type="button" class="sub-tab" onclick="switchTwoSurTab('upcoming')">
-              À venir <span id="countTwoSurUpcoming"></span>
-            </button>
+          <div class="sec-head" onclick="toggleSection('secTwoSur')">
+            <div class="sec-head-title">
+              <div class="kicker">SUIVI TWO SÛR (2 FOIS ET PLUS • GAGNANTS &amp; MACHINE)</div>
+              <div class="card-title">Two sûr déjà joués &amp; plans à venir</div>
+            </div>
+            <button type="button" class="toggle-sec-btn" id="btn_secTwoSur">Plier</button>
           </div>
+          <div class="sec-body" id="secTwoSur">
+            <div class="two-sur-tabs">
+              <button id="tabTwoSurPlayed" type="button" class="sub-tab active-green" onclick="switchTwoSurTab('played')">
+                Déjà joués <span id="countTwoSurPlayed"></span>
+              </button>
+              <button id="tabTwoSurUpcoming" type="button" class="sub-tab" onclick="switchTwoSurTab('upcoming')">
+                À venir <span id="countTwoSurUpcoming"></span>
+              </button>
+            </div>
 
-          <div id="twoSurAlertBanner" class="alert-banner-jj" style="display:none;"></div>
+            <div id="twoSurAlertBanner" class="alert-banner-jj" style="display:none;"></div>
 
-          <div id="panelTwoSurPlayed">
-            <div id="twoSurPlayedList" class="muted">Chargement des Two sûr déjà joués...</div>
-          </div>
+            <div id="panelTwoSurPlayed">
+              <div id="twoSurPlayedList" class="muted">Chargement des Two sûr déjà joués...</div>
+            </div>
 
-          <div id="panelTwoSurUpcoming" style="display:none;">
-            <div id="twoSurPlansList" class="muted">Chargement des plans en cours...</div>
-          </div>
+            <div id="panelTwoSurUpcoming" style="display:none;">
+              <div id="twoSurPlansList" class="muted">Chargement des plans en cours...</div>
+            </div>
 
-          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
-            <button type="button" class="btn" style="margin-top:0;" onclick="refreshTwoSurPlans(true)">Actualiser</button>
-            <button type="button" class="btn ghost" style="margin-top:0;" onclick="enableTwoSurNotifications()">Activer les alertes</button>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+              <button type="button" class="btn" style="margin-top:0;" onclick="refreshTwoSurPlans(true)">Actualiser</button>
+              <button type="button" class="btn ghost" style="margin-top:0;" onclick="enableTwoSurNotifications()">Activer les alertes</button>
+            </div>
           </div>
         </div>
 
-        <!-- 3. DISCUSSION INTERACTIVE AVEC L'AGENT IA (SCHÉMAS + IMAGES) -->
+        <!-- 3. DISCUSSION INTERACTIVE (PLIÉE PAR DÉFAUT) -->
         <div class="gemini-card">
-          <div class="kicker blue">DISCUTER AVEC L'AGENT IA — SCHÉMAS &amp; IMAGES</div>
-          <div class="card-title">Montre tes schémas à l'agent</div>
-
-          <div id="geminiChatMessages" class="chat-box">
-            <div class="muted">Explique un schéma ou joins une image ci-dessous.</div>
-          </div>
-
-          <label for="geminiChatFile">Joindre une image / capture (optionnel)</label>
-          <input id="geminiChatFile" type="file" accept="image/*" onchange="onGeminiChatFileChange()" />
-          <div id="geminiChatFilePreview" style="display:none; margin-top:8px;">
-            <img id="geminiChatThumb" class="chat-thumb" alt="Aperçu" />
-            <button type="button" class="btn danger" style="margin-top:6px;" onclick="clearGeminiChatImage()">Retirer l'image</button>
-          </div>
-
-          <label for="geminiChatInput">Ton message / schéma à analyser</label>
-          <textarea id="geminiChatInput" placeholder="Ex : Vérifie si quand 18 sort, le 79 revient au tirage suivant."></textarea>
-
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button id="btnSendGeminiChat" class="btn blue" onclick="sendGeminiChat()">Envoyer à l'agent</button>
-            <button type="button" class="btn ghost" onclick="clearGeminiChat()">Nouvelle discussion</button>
-          </div>
-        </div>
-
-        <!-- RECHERCHE PAR NUMÉRO (GAGNANTS) -->
-        <div class="card" style="border-color: var(--blue);">
-          <div class="kicker">SUIVI PAR NUMÉRO (GAGNANTS)</div>
-          <div class="card-title">Quels numéros sortent le plus après un numéro ?</div>
-          <label for="searchNumInput">Tape un numéro (1 à 90, ex. 10)</label>
-          <input id="searchNumInput" type="number" min="1" max="90" placeholder="ex. 10" oninput="runNumberFollowerSearch()" />
-          <div id="numberFollowerResults"></div>
-        </div>
-
-        <!-- PRONOSTIC -->
-        <div class="card" style="border-color: var(--green);">
-          <div class="kicker">PUBLICATION VISITEUR</div>
-          <div class="card-title">Publier le pronostic du jour</div>
-          <label for="pronoTitle">Titre du pronostic</label>
-          <input id="pronoTitle" type="text" placeholder="ex. Pronostic Yann jeux 10h" />
-          <div class="grid-2">
-            <div>
-              <label for="pronoDate">Date</label>
-              <input id="pronoDate" type="date" />
+          <div class="sec-head" onclick="toggleSection('secChat')">
+            <div class="sec-head-title">
+              <div class="kicker blue">DISCUTER AVEC L'AGENT IA — SCHÉMAS &amp; IMAGES</div>
+              <div class="card-title">Montre tes schémas à l'agent</div>
             </div>
-            <div>
-              <label for="pronoSlotLabel">Jeu / Créneau</label>
-              <input id="pronoSlotLabel" type="text" placeholder="ex. Jeu 10h" />
+            <button type="button" class="toggle-sec-btn" id="btn_secChat">Déplier</button>
+          </div>
+          <div class="sec-body collapsed" id="secChat">
+            <div id="geminiChatMessages" class="chat-box" style="margin-top:0;">
+              <div class="muted">Explique un schéma ou joins une image ci-dessous.</div>
             </div>
-          </div>
-          <div class="grid-2">
-            <div>
-              <label for="pronoTwoSur">Two sur</label>
-              <input id="pronoTwoSur" type="text" placeholder="ex. 10-40" />
+
+            <label for="geminiChatFile">Joindre une image / capture (optionnel)</label>
+            <input id="geminiChatFile" type="file" accept="image/*" onchange="onGeminiChatFileChange()" />
+            <div id="geminiChatFilePreview" style="display:none; margin-top:8px;">
+              <img id="geminiChatThumb" class="chat-thumb" alt="Aperçu" />
+              <button type="button" class="btn danger" style="margin-top:6px;" onclick="clearGeminiChatImage()">Retirer l'image</button>
             </div>
-            <div>
-              <label for="pronoPerm">Perm</label>
-              <input id="pronoPerm" type="text" placeholder="ex. 10-40-20-50" />
-            </div>
-          </div>
-          <label for="pronoNote">Note (optionnel)</label>
-          <textarea id="pronoNote"></textarea>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button class="btn" onclick="publishDailyProno()">Valider et afficher côté Visiteur</button>
-            <button class="btn amber" onclick="applyAnticipationToProno()">Appliquer les numéros chauds (local)</button>
-          </div>
-        </div>
 
-        <!-- MISE À JOUR DES RÉSULTATS -->
-        <div class="card" style="border-color: var(--blue);">
-          <div class="kicker">MISE À JOUR DES RÉSULTATS</div>
-          <div class="card-title">Copier-coller, Image ou Manuel puis valider</div>
+            <label for="geminiChatInput">Ton message / schéma à analyser</label>
+            <textarea id="geminiChatInput" placeholder="Ex : Vérifie si quand 18 sort, le 79 revient au tirage suivant."></textarea>
 
-          <div class="sub-tabs">
-            <button id="tabUpdatePaste" class="sub-tab active" onclick="switchUpdateTab('paste')">Option Copier-Coller</button>
-            <button id="tabUpdateImage" class="sub-tab" onclick="switchUpdateTab('image')">Option Image</button>
-            <button id="tabUpdateManual" class="sub-tab" onclick="switchUpdateTab('manual')">Option Manuel</button>
-          </div>
-
-          <div id="panelUpdatePaste">
-            <label for="pasteDefaultDate">Date par défaut pour tout le collage</label>
-            <input id="pasteDefaultDate" type="date" />
-            <label for="pasteSourceIndex">Numéro de bloc / image (la 2e image/bloc est la suite de la 1re)</label>
-            <select id="pasteSourceIndex">
-              <option value="1">Bloc / Image 1</option>
-              <option value="2">Bloc / Image 2 (suite de l'image 1)</option>
-              <option value="3">Bloc / Image 3 (suite de l'image 2)</option>
-              <option value="4">Bloc / Image 4 (suite de l'image 3)</option>
-            </select>
-            <label for="pasteRawText">Collez ici les tirages (jeux, gagnants, machine)</label>
-            <textarea id="pasteRawText" style="min-height:130px;" placeholder="Jeudi 17/12 — Digital Reveil 7h&#10;Gagnants : 30 - 43 - 59 - 86 - 70&#10;Machine : 38 - 62 - 89 - 76 - 50"></textarea>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button class="btn blue" onclick="parsePastedTextToDraft()">Analyser le copier-coller &amp; préparer l'aperçu</button>
-              <button class="btn ghost" onclick="document.getElementById('pasteRawText').value = ''">Vider le texte</button>
+              <button id="btnSendGeminiChat" class="btn blue" onclick="sendGeminiChat()">Envoyer à l'agent</button>
+              <button type="button" class="btn ghost" onclick="clearGeminiChat()">Nouvelle discussion</button>
             </div>
-            <div id="pasteStatus" class="muted" style="margin-top:8px;"></div>
-            <div id="pastePreview"></div>
-          </div>
-
-          <div id="panelUpdateImage" style="display:none;">
-            <label for="updateImgFiles">Captures de la liste qui défile (la 2e image est la suite de la 1re ; chaque image est lue de bas en haut)</label>
-            <input id="updateImgFiles" type="file" accept="image/*" multiple />
-            <label for="updateImgDate">Date commune appliquée aux captures (modifiable dans l'aperçu)</label>
-            <input id="updateImgDate" type="date" />
-            <button class="btn blue" onclick="validateAndUpdateFromImage()">Extraire &amp; préparer l'aperçu modifiable</button>
-            <div id="updateImgStatus" class="muted" style="margin-top:8px;"></div>
-            <div id="updateImgPreview"></div>
-          </div>
-
-          <div id="panelUpdateManual" style="display:none;">
-            <div class="grid-2">
-              <div>
-                <label for="drawDate">Date</label>
-                <input id="drawDate" type="date" />
-              </div>
-              <div>
-                <label for="drawLabel">Nom du tirage</label>
-                <input id="drawLabel" type="text" placeholder="ex. Digital 23h" />
-              </div>
-            </div>
-            <div class="grid-2">
-              <div>
-                <label for="drawGagnants">5 Gagnants</label>
-                <input id="drawGagnants" type="text" placeholder="ex. 29 - 31 - 86 - 27 - 30" />
-              </div>
-              <div>
-                <label for="drawMachine">5 Machine (optionnel)</label>
-                <input id="drawMachine" type="text" placeholder="ex. 76 - 87 - 38 - 6 - 79" />
-              </div>
-            </div>
-            <button class="btn" onclick="addAdminDraw()">Valider &amp; mettre à jour les résultats</button>
           </div>
         </div>
 
-        <!-- SAUVEGARDE & RESTAURATION -->
+        <!-- RECHERCHE PAR NUMÉRO (PLIÉE PAR DÉFAUT) -->
+        <div class="card" style="border-color: var(--blue);">
+          <div class="sec-head" onclick="toggleSection('secFollower')">
+            <div class="sec-head-title">
+              <div class="kicker">SUIVI PAR NUMÉRO (GAGNANTS)</div>
+              <div class="card-title">Quels numéros sortent le plus après un numéro ?</div>
+            </div>
+            <button type="button" class="toggle-sec-btn" id="btn_secFollower">Déplier</button>
+          </div>
+          <div class="sec-body collapsed" id="secFollower">
+            <label for="searchNumInput" style="margin-top:0;">Tape un numéro (1 à 90, ex. 10)</label>
+            <input id="searchNumInput" type="number" min="1" max="90" placeholder="ex. 10" oninput="runNumberFollowerSearch()" />
+            <div id="numberFollowerResults"></div>
+          </div>
+        </div>
+
+        <!-- PRONOSTIC (PLIÉE PAR DÉFAUT) -->
+        <div class="card" style="border-color: var(--green);">
+          <div class="sec-head" onclick="toggleSection('secProno')">
+            <div class="sec-head-title">
+              <div class="kicker">PUBLICATION VISITEUR</div>
+              <div class="card-title">Publier le pronostic du jour</div>
+            </div>
+            <button type="button" class="toggle-sec-btn" id="btn_secProno">Déplier</button>
+          </div>
+          <div class="sec-body collapsed" id="secProno">
+            <label for="pronoTitle" style="margin-top:0;">Titre du pronostic</label>
+            <input id="pronoTitle" type="text" placeholder="ex. Pronostic Yann jeux 10h" />
+            <div class="grid-2">
+              <div>
+                <label for="pronoDate">Date</label>
+                <input id="pronoDate" type="date" />
+              </div>
+              <div>
+                <label for="pronoSlotLabel">Jeu / Créneau</label>
+                <input id="pronoSlotLabel" type="text" placeholder="ex. Jeu 10h" />
+              </div>
+            </div>
+            <div class="grid-2">
+              <div>
+                <label for="pronoTwoSur">Two sur</label>
+                <input id="pronoTwoSur" type="text" placeholder="ex. 10-40" />
+              </div>
+              <div>
+                <label for="pronoPerm">Perm</label>
+                <input id="pronoPerm" type="text" placeholder="ex. 10-40-20-50" />
+              </div>
+            </div>
+            <label for="pronoNote">Note (optionnel)</label>
+            <textarea id="pronoNote"></textarea>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn" onclick="publishDailyProno()">Valider et afficher côté Visiteur</button>
+              <button class="btn amber" onclick="applyAnticipationToProno()">Appliquer les numéros chauds (local)</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- MISE À JOUR DES RÉSULTATS (PLIÉE PAR DÉFAUT) -->
+        <div class="card" style="border-color: var(--blue);">
+          <div class="sec-head" onclick="toggleSection('secUpdate')">
+            <div class="sec-head-title">
+              <div class="kicker">MISE À JOUR DES RÉSULTATS</div>
+              <div class="card-title">Copier-coller, Image ou Manuel</div>
+            </div>
+            <button type="button" class="toggle-sec-btn" id="btn_secUpdate">Déplier</button>
+          </div>
+          <div class="sec-body collapsed" id="secUpdate">
+            <div class="sub-tabs" style="margin-top:0;">
+              <button id="tabUpdatePaste" class="sub-tab active" onclick="switchUpdateTab('paste')">Option Copier-Coller</button>
+              <button id="tabUpdateImage" class="sub-tab" onclick="switchUpdateTab('image')">Option Image</button>
+              <button id="tabUpdateManual" class="sub-tab" onclick="switchUpdateTab('manual')">Option Manuel</button>
+            </div>
+
+            <div id="panelUpdatePaste">
+              <label for="pasteDefaultDate">Date par défaut pour tout le collage</label>
+              <input id="pasteDefaultDate" type="date" />
+              <label for="pasteSourceIndex">Numéro de bloc / image (la 2e image/bloc est la suite de la 1re)</label>
+              <select id="pasteSourceIndex">
+                <option value="1">Bloc / Image 1</option>
+                <option value="2">Bloc / Image 2 (suite de l'image 1)</option>
+                <option value="3">Bloc / Image 3 (suite de l'image 2)</option>
+                <option value="4">Bloc / Image 4 (suite de l'image 3)</option>
+              </select>
+              <label for="pasteRawText">Collez ici les tirages (jeux, gagnants, machine)</label>
+              <textarea id="pasteRawText" style="min-height:130px;" placeholder="Jeudi 17/12 — Digital Reveil 7h&#10;Gagnants : 30 - 43 - 59 - 86 - 70&#10;Machine : 38 - 62 - 89 - 76 - 50"></textarea>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button class="btn blue" onclick="parsePastedTextToDraft()">Analyser le copier-coller &amp; préparer l'aperçu</button>
+                <button class="btn ghost" onclick="document.getElementById('pasteRawText').value = ''">Vider le texte</button>
+              </div>
+              <div id="pasteStatus" class="muted" style="margin-top:8px;"></div>
+              <div id="pastePreview"></div>
+            </div>
+
+            <div id="panelUpdateImage" style="display:none;">
+              <label for="updateImgFiles">Captures de la liste qui défile (la 2e image est la suite de la 1re ; chaque image est lue de bas en haut)</label>
+              <input id="updateImgFiles" type="file" accept="image/*" multiple />
+              <label for="updateImgDate">Date commune appliquée aux captures (modifiable dans l'aperçu)</label>
+              <input id="updateImgDate" type="date" />
+              <button class="btn blue" onclick="validateAndUpdateFromImage()">Extraire &amp; préparer l'aperçu modifiable</button>
+              <div id="updateImgStatus" class="muted" style="margin-top:8px;"></div>
+              <div id="updateImgPreview"></div>
+            </div>
+
+            <div id="panelUpdateManual" style="display:none;">
+              <div class="grid-2">
+                <div>
+                  <label for="drawDate">Date</label>
+                  <input id="drawDate" type="date" />
+                </div>
+                <div>
+                  <label for="drawLabel">Nom du tirage</label>
+                  <input id="drawLabel" type="text" placeholder="ex. Digital 23h" />
+                </div>
+              </div>
+              <div class="grid-2">
+                <div>
+                  <label for="drawGagnants">5 Gagnants</label>
+                  <input id="drawGagnants" type="text" placeholder="ex. 29 - 31 - 86 - 27 - 30" />
+                </div>
+                <div>
+                  <label for="drawMachine">5 Machine (optionnel)</label>
+                  <input id="drawMachine" type="text" placeholder="ex. 76 - 87 - 38 - 6 - 79" />
+                </div>
+              </div>
+              <button class="btn" onclick="addAdminDraw()">Valider &amp; mettre à jour les résultats</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- SAUVEGARDE & RESTAURATION (PLIÉE PAR DÉFAUT) -->
         <div class="card" style="border-color: var(--amber);">
-          <div class="kicker">SAUVEGARDE &amp; RESTAURATION</div>
-          <div class="card-title">Exporter ou restaurer tous tes résultats</div>
-          <div class="muted">Garde une copie de tes tirages pour tout remettre en 1 clic en cas de problème.</div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
-            <button type="button" class="btn amber" style="margin-top:0;" onclick="exportDrawsJson()">Télécharger (.json)</button>
-            <button type="button" class="btn ghost" style="margin-top:0;" onclick="copyDrawsAsText()">Copier en texte</button>
+          <div class="sec-head" onclick="toggleSection('secBackup')">
+            <div class="sec-head-title">
+              <div class="kicker">SAUVEGARDE &amp; RESTAURATION</div>
+              <div class="card-title">Exporter ou restaurer tous tes résultats</div>
+            </div>
+            <button type="button" class="toggle-sec-btn" id="btn_secBackup">Déplier</button>
           </div>
-          <label for="importBackupFile" style="margin-top:12px;">Restaurer depuis un fichier .json</label>
-          <input id="importBackupFile" type="file" accept=".json,application/json" onchange="importDrawsJson(event)" />
-          <div id="backupStatus" class="muted" style="margin-top:8px;"></div>
+          <div class="sec-body collapsed" id="secBackup">
+            <div class="muted">Garde une copie de tes tirages pour tout remettre en 1 clic en cas de problème.</div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+              <button type="button" class="btn amber" style="margin-top:0;" onclick="exportDrawsJson()">Télécharger (.json)</button>
+              <button type="button" class="btn ghost" style="margin-top:0;" onclick="copyDrawsAsText()">Copier en texte</button>
+            </div>
+            <label for="importBackupFile" style="margin-top:12px;">Restaurer depuis un fichier .json</label>
+            <input id="importBackupFile" type="file" accept=".json,application/json" onchange="importDrawsJson(event)" />
+            <div id="backupStatus" class="muted" style="margin-top:8px;"></div>
+          </div>
         </div>
 
-        <!-- BASE DES RÉSULTATS -->
+        <!-- BASE DES RÉSULTATS (PLIÉE PAR DÉFAUT) -->
         <div class="card">
-          <div class="kicker">BASE DES RÉSULTATS</div>
-          <div class="card-title">Gérer ou supprimer des tirages</div>
-          <div id="adminDrawsList"></div>
+          <div class="sec-head" onclick="toggleSection('secHistory')">
+            <div class="sec-head-title">
+              <div class="kicker">BASE DES RÉSULTATS</div>
+              <div class="card-title">Gérer ou supprimer des tirages</div>
+            </div>
+            <button type="button" class="toggle-sec-btn" id="btn_secHistory">Déplier</button>
+          </div>
+          <div class="sec-body collapsed" id="secHistory">
+            <div id="adminDrawsList"></div>
+          </div>
         </div>
       </div>
     </main>
@@ -650,6 +749,7 @@
 
   <script>
     const EMPTY_MACHINE = [0, 0, 0, 0, 0];
+    const ADMIN_SECTION_IDS = ['secLocal', 'secAgent', 'secTwoSur', 'secChat', 'secFollower', 'secProno', 'secUpdate', 'secBackup', 'secHistory'];
 
     const state = {
       draws: [],
@@ -696,6 +796,24 @@
       el.style.display = 'block';
       clearTimeout(window._toastT);
       window._toastT = setTimeout(() => { el.style.display = 'none'; }, 3200);
+    }
+
+    function toggleSection(secId) {
+      const body = document.getElementById(secId);
+      const btn = document.getElementById('btn_' + secId);
+      if (!body) return;
+      const isCollapsed = body.classList.toggle('collapsed');
+      if (btn) btn.textContent = isCollapsed ? 'Déplier' : 'Plier';
+    }
+
+    function setAllSections(open) {
+      for (const secId of ADMIN_SECTION_IDS) {
+        const body = document.getElementById(secId);
+        const btn = document.getElementById('btn_' + secId);
+        if (!body) continue;
+        body.classList.toggle('collapsed', !open);
+        if (btn) btn.textContent = open ? 'Plier' : 'Déplier';
+      }
     }
 
     function showSingleAgentResult(headerLabel, bodyText, isError = false) {
