@@ -10,732 +10,165 @@
   <title>LotoPro 5/90</title>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
-    /* THÈME PAR DÉFAUT & CÔTE D'IVOIRE (ORANGE, BLANC, VERT, NOIR) */
     :root, body[data-theme="lonaci"] {
-      --bg: #09090b;
-      --card: #121215;
-      --card-2: #19191f;
-      --border: #2c2c35;
-      --text: #ffffff;
-      --muted: #b4b4c0;
-      --primary: #ff7f11;         /* Orange CI */
-      --primary-text: #120800;
-      --primary-soft: rgba(255, 127, 17, 0.16);
-      --green: #009e60;           /* Vert CI */
-      --green-light: #34d399;
-      --green-soft: rgba(0, 158, 96, 0.18);
-      --amber: #ff7f11;
-      --blue: #f8fafc;            /* Blanc CI */
-      --blue-soft: rgba(255, 255, 255, 0.10);
-      --ball-win-bg: #009e60;
-      --ball-win-fg: #ffffff;
-      --ball-mac-bg: #ff7f11;
-      --ball-mac-fg: #120800;
-      --red: #ef4444;
-      --flag-stripe: linear-gradient(90deg, #ff7f11 0%, #ff7f11 33.33%, #ffffff 33.33%, #ffffff 66.66%, #009e60 66.66%, #009e60 100%);
-      --hero-border: rgba(255, 127, 17, 0.5);
+      --bg:#09090b; --card:#121215; --card-2:#19191f; --border:#2c2c35;
+      --text:#ffffff; --muted:#b4b4c0;
+      --primary:#ff7f11; --primary-text:#120800; --primary-soft:rgba(255,127,17,0.16);
+      --green:#009e60; --green-light:#34d399; --green-soft:rgba(0,158,96,0.18);
+      --amber:#ff7f11; --blue:#f8fafc; --blue-soft:rgba(255,255,255,0.10);
+      --ball-win-bg:#009e60; --ball-win-fg:#ffffff; --ball-mac-bg:#ff7f11; --ball-mac-fg:#120800;
+      --red:#ef4444;
+      --flag-stripe:linear-gradient(90deg,#ff7f11 0%,#ff7f11 33.33%,#fff 33.33%,#fff 66.66%,#009e60 66.66%,#009e60 100%);
+      --hero-border:rgba(255,127,17,0.5);
     }
-
-    /* THÈME GHANA (ROUGE, JAUNE/OR, VERT, NOIR) */
     body[data-theme="ghana"] {
-      --bg: #09090b;
-      --card: #131111;
-      --card-2: #1c1818;
-      --border: #362a2a;
-      --text: #ffffff;
-      --muted: #c2b6b6;
-      --primary: #fcd116;         /* Jaune/Or GH */
-      --primary-text: #181300;
-      --primary-soft: rgba(252, 209, 22, 0.15);
-      --green: #006b3f;           /* Vert GH */
-      --green-light: #4ade80;
-      --green-soft: rgba(0, 107, 63, 0.24);
-      --amber: #fcd116;
-      --blue: #ce1126;            /* Rouge GH */
-      --blue-soft: rgba(206, 17, 38, 0.16);
-      --ball-win-bg: #006b3f;
-      --ball-win-fg: #ffffff;
-      --ball-mac-bg: #fcd116;
-      --ball-mac-fg: #111111;
-      --red: #ef4444;
-      --flag-stripe: linear-gradient(90deg, #ce1126 0%, #ce1126 33.33%, #fcd116 33.33%, #fcd116 66.66%, #006b3f 66.66%, #006b3f 100%);
-      --hero-border: rgba(252, 209, 22, 0.5);
+      --bg:#09090b; --card:#131111; --card-2:#1c1818; --border:#362a2a;
+      --text:#ffffff; --muted:#c2b6b6;
+      --primary:#fcd116; --primary-text:#181300; --primary-soft:rgba(252,209,22,0.15);
+      --green:#006b3f; --green-light:#4ade80; --green-soft:rgba(0,107,63,0.24);
+      --amber:#fcd116; --blue:#ce1126; --blue-soft:rgba(206,17,38,0.16);
+      --ball-win-bg:#006b3f; --ball-win-fg:#ffffff; --ball-mac-bg:#fcd116; --ball-mac-fg:#111111;
+      --red:#ef4444;
+      --flag-stripe:linear-gradient(90deg,#ce1126 0%,#ce1126 33.33%,#fcd116 33.33%,#fcd116 66.66%,#006b3f 66.66%,#006b3f 100%);
+      --hero-border:rgba(252,209,22,0.5);
     }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
-    html, body {
-      width: 100%;
-      max-width: 100%;
-      overflow-x: hidden;
-      overscroll-behavior: none;
-      -webkit-text-size-adjust: 100%;
-      touch-action: manipulation;
-    }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      padding-top: env(safe-area-inset-top);
-      padding-bottom: calc(56px + env(safe-area-inset-bottom));
-      padding-left: env(safe-area-inset-left);
-      padding-right: env(safe-area-inset-right);
-      line-height: 1.45;
-      transition: background 0.25s ease;
-    }
-
-    /* === SPLASH SCREEN 3 SECONDES (1 FOIS PAR SESSION) === */
-    #splashScreen {
-      position: fixed;
-      inset: 0;
-      z-index: 9999;
-      background: #06090e;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-      transition: opacity 0.55s ease, visibility 0.55s ease;
-    }
-
-    #splashScreen.visible { display: flex; }
-    #splashScreen.fade-out { opacity: 0; visibility: hidden; pointer-events: none; }
-
-    .splash-bg {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: center 22%;
-      opacity: 0;
-      transform: scale(1.0);
-      animation: splashZoomIn 3s ease-out forwards;
-    }
-
-    @keyframes splashZoomIn {
-      0%   { opacity: 0.15; transform: scale(1.0); filter: brightness(0.75); }
-      28%  { opacity: 1;    transform: scale(1.04); filter: brightness(1.0); }
-      75%  { opacity: 1;    transform: scale(1.08); filter: brightness(1.08); }
-      100% { opacity: 0.92; transform: scale(1.11); filter: brightness(1.0); }
-    }
-
-    .splash-halo {
-      position: absolute;
-      width: 340px;
-      height: 340px;
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(255, 127, 17, 0.35) 0%, rgba(0, 158, 96, 0.25) 48%, transparent 75%);
-      filter: blur(28px);
-      animation: haloPulse 1.5s ease-in-out infinite alternate;
-      pointer-events: none;
-    }
-
-    @keyframes haloPulse {
-      from { transform: scale(0.92); opacity: 0.6; }
-      to   { transform: scale(1.16); opacity: 1; }
-    }
-
-    .splash-overlay {
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(180deg, rgba(6, 9, 14, 0.25) 0%, rgba(6, 9, 14, 0.35) 48%, rgba(6, 9, 14, 0.95) 86%, #06090e 100%);
-    }
-
-    .splash-content {
-      position: relative;
-      z-index: 2;
-      margin-top: auto;
-      width: 100%;
-      max-width: 420px;
-      padding: 0 26px calc(52px + env(safe-area-inset-bottom));
-      text-align: center;
-    }
-
-    .splash-title {
-      font-size: 32px;
-      font-weight: 900;
-      letter-spacing: -0.5px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-    }
-
-    .splash-badge {
-      font-size: 15px;
-      font-weight: 900;
-      padding: 4px 11px;
-      border-radius: 999px;
-      background: linear-gradient(135deg, #009e60, #10b981);
-      color: #ffffff;
-    }
-
-    .splash-bar-wrap {
-      width: 100%;
-      height: 6px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.14);
-      overflow: hidden;
-      margin: 18px 0 10px;
-    }
-
-    .splash-bar-fill {
-      height: 100%;
-      width: 0%;
-      border-radius: 999px;
-      background: linear-gradient(90deg, #ff7f11, #fcd116, #009e60);
-      animation: splashFill 2.85s cubic-bezier(0.25, 0.6, 0.35, 1) forwards;
-    }
-
-    @keyframes splashFill {
-      0%   { width: 0%; }
-      100% { width: 100%; }
-    }
-
-    .splash-sub { font-size: 13px; color: #d1d5db; letter-spacing: 0.2px; }
-
-    /* === ÉCRAN DE CHOIX DES 2 JEUX === */
-    #gameSelectorScreen {
-      display: none;
-      max-width: 520px;
-      margin: 0 auto;
-      padding: 18px 14px 40px;
-    }
-
-    #gameSelectorScreen.visible { display: block; }
-
-    .selector-hero {
-      position: relative;
-      border-radius: 22px;
-      overflow: hidden;
-      height: 220px;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      margin-bottom: 18px;
-      background: #0d0d10;
-      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
-    }
-
-    .selector-hero img {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: center 22%;
-    }
-
-    .selector-hero-overlay {
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(180deg, rgba(9, 9, 11, 0.08) 0%, rgba(9, 9, 11, 0.68) 65%, rgba(9, 9, 11, 0.96) 100%);
-    }
-
-    .selector-hero-text {
-      position: absolute;
-      left: 16px;
-      right: 16px;
-      bottom: 14px;
-      z-index: 2;
-    }
-
-    .selector-title { font-size: 26px; font-weight: 900; letter-spacing: -0.4px; }
-    .selector-sub { font-size: 13px; color: #d4d4d8; margin-top: 2px; }
-
-    .game-choice-card {
-      position: relative;
-      width: 100%;
-      text-align: left;
-      background: #121216;
-      border-radius: 20px;
-      padding: 18px 18px 16px;
-      margin-bottom: 14px;
-      cursor: pointer;
-      color: #ffffff;
-      border: 1.5px solid #2e2e36;
-      overflow: hidden;
-      transition: transform 0.12s ease, border-color 0.2s ease;
-    }
-
-    .game-choice-card:active { transform: scale(0.985); }
-
-    .game-choice-card.lonaci {
-      border-color: rgba(255, 127, 17, 0.72);
-      background: linear-gradient(135deg, rgba(255, 127, 17, 0.16), rgba(0, 158, 96, 0.12) 65%, #111114);
-    }
-
-    .game-choice-card.ghana {
-      border-color: rgba(252, 209, 22, 0.72);
-      background: linear-gradient(135deg, rgba(206, 17, 38, 0.18), rgba(252, 209, 22, 0.12) 55%, rgba(0, 107, 63, 0.16));
-    }
-
-    .choice-stripe { position: absolute; top: 0; left: 0; right: 0; height: 5px; }
-    .choice-stripe.ci { background: linear-gradient(90deg, #ff7f11 0%, #ff7f11 33.33%, #ffffff 33.33%, #ffffff 66.66%, #009e60 66.66%, #009e60 100%); }
-    .choice-stripe.gh { background: linear-gradient(90deg, #ce1126 0%, #ce1126 33.33%, #fcd116 33.33%, #fcd116 66.66%, #006b3f 66.66%, #006b3f 100%); }
-
-    .choice-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-    .choice-name { font-size: 20px; font-weight: 900; letter-spacing: -0.2px; }
-
-    .choice-flag-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 10px;
-      border-radius: 999px;
-      font-size: 11.5px;
-      font-weight: 800;
-      background: rgba(0, 0, 0, 0.45);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-    }
-
-    .mini-flag {
-      display: inline-block;
-      width: 18px;
-      height: 12px;
-      border-radius: 3px;
-      overflow: hidden;
-      border: 1px solid rgba(255, 255, 255, 0.25);
-    }
-
-    .mini-flag.ci { background: linear-gradient(90deg, #ff7f11 0%, #ff7f11 33.33%, #ffffff 33.33%, #ffffff 66.66%, #009e60 66.66%, #009e60 100%); }
-    .mini-flag.gh { background: linear-gradient(180deg, #ce1126 0%, #ce1126 33.33%, #fcd116 33.33%, #fcd116 66.66%, #006b3f 66.66%, #006b3f 100%); }
-
-    .choice-desc { margin-top: 8px; font-size: 13px; color: #d4d4d8; }
-
-    .choice-action {
-      margin-top: 12px;
-      display: inline-block;
-      font-size: 12.5px;
-      font-weight: 900;
-      padding: 6px 12px;
-      border-radius: 999px;
-    }
-
-    .game-choice-card.lonaci .choice-action { background: #ff7f11; color: #120800; }
-    .game-choice-card.ghana .choice-action { background: #fcd116; color: #141000; }
-
-    /* === APP PRINCIPALE === */
-    #appShell { display: none; }
-    #appShell.visible { display: block; }
-
-    .wrap { max-width: 960px; width: 100%; margin: 0 auto; padding: 14px; }
-
-    .top-header {
-      position: relative;
-      border-radius: 22px;
-      border: 1.5px solid var(--hero-border);
-      padding: 150px 16px 16px;
-      margin-bottom: 14px;
-      overflow: hidden;
-      background: #0c0c0f;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
-    }
-
-    .top-header::before {
-      content: "";
-      position: absolute;
-      top: 0; left: 0; right: 0; height: 5px;
-      background: var(--flag-stripe);
-      z-index: 3;
-    }
-
-    .switch-game-btn {
-      position: absolute;
-      top: 14px;
-      right: 14px;
-      z-index: 3;
-      background: rgba(9, 9, 11, 0.72);
-      color: #ffffff;
-      border: 1px solid rgba(255, 255, 255, 0.28);
-      border-radius: 999px;
-      padding: 6px 12px;
-      font-size: 12px;
-      font-weight: 800;
-      cursor: pointer;
-      backdrop-filter: blur(8px);
-    }
-
-    .hero-bg-img {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: center 22%;
-      z-index: 0;
-      pointer-events: none;
-    }
-
-    .hero-bg-overlay {
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(180deg, rgba(9, 9, 11, 0.14) 0%, rgba(9, 9, 11, 0.72) 58%, rgba(9, 9, 11, 0.96) 100%);
-      z-index: 1;
-      pointer-events: none;
-    }
-
-    .hero-content { position: relative; z-index: 2; }
-
-    .card, .alert-card, .prono-banner, .gemini-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 16px;
-      margin-bottom: 14px;
-      max-width: 100%;
-      overflow-wrap: anywhere;
-      word-break: break-word;
-    }
-
-    .alert-card { background: linear-gradient(135deg, var(--primary-soft), var(--green-soft)); border-color: var(--primary); }
-    .gemini-card { background: linear-gradient(135deg, var(--blue-soft), var(--green-soft)); border-color: var(--blue); }
-    .prono-banner { background: linear-gradient(135deg, var(--green-soft), var(--primary-soft)); border-color: var(--green); }
-
-    .sec-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; cursor: pointer; }
-    .sec-head-title { flex: 1; min-width: 0; }
-    .sec-head .card-title { margin-bottom: 0; }
-
-    .toggle-sec-btn {
-      flex-shrink: 0;
-      background: var(--card-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 6px 11px;
-      font-size: 12px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-
-    .sec-body { margin-top: 12px; }
-    .sec-body.collapsed { display: none; }
-
-    .admin-toolbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-bottom: 12px;
-    }
-
-    .brand-row {
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-
-    .brand-left { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-
-    .badge-590 {
-      display: inline-block;
-      background: var(--primary);
-      color: var(--primary-text);
-      font-weight: 900;
-      font-size: 12.5px;
-      padding: 4px 10px;
-      border-radius: 999px;
-      letter-spacing: 0.3px;
-    }
-
-    .brand-title { font-size: 24px; font-weight: 900; letter-spacing: -0.3px; line-height: 1.1; }
-    .brand-sub { font-size: 13px; color: #e5e7eb; }
-    .muted { font-size: 13px; color: var(--muted); }
-
-    .status-pill {
-      font-size: 11.5px;
-      font-weight: 800;
-      padding: 5px 10px;
-      border-radius: 999px;
-      background: var(--green-soft);
-      color: var(--green-light);
-      border: 1px solid var(--green);
-      backdrop-filter: blur(6px);
-    }
-
-    .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .sub-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 10px; }
-    .two-sur-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 12px; }
-
-    .mode-btn, .sub-tab {
-      padding: 13px 10px;
-      border-radius: 13px;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      background: rgba(24, 24, 30, 0.88);
-      color: var(--text);
-      font-size: 14px;
-      font-weight: 800;
-      cursor: pointer;
-      backdrop-filter: blur(8px);
-    }
-
-    .mode-btn.visitor.active { background: var(--green); color: #ffffff; border-color: var(--green); }
-    .mode-btn.admin.active { background: var(--primary); color: var(--primary-text); border-color: var(--primary); }
-    .sub-tab.active { background: var(--primary); color: var(--primary-text); border-color: var(--primary); }
-    .sub-tab.active-green { background: var(--green); color: #ffffff; border-color: var(--green); }
-
-    .kicker {
-      font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 0.6px;
-      text-transform: uppercase;
-      color: var(--primary);
-      margin-bottom: 4px;
-    }
-
-    .kicker.blue { color: var(--green-light); }
-    .card-title { font-size: 17px; font-weight: 800; margin-bottom: 10px; }
-
-    .prono-line, .draw-sheet, .history-item, .insight-box, .draft-row {
-      background: var(--card-2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 11px 12px;
-      margin-top: 8px;
-      max-width: 100%;
-      overflow-wrap: anywhere;
-      word-break: break-word;
-    }
-
-    .draft-row { background: rgba(9, 9, 11, 0.72); }
-
-    .src-tag {
-      display: inline-block;
-      font-size: 10.5px;
-      font-weight: 800;
-      padding: 2px 7px;
-      border-radius: 999px;
-      margin-left: 4px;
-      vertical-align: middle;
-    }
-
-    .src-tag.gagnant { background: var(--green-soft); color: var(--green-light); border: 1px solid var(--green); }
-    .src-tag.machine { background: var(--primary-soft); color: var(--primary); border: 1px solid var(--primary); }
-
-    .alert-banner-jj {
-      background: var(--green-soft);
-      border: 1px solid var(--green-light);
-      border-radius: 12px;
-      padding: 10px 12px;
-      margin-bottom: 10px;
-      color: #dcfce7;
-      font-size: 13px;
-      font-weight: 800;
-    }
-
-    .batch-date-bar {
-      display: flex;
-      align-items: flex-end;
-      gap: 10px;
-      flex-wrap: wrap;
-      background: var(--primary-soft);
-      border: 1px solid var(--primary);
-      border-radius: 12px;
-      padding: 10px 12px;
-      margin-top: 10px;
-    }
-
-    .batch-date-bar > div { flex: 1 1 180px; }
-
-    .prono-value { font-size: 17px; font-weight: 900; color: var(--primary); letter-spacing: 0.4px; }
-
-    .draw-row-balls {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-top: 6px;
-    }
-
-    .draw-row-label { font-size: 12.5px; font-weight: 700; color: var(--muted); min-width: 72px; }
-    .balls-inline { display: flex; flex-wrap: wrap; gap: 6px; }
-
-    .ball-win, .ball-mac {
-      width: 31px;
-      height: 31px;
-      border-radius: 50%;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 900;
-      font-size: 12.5px;
-    }
-
-    .ball-win { background: var(--ball-win-bg); color: var(--ball-win-fg); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
-    .ball-mac { background: var(--ball-mac-bg); color: var(--ball-mac-fg); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
-
-    .day-heading {
-      font-size: 14px;
-      font-weight: 800;
-      margin: 14px 0 8px;
-      padding-bottom: 4px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .balls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-
-    .ball {
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 800;
-      font-size: 13px;
-      background: var(--green-soft);
-      color: #ffffff;
-      border: 1px solid var(--green);
-    }
-
-    .ranked-ball-item {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: rgba(9, 9, 11, 0.72);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 4px 11px 4px 4px;
-      font-size: 13px;
-      font-weight: 800;
-    }
-
-    .ranked-count { color: var(--primary); }
-    .history-head, .draft-row-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-
-    .chat-box {
-      max-height: 400px;
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-      background: rgba(9, 9, 11, 0.8);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px;
-      margin-top: 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .chat-msg {
-      padding: 10px 12px;
-      border-radius: 12px;
-      font-size: 13.5px;
-      max-width: 92%;
-      word-break: break-word;
-      overflow-wrap: anywhere;
-    }
-
-    .chat-msg.user { align-self: flex-end; background: var(--primary-soft); border: 1px solid var(--primary); }
-    .chat-msg.model { align-self: flex-start; background: var(--card-2); border: 1px solid var(--border); }
-
-    .chat-msg-role {
-      font-size: 10px;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      color: var(--muted);
-      margin-bottom: 4px;
-    }
-
-    .chat-thumb {
-      max-width: 140px;
-      max-height: 110px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      margin-top: 6px;
-      display: block;
-    }
-
-    label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin: 8px 0 4px; }
-
-    input, select, textarea {
-      width: 100%;
-      max-width: 100%;
-      background: var(--card-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 11px;
-      padding: 10px 12px;
-      font-size: 16px !important;
-    }
-
-    textarea { min-height: 70px; resize: vertical; }
-
-    .btn {
-      background: var(--green);
-      color: #ffffff;
-      border: none;
-      border-radius: 11px;
-      padding: 10px 15px;
-      font-size: 13px;
-      font-weight: 800;
-      cursor: pointer;
-      margin-top: 10px;
-    }
-
-    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
-    .btn.amber { background: var(--primary); color: var(--primary-text); }
-    .btn.blue { background: var(--primary); color: var(--primary-text); }
-    .btn.danger { background: var(--red); color: #fff; padding: 6px 10px; font-size: 12px; margin-top: 0; }
-    .btn.ghost { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
-
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
-    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
-
-    .view-section { display: none; }
-    .view-section.active { display: block; }
-
-    .toast {
-      position: fixed;
-      top: calc(14px + env(safe-area-inset-top));
-      right: 14px;
-      z-index: 10000;
-      background: var(--card-2);
-      color: var(--text);
-      border: 1px solid var(--primary);
-      padding: 10px 14px;
-      border-radius: 11px;
-      font-size: 13px;
-      max-width: calc(100% - 28px);
-      display: none;
-    }
-
-    @media (max-width: 480px) {
-      .wrap { padding: 12px 10px; }
-      .top-header { padding: 145px 14px 14px; }
-      .sub-tabs { grid-template-columns: 1fr; }
-      .two-sur-tabs { grid-template-columns: 1fr 1fr; }
-      .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
-      .toast { left: 12px; right: 12px; }
-    }
+    *{box-sizing:border-box;margin:0;padding:0;}
+    html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%;touch-action:manipulation;}
+    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(56px + env(safe-area-inset-bottom)) env(safe-area-inset-left);line-height:1.45;}
+    #splashScreen{position:fixed;inset:0;z-index:9999;background:#06090e;display:none;align-items:center;justify-content:center;overflow:hidden;transition:opacity .55s ease,visibility .55s ease;}
+    #splashScreen.visible{display:flex;}
+    #splashScreen.fade-out{opacity:0;visibility:hidden;pointer-events:none;}
+    .splash-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 22%;opacity:0;transform:scale(1);animation:splashZoomIn 3s ease-out forwards;}
+    @keyframes splashZoomIn{0%{opacity:.15;transform:scale(1);filter:brightness(.75);}28%{opacity:1;transform:scale(1.04);filter:brightness(1);}75%{opacity:1;transform:scale(1.08);filter:brightness(1.08);}100%{opacity:.92;transform:scale(1.11);filter:brightness(1);}}
+    .splash-halo{position:absolute;width:340px;height:340px;border-radius:50%;background:radial-gradient(circle,rgba(255,127,17,.35) 0%,rgba(0,158,96,.25) 48%,transparent 75%);filter:blur(28px);animation:haloPulse 1.5s ease-in-out infinite alternate;pointer-events:none;}
+    @keyframes haloPulse{from{transform:scale(.92);opacity:.6;}to{transform:scale(1.16);opacity:1;}}
+    .splash-overlay{position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,9,14,.25) 0%,rgba(6,9,14,.35) 48%,rgba(6,9,14,.95) 86%,#06090e 100%);}
+    .splash-content{position:relative;z-index:2;margin-top:auto;width:100%;max-width:420px;padding:0 26px calc(52px + env(safe-area-inset-bottom));text-align:center;}
+    .splash-title{font-size:32px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:10px;}
+    .splash-badge{font-size:15px;font-weight:900;padding:4px 11px;border-radius:999px;background:linear-gradient(135deg,#009e60,#10b981);color:#fff;}
+    .splash-bar-wrap{width:100%;height:6px;border-radius:999px;background:rgba(255,255,255,.14);overflow:hidden;margin:18px 0 10px;}
+    .splash-bar-fill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#ff7f11,#fcd116,#009e60);animation:splashFill 2.85s cubic-bezier(.25,.6,.35,1) forwards;}
+    @keyframes splashFill{0%{width:0%;}100%{width:100%;}}
+    .splash-sub{font-size:13px;color:#d1d5db;}
+    #gameSelectorScreen{display:none;max-width:520px;margin:0 auto;padding:18px 14px 40px;}
+    #gameSelectorScreen.visible{display:block;}
+    .selector-hero{position:relative;border-radius:22px;overflow:hidden;height:220px;border:1px solid rgba(255,255,255,.16);margin-bottom:18px;background:#0d0d10;box-shadow:0 16px 36px rgba(0,0,0,.55);}
+    .selector-hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 22%;}
+    .selector-hero-overlay{position:absolute;inset:0;background:linear-gradient(180deg,rgba(9,9,11,.08) 0%,rgba(9,9,11,.68) 65%,rgba(9,9,11,.96) 100%);}
+    .selector-hero-text{position:absolute;left:16px;right:16px;bottom:14px;z-index:2;}
+    .selector-title{font-size:26px;font-weight:900;}
+    .selector-sub{font-size:13px;color:#d4d4d8;margin-top:2px;}
+    .game-choice-card{position:relative;width:100%;text-align:left;background:#121216;border-radius:20px;padding:18px 18px 16px;margin-bottom:14px;cursor:pointer;color:#fff;border:1.5px solid #2e2e36;overflow:hidden;}
+    .game-choice-card:active{transform:scale(.985);}
+    .game-choice-card.lonaci{border-color:rgba(255,127,17,.72);background:linear-gradient(135deg,rgba(255,127,17,.16),rgba(0,158,96,.12) 65%,#111114);}
+    .game-choice-card.ghana{border-color:rgba(252,209,22,.72);background:linear-gradient(135deg,rgba(206,17,38,.18),rgba(252,209,22,.12) 55%,rgba(0,107,63,.16));}
+    .choice-stripe{position:absolute;top:0;left:0;right:0;height:5px;}
+    .choice-stripe.ci{background:linear-gradient(90deg,#ff7f11 0%,#ff7f11 33.33%,#fff 33.33%,#fff 66.66%,#009e60 66.66%,#009e60 100%);}
+    .choice-stripe.gh{background:linear-gradient(90deg,#ce1126 0%,#ce1126 33.33%,#fcd116 33.33%,#fcd116 66.66%,#006b3f 66.66%,#006b3f 100%);}
+    .choice-top{display:flex;justify-content:space-between;align-items:center;gap:10px;}
+    .choice-name{font-size:20px;font-weight:900;}
+    .choice-flag-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;font-size:11.5px;font-weight:800;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.18);}
+    .mini-flag{display:inline-block;width:18px;height:12px;border-radius:3px;border:1px solid rgba(255,255,255,.25);}
+    .mini-flag.ci{background:linear-gradient(90deg,#ff7f11 0%,#ff7f11 33.33%,#fff 33.33%,#fff 66.66%,#009e60 66.66%,#009e60 100%);}
+    .mini-flag.gh{background:linear-gradient(180deg,#ce1126 0%,#ce1126 33.33%,#fcd116 33.33%,#fcd116 66.66%,#006b3f 66.66%,#006b3f 100%);}
+    .choice-desc{margin-top:8px;font-size:13px;color:#d4d4d8;}
+    .choice-action{margin-top:12px;display:inline-block;font-size:12.5px;font-weight:900;padding:6px 12px;border-radius:999px;}
+    .game-choice-card.lonaci .choice-action{background:#ff7f11;color:#120800;}
+    .game-choice-card.ghana .choice-action{background:#fcd116;color:#141000;}
+    #appShell{display:none;}
+    #appShell.visible{display:block;}
+    .wrap{max-width:960px;width:100%;margin:0 auto;padding:14px;}
+    .top-header{position:relative;border-radius:22px;border:1.5px solid var(--hero-border);padding:150px 16px 16px;margin-bottom:14px;overflow:hidden;background:#0c0c0f;box-shadow:0 12px 32px rgba(0,0,0,.5);}
+    .top-header::before{content:"";position:absolute;top:0;left:0;right:0;height:5px;background:var(--flag-stripe);z-index:3;}
+    .switch-game-btn{position:absolute;top:14px;right:14px;z-index:3;background:rgba(9,9,11,.72);color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:6px 12px;font-size:12px;font-weight:800;cursor:pointer;backdrop-filter:blur(8px);}
+    .hero-bg-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 22%;z-index:0;pointer-events:none;}
+    .hero-bg-overlay{position:absolute;inset:0;background:linear-gradient(180deg,rgba(9,9,11,.14) 0%,rgba(9,9,11,.72) 58%,rgba(9,9,11,.96) 100%);z-index:1;pointer-events:none;}
+    .hero-content{position:relative;z-index:2;}
+    .card,.alert-card,.prono-banner,.gemini-card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:16px;margin-bottom:14px;max-width:100%;overflow-wrap:anywhere;word-break:break-word;}
+    .alert-card{background:linear-gradient(135deg,var(--primary-soft),var(--green-soft));border-color:var(--primary);}
+    .gemini-card{background:linear-gradient(135deg,var(--blue-soft),var(--green-soft));border-color:var(--blue);}
+    .prono-banner{background:linear-gradient(135deg,var(--green-soft),var(--primary-soft));border-color:var(--green);}
+    .sec-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;cursor:pointer;}
+    .sec-head-title{flex:1;min-width:0;}
+    .sec-head .card-title{margin-bottom:0;}
+    .toggle-sec-btn{flex-shrink:0;background:var(--card-2);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:6px 11px;font-size:12px;font-weight:800;cursor:pointer;}
+    .sec-body{margin-top:12px;}
+    .sec-body.collapsed{display:none;}
+    .admin-toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
+    .brand-row{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;}
+    .brand-left{display:flex;flex-direction:column;align-items:flex-start;gap:6px;}
+    .badge-590{display:inline-block;background:var(--primary);color:var(--primary-text);font-weight:900;font-size:12.5px;padding:4px 10px;border-radius:999px;}
+    .brand-title{font-size:24px;font-weight:900;line-height:1.1;}
+    .brand-sub{font-size:13px;color:#e5e7eb;}
+    .muted{font-size:13px;color:var(--muted);}
+    .status-pill{font-size:11.5px;font-weight:800;padding:5px 10px;border-radius:999px;background:var(--green-soft);color:var(--green-light);border:1px solid var(--green);}
+    .mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+    .sub-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 10px;}
+    .two-sur-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 12px;}
+    .mode-btn,.sub-tab{padding:13px 10px;border-radius:13px;border:1px solid rgba(255,255,255,.16);background:rgba(24,24,30,.88);color:var(--text);font-size:14px;font-weight:800;cursor:pointer;}
+    .mode-btn.visitor.active{background:var(--green);color:#fff;border-color:var(--green);}
+    .mode-btn.admin.active{background:var(--primary);color:var(--primary-text);border-color:var(--primary);}
+    .sub-tab.active{background:var(--primary);color:var(--primary-text);border-color:var(--primary);}
+    .sub-tab.active-green{background:var(--green);color:#fff;border-color:var(--green);}
+    .kicker{font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--primary);margin-bottom:4px;}
+    .kicker.blue{color:var(--green-light);}
+    .card-title{font-size:17px;font-weight:800;margin-bottom:10px;}
+    .prono-line,.draw-sheet,.history-item,.insight-box,.draft-row{background:var(--card-2);border:1px solid var(--border);border-radius:12px;padding:11px 12px;margin-top:8px;max-width:100%;overflow-wrap:anywhere;word-break:break-word;}
+    .draft-row{background:rgba(9,9,11,.72);}
+    .src-tag{display:inline-block;font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:999px;margin-left:4px;vertical-align:middle;}
+    .src-tag.gagnant{background:var(--green-soft);color:var(--green-light);border:1px solid var(--green);}
+    .src-tag.machine{background:var(--primary-soft);color:var(--primary);border:1px solid var(--primary);}
+    .alert-banner-jj{background:var(--green-soft);border:1px solid var(--green-light);border-radius:12px;padding:10px 12px;margin-bottom:10px;color:#dcfce7;font-size:13px;font-weight:800;}
+    .batch-date-bar{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;background:var(--primary-soft);border:1px solid var(--primary);border-radius:12px;padding:10px 12px;margin-top:10px;}
+    .batch-date-bar>div{flex:1 1 180px;}
+    .prono-value{font-size:17px;font-weight:900;color:var(--primary);letter-spacing:.4px;}
+    .draw-row-balls{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:6px;}
+    .draw-row-label{font-size:12.5px;font-weight:700;color:var(--muted);min-width:72px;}
+    .balls-inline{display:flex;flex-wrap:wrap;gap:6px;}
+    .ball-win,.ball-mac{width:31px;height:31px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:12.5px;}
+    .ball-win{background:var(--ball-win-bg);color:var(--ball-win-fg);}
+    .ball-mac{background:var(--ball-mac-bg);color:var(--ball-mac-fg);}
+    .day-heading{font-size:14px;font-weight:800;margin:14px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--border);}
+    .balls{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;}
+    .ball{width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;background:var(--green-soft);color:#fff;border:1px solid var(--green);}
+    .ranked-ball-item{display:inline-flex;align-items:center;gap:6px;background:rgba(9,9,11,.72);border:1px solid var(--border);border-radius:999px;padding:4px 11px 4px 4px;font-size:13px;font-weight:800;}
+    .ranked-count{color:var(--primary);}
+    .history-head,.draft-row-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;}
+    .chat-box{max-height:400px;overflow-y:auto;-webkit-overflow-scrolling:touch;background:rgba(9,9,11,.8);border:1px solid var(--border);border-radius:12px;padding:10px;margin-top:10px;display:flex;flex-direction:column;gap:10px;}
+    .chat-msg{padding:10px 12px;border-radius:12px;font-size:13.5px;max-width:92%;word-break:break-word;overflow-wrap:anywhere;}
+    .chat-msg.user{align-self:flex-end;background:var(--primary-soft);border:1px solid var(--primary);}
+    .chat-msg.model{align-self:flex-start;background:var(--card-2);border:1px solid var(--border);}
+    .chat-msg-role{font-size:10px;font-weight:800;text-transform:uppercase;color:var(--muted);margin-bottom:4px;}
+    .chat-thumb{max-width:140px;max-height:110px;border-radius:8px;border:1px solid var(--border);margin-top:6px;display:block;}
+    label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin:8px 0 4px;}
+    input,select,textarea{width:100%;max-width:100%;background:var(--card-2);color:var(--text);border:1px solid var(--border);border-radius:11px;padding:10px 12px;font-size:16px !important;}
+    textarea{min-height:70px;resize:vertical;}
+    .btn{background:var(--green);color:#fff;border:none;border-radius:11px;padding:10px 15px;font-size:13px;font-weight:800;cursor:pointer;margin-top:10px;}
+    .btn:disabled{opacity:.6;cursor:not-allowed;}
+    .btn.amber,.btn.blue{background:var(--primary);color:var(--primary-text);}
+    .btn.danger{background:var(--red);color:#fff;padding:6px 10px;font-size:12px;margin-top:0;}
+    .btn.ghost{background:var(--card-2);color:var(--text);border:1px solid var(--border);}
+    .grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;}
+    .grid-3{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;}
+    .grid-4{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;}
+    .view-section{display:none;}
+    .view-section.active{display:block;}
+    .toast{position:fixed;top:calc(14px + env(safe-area-inset-top));right:14px;z-index:10000;background:var(--card-2);color:var(--text);border:1px solid var(--primary);padding:10px 14px;border-radius:11px;font-size:13px;max-width:calc(100% - 28px);display:none;}
+    @media(max-width:480px){.wrap{padding:12px 10px;}.top-header{padding:145px 14px 14px;}.sub-tabs,.grid-2,.grid-3,.grid-4{grid-template-columns:1fr;}.toast{left:12px;right:12px;}}
   </style>
 </head>
 <body data-theme="lonaci">
-
-  <!-- ANIMATION DE LANCEMENT 3 SECONDES (1 FOIS PAR SESSION) -->
   <div id="splashScreen">
     <img class="splash-bg" src="5D4A8470-F85E-4E0C-AAFC-DF72F235139A.jpeg" alt="LotoPro 5/90" onerror="this.style.display='none';" />
     <div class="splash-halo"></div>
     <div class="splash-overlay"></div>
     <div class="splash-content">
-      <div class="splash-title">
-        <span>LotoPro</span>
-        <span class="splash-badge">5/90</span>
-      </div>
-      <div class="splash-bar-wrap">
-        <div class="splash-bar-fill"></div>
-      </div>
+      <div class="splash-title"><span>LotoPro</span><span class="splash-badge">5/90</span></div>
+      <div class="splash-bar-wrap"><div class="splash-bar-fill"></div></div>
       <div class="splash-sub">Chargement des tirages…</div>
     </div>
   </div>
 
-  <!-- ÉCRAN DE CHOIX DU JEU (LONACI / GHANA) -->
   <div id="gameSelectorScreen">
     <div class="selector-hero">
       <img src="5D4A8470-F85E-4E0C-AAFC-DF72F235139A.jpeg" alt="LotoPro 5/90" onerror="this.style.display='none';" />
@@ -745,33 +178,20 @@
         <div class="selector-sub">Choisis ton jeu — deux bases 100 % séparées</div>
       </div>
     </div>
-
     <button type="button" class="game-choice-card lonaci" onclick="selectGame('lonaci')">
       <span class="choice-stripe ci"></span>
-      <div class="choice-top">
-        <div class="choice-name">Loto Lonaci</div>
-        <span class="choice-flag-pill">
-          <span class="mini-flag ci"></span> Côte d'Ivoire
-        </span>
-      </div>
+      <div class="choice-top"><div class="choice-name">Loto Lonaci</div><span class="choice-flag-pill"><span class="mini-flag ci"></span> Côte d'Ivoire</span></div>
       <div class="choice-desc">Thème orange, blanc, vert &amp; noir • Tes tirages, Two sûr &amp; agent IA Lonaci</div>
       <span class="choice-action">Entrer dans Lonaci →</span>
     </button>
-
     <button type="button" class="game-choice-card ghana" onclick="selectGame('ghana')">
       <span class="choice-stripe gh"></span>
-      <div class="choice-top">
-        <div class="choice-name">Loto Ghana</div>
-        <span class="choice-flag-pill">
-          <span class="mini-flag gh"></span> Ghana
-        </span>
-      </div>
+      <div class="choice-top"><div class="choice-name">Loto Ghana</div><span class="choice-flag-pill"><span class="mini-flag gh"></span> Ghana</span></div>
       <div class="choice-desc">Thème rouge, jaune/or, vert &amp; noir • 1 tirage par jour, Two sûr &amp; agent IA Ghana</div>
       <span class="choice-action">Entrer dans Ghana →</span>
     </button>
   </div>
 
-  <!-- APPLICATION PRINCIPALE (VISITEUR / ADMIN) -->
   <div id="appShell">
     <div class="wrap">
       <div class="top-header">
@@ -789,7 +209,6 @@
             </div>
             <span class="status-pill">Gagnants &amp; Machine</span>
           </div>
-
           <div class="mode-switch">
             <button id="btnModeVisitor" class="mode-btn visitor active" onclick="openVisitorView()">Visiteur</button>
             <button id="btnModeAdmin" class="mode-btn admin" onclick="openAdminView()">Admin</button>
@@ -797,242 +216,142 @@
         </div>
       </div>
 
-      <!-- VUE VISITEUR -->
       <main id="viewVisitor" class="view-section active">
         <div class="prono-banner">
           <div class="kicker">PRONOSTIC DU JOUR</div>
           <div id="visitorPronoTitle" class="card-title" style="margin-bottom:4px;">Pronostic du jour</div>
           <div id="visitorPronoDate" class="muted"></div>
-
-          <div class="prono-line">
-            <div class="muted" style="font-weight:700;">Two sur</div>
-            <div id="visitorTwoSur" class="prono-value">—</div>
-          </div>
-
-          <div class="prono-line">
-            <div class="muted" style="font-weight:700;">Perm</div>
-            <div id="visitorPerm" class="prono-value">—</div>
-          </div>
-
-          <div id="visitorPronoNoteBox" class="prono-line" style="display:none;">
-            <div class="muted" style="font-weight:700;">Note</div>
-            <div id="visitorPronoNote"></div>
-          </div>
+          <div class="prono-line"><div class="muted" style="font-weight:700;">Two sur</div><div id="visitorTwoSur" class="prono-value">—</div></div>
+          <div class="prono-line"><div class="muted" style="font-weight:700;">Perm</div><div id="visitorPerm" class="prono-value">—</div></div>
+          <div id="visitorPronoNoteBox" class="prono-line" style="display:none;"><div class="muted" style="font-weight:700;">Note</div><div id="visitorPronoNote"></div></div>
         </div>
-
         <div class="card">
           <div class="kicker">RÉSULTATS TIRAGES</div>
           <div class="card-title">Résultats des tirages</div>
-
           <div class="grid-2">
-            <div>
-              <label for="visitorDateSelect">Sélectionner une date</label>
-              <select id="visitorDateSelect" onchange="onVisitorDateChange()">
-                <option value="recent2">2 derniers jours récents</option>
-                <option value="all">Tous les jours disponibles</option>
-              </select>
-            </div>
-            <div>
-              <label for="visitorSearch">Filtrer par jeu ou numéro</label>
-              <input id="visitorSearch" type="text" placeholder="ex. National Weekly, Cash ou 29..." oninput="renderVisitorHistory()" />
-            </div>
+            <div><label for="visitorDateSelect">Sélectionner une date</label><select id="visitorDateSelect" onchange="onVisitorDateChange()"><option value="recent2">2 derniers jours récents</option><option value="all">Tous les jours disponibles</option></select></div>
+            <div><label for="visitorSearch">Filtrer par jeu ou numéro</label><input id="visitorSearch" type="text" placeholder="ex. National Weekly, Cash ou 29..." oninput="renderVisitorHistory()" /></div>
           </div>
-
           <div id="visitorHistoryList"></div>
-
-          <div id="visitorMoreWrap" style="margin-top:10px; display:none;">
-            <button class="btn ghost" onclick="expandOlderDays()">Voir les jours plus anciens</button>
-          </div>
+          <div id="visitorMoreWrap" style="margin-top:10px;display:none;"><button class="btn ghost" onclick="expandOlderDays()">Voir les jours plus anciens</button></div>
         </div>
       </main>
 
-      <!-- VUE ADMIN -->
       <main id="viewAdmin" class="view-section">
-        <div id="pinGateCard" class="card" style="border-color: var(--primary);">
+        <div id="pinGateCard" class="card" style="border-color:var(--primary);">
           <div class="kicker">ACCÈS ADMINISTRATEUR</div>
           <div class="card-title">Entrez votre code PIN Admin</div>
           <input id="adminPinInput" type="password" placeholder="Code PIN" />
           <button class="btn amber" onclick="verifyAdminPin()">Débloquer l'espace Admin</button>
         </div>
-
         <div id="adminWorkspace" style="display:none;">
           <div class="admin-toolbar">
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="button" class="btn ghost" style="margin-top:0;" onclick="setAllSections(true)">Tout déplier</button>
               <button type="button" class="btn ghost" style="margin-top:0;" onclick="setAllSections(false)">Tout plier</button>
             </div>
             <button type="button" class="btn ghost" style="margin-top:0;" onclick="lockAdminView()">Verrouiller PIN</button>
           </div>
 
-          <!-- 1. ANALYSE LOCALE (PLIÉE PAR DÉFAUT) -->
           <div class="alert-card">
             <div class="sec-head" onclick="toggleSection('secLocal')">
-              <div class="sec-head-title">
-                <div class="kicker">CALCUL LOCAL — NUMÉROS CHAUDS &amp; SUIVANTS (GAGNANTS)</div>
-                <div class="card-title">Chauds du moment &amp; Top 5 suivants</div>
-              </div>
+              <div class="sec-head-title"><div class="kicker">CALCUL LOCAL — NUMÉROS CHAUDS &amp; SUIVANTS</div><div class="card-title">Chauds du moment &amp; Top 5 suivants</div></div>
               <button type="button" class="toggle-sec-btn" id="btn_secLocal">Déplier</button>
             </div>
-            <div class="sec-body collapsed" id="secLocal">
-              <div id="autoPatternAlertBody" class="muted">Analyse en cours...</div>
-            </div>
+            <div class="sec-body collapsed" id="secLocal"><div id="autoPatternAlertBody" class="muted">Analyse en cours...</div></div>
           </div>
 
-          <!-- 2. AGENT IA (OUVERTE PAR DÉFAUT) -->
           <div class="gemini-card">
             <div class="sec-head" onclick="toggleSection('secAgent')">
-              <div class="sec-head-title">
-                <div class="kicker blue">AGENT IA GEMINI — RÉSULTATS &amp; % HISTORIQUES</div>
-                <div class="card-title">Dernière proposition de l'agent</div>
-              </div>
+              <div class="sec-head-title"><div class="kicker blue">AGENT IA GEMINI — RÉSULTATS &amp; % HISTORIQUES</div><div class="card-title">Dernière proposition de l'agent</div></div>
               <button type="button" class="toggle-sec-btn" id="btn_secAgent">Plier</button>
             </div>
             <div class="sec-body" id="secAgent">
-              <div id="agentSingleResultBox" class="insight-box" style="margin-top:0;">
-                <div class="muted">Aucune analyse pour l'instant. Ajoute un nouveau tirage ou clique sur vérifier.</div>
-              </div>
-              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
-                <button id="btnActivateGemini" class="btn blue" style="margin-top:0;" onclick="activateGeminiAnalysis()">
-                  Lancer une vérification
-                </button>
-                <button type="button" class="btn ghost" style="margin-top:0;" onclick="refreshAutoAgentReport()">
-                  Actualiser
-                </button>
+              <div id="agentSingleResultBox" class="insight-box" style="margin-top:0;"><div class="muted">Aucune analyse pour l'instant.</div></div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+                <button id="btnActivateGemini" class="btn blue" style="margin-top:0;" onclick="activateGeminiAnalysis()">Lancer une vérification</button>
+                <button type="button" class="btn ghost" style="margin-top:0;" onclick="refreshAutoAgentReport()">Actualiser</button>
               </div>
             </div>
           </div>
 
-          <!-- 2bis. TWO SÛR (OUVERTE PAR DÉFAUT) -->
-          <div class="card" style="border-color: var(--green);">
+          <div class="card" style="border-color:var(--green);">
             <div class="sec-head" onclick="toggleSection('secTwoSur')">
-              <div class="sec-head-title">
-                <div class="kicker">SUIVI TWO SÛR (2 FOIS ET PLUS • GAGNANTS &amp; MACHINE)</div>
-                <div class="card-title">Two sûr déjà joués &amp; plans à venir</div>
-              </div>
+              <div class="sec-head-title"><div class="kicker">SUIVI TWO SÛR (2 FOIS ET PLUS • GAGNANTS &amp; MACHINE)</div><div class="card-title">Two sûr déjà joués &amp; plans à venir</div></div>
               <button type="button" class="toggle-sec-btn" id="btn_secTwoSur">Plier</button>
             </div>
             <div class="sec-body" id="secTwoSur">
               <div class="two-sur-tabs">
-                <button id="tabTwoSurPlayed" type="button" class="sub-tab active-green" onclick="switchTwoSurTab('played')">
-                  Déjà joués <span id="countTwoSurPlayed"></span>
-                </button>
-                <button id="tabTwoSurUpcoming" type="button" class="sub-tab" onclick="switchTwoSurTab('upcoming')">
-                  À venir <span id="countTwoSurUpcoming"></span>
-                </button>
+                <button id="tabTwoSurPlayed" type="button" class="sub-tab active-green" onclick="switchTwoSurTab('played')">Déjà joués <span id="countTwoSurPlayed"></span></button>
+                <button id="tabTwoSurUpcoming" type="button" class="sub-tab" onclick="switchTwoSurTab('upcoming')">À venir <span id="countTwoSurUpcoming"></span></button>
               </div>
-
               <div id="twoSurAlertBanner" class="alert-banner-jj" style="display:none;"></div>
-
-              <div id="panelTwoSurPlayed">
-                <div id="twoSurPlayedList" class="muted">Chargement des Two sûr déjà joués...</div>
-              </div>
-
-              <div id="panelTwoSurUpcoming" style="display:none;">
-                <div id="twoSurPlansList" class="muted">Chargement des plans en cours...</div>
-              </div>
-
-              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+              <div id="panelTwoSurPlayed"><div id="twoSurPlayedList" class="muted">Chargement...</div></div>
+              <div id="panelTwoSurUpcoming" style="display:none;"><div id="twoSurPlansList" class="muted">Chargement...</div></div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
                 <button type="button" class="btn" style="margin-top:0;" onclick="refreshTwoSurPlans(true)">Actualiser</button>
                 <button type="button" class="btn ghost" style="margin-top:0;" onclick="enableTwoSurNotifications()">Activer les alertes</button>
               </div>
             </div>
           </div>
 
-          <!-- 3. DISCUSSION INTERACTIVE (PLIÉE PAR DÉFAUT) -->
           <div class="gemini-card">
             <div class="sec-head" onclick="toggleSection('secChat')">
-              <div class="sec-head-title">
-                <div class="kicker blue">DISCUTER AVEC L'AGENT IA — SCHÉMAS &amp; IMAGES</div>
-                <div class="card-title">Montre tes schémas à l'agent</div>
-              </div>
+              <div class="sec-head-title"><div class="kicker blue">DISCUTER AVEC L'AGENT IA</div><div class="card-title">Montre tes schémas à l'agent</div></div>
               <button type="button" class="toggle-sec-btn" id="btn_secChat">Déplier</button>
             </div>
             <div class="sec-body collapsed" id="secChat">
-              <div id="geminiChatMessages" class="chat-box" style="margin-top:0;">
-                <div class="muted">Explique un schéma ou joins une image ci-dessous.</div>
-              </div>
-
-              <label for="geminiChatFile">Joindre une image / capture (optionnel)</label>
+              <div id="geminiChatMessages" class="chat-box" style="margin-top:0;"><div class="muted">Explique un schéma ou joins une image ci-dessous.</div></div>
+              <label for="geminiChatFile">Joindre une image (optionnel)</label>
               <input id="geminiChatFile" type="file" accept="image/*" onchange="onGeminiChatFileChange()" />
-              <div id="geminiChatFilePreview" style="display:none; margin-top:8px;">
-                <img id="geminiChatThumb" class="chat-thumb" alt="Aperçu" />
-                <button type="button" class="btn danger" style="margin-top:6px;" onclick="clearGeminiChatImage()">Retirer l'image</button>
-              </div>
-
-              <label for="geminiChatInput">Ton message / schéma à analyser</label>
+              <div id="geminiChatFilePreview" style="display:none;margin-top:8px;"><img id="geminiChatThumb" class="chat-thumb" alt="Aperçu" /><button type="button" class="btn danger" style="margin-top:6px;" onclick="clearGeminiChatImage()">Retirer l'image</button></div>
+              <label for="geminiChatInput">Ton message</label>
               <textarea id="geminiChatInput" placeholder="Ex : Vérifie si quand 18 sort, le 79 revient au tirage suivant."></textarea>
-
-              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <button id="btnSendGeminiChat" class="btn blue" onclick="sendGeminiChat()">Envoyer à l'agent</button>
                 <button type="button" class="btn ghost" onclick="clearGeminiChat()">Nouvelle discussion</button>
               </div>
             </div>
           </div>
 
-          <!-- RECHERCHE PAR NUMÉRO (PLIÉE PAR DÉFAUT) -->
-          <div class="card" style="border-color: var(--primary);">
+          <div class="card" style="border-color:var(--primary);">
             <div class="sec-head" onclick="toggleSection('secFollower')">
-              <div class="sec-head-title">
-                <div class="kicker">SUIVI PAR NUMÉRO (GAGNANTS)</div>
-                <div class="card-title">Quels numéros sortent le plus après un numéro ?</div>
-              </div>
+              <div class="sec-head-title"><div class="kicker">SUIVI PAR NUMÉRO (GAGNANTS)</div><div class="card-title">Quels numéros sortent le plus après un numéro ?</div></div>
               <button type="button" class="toggle-sec-btn" id="btn_secFollower">Déplier</button>
             </div>
             <div class="sec-body collapsed" id="secFollower">
-              <label for="searchNumInput" style="margin-top:0;">Tape un numéro (1 à 90, ex. 10)</label>
+              <label for="searchNumInput" style="margin-top:0;">Tape un numéro (1 à 90)</label>
               <input id="searchNumInput" type="number" min="1" max="90" placeholder="ex. 10" oninput="runNumberFollowerSearch()" />
               <div id="numberFollowerResults"></div>
             </div>
           </div>
 
-          <!-- PRONOSTIC (PLIÉE PAR DÉFAUT) -->
-          <div class="card" style="border-color: var(--green);">
+          <div class="card" style="border-color:var(--green);">
             <div class="sec-head" onclick="toggleSection('secProno')">
-              <div class="sec-head-title">
-                <div class="kicker">PUBLICATION VISITEUR</div>
-                <div class="card-title">Publier le pronostic du jour</div>
-              </div>
+              <div class="sec-head-title"><div class="kicker">PUBLICATION VISITEUR</div><div class="card-title">Publier le pronostic du jour</div></div>
               <button type="button" class="toggle-sec-btn" id="btn_secProno">Déplier</button>
             </div>
             <div class="sec-body collapsed" id="secProno">
-              <label for="pronoTitle" style="margin-top:0;">Titre du pronostic</label>
-              <input id="pronoTitle" type="text" placeholder="ex. Pronostic Yann jeux 10h" />
+              <label for="pronoTitle" style="margin-top:0;">Titre</label><input id="pronoTitle" type="text" />
               <div class="grid-2">
-                <div>
-                  <label for="pronoDate">Date</label>
-                  <input id="pronoDate" type="date" />
-                </div>
-                <div>
-                  <label for="pronoSlotLabel">Jeu / Créneau</label>
-                  <input id="pronoSlotLabel" type="text" placeholder="ex. Jeu 10h" />
-                </div>
+                <div><label for="pronoDate">Date</label><input id="pronoDate" type="date" /></div>
+                <div><label for="pronoSlotLabel">Jeu / Créneau</label><input id="pronoSlotLabel" type="text" /></div>
               </div>
               <div class="grid-2">
-                <div>
-                  <label for="pronoTwoSur">Two sur</label>
-                  <input id="pronoTwoSur" type="text" placeholder="ex. 10-40" />
-                </div>
-                <div>
-                  <label for="pronoPerm">Perm</label>
-                  <input id="pronoPerm" type="text" placeholder="ex. 10-40-20-50" />
-                </div>
+                <div><label for="pronoTwoSur">Two sur</label><input id="pronoTwoSur" type="text" /></div>
+                <div><label for="pronoPerm">Perm</label><input id="pronoPerm" type="text" /></div>
               </div>
-              <label for="pronoNote">Note (optionnel)</label>
-              <textarea id="pronoNote"></textarea>
-              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <label for="pronoNote">Note (optionnel)</label><textarea id="pronoNote"></textarea>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <button class="btn" onclick="publishDailyProno()">Valider et afficher côté Visiteur</button>
                 <button class="btn amber" onclick="applyAnticipationToProno()">Appliquer les numéros chauds (local)</button>
               </div>
             </div>
           </div>
 
-          <!-- MISE À JOUR DES RÉSULTATS (PLIÉE PAR DÉFAUT) -->
-          <div class="card" style="border-color: var(--primary);">
+          <div class="card" style="border-color:var(--primary);">
             <div class="sec-head" onclick="toggleSection('secUpdate')">
-              <div class="sec-head-title">
-                <div class="kicker">MISE À JOUR DES RÉSULTATS</div>
-                <div class="card-title">Copier-coller, Image ou Manuel</div>
-              </div>
+              <div class="sec-head-title"><div class="kicker">MISE À JOUR DES RÉSULTATS</div><div class="card-title">Copier-coller, Image ou Manuel</div></div>
               <button type="button" class="toggle-sec-btn" id="btn_secUpdate">Déplier</button>
             </div>
             <div class="sec-body collapsed" id="secUpdate">
@@ -1041,1394 +360,662 @@
                 <button id="tabUpdateImage" class="sub-tab" onclick="switchUpdateTab('image')">Option Image</button>
                 <button id="tabUpdateManual" class="sub-tab" onclick="switchUpdateTab('manual')">Option Manuel</button>
               </div>
-
               <div id="panelUpdatePaste">
-                <label for="pasteDefaultDate">Date par défaut (si une ligne n'a pas de date)</label>
-                <input id="pasteDefaultDate" type="date" />
-                <label for="pasteSourceIndex">Numéro de bloc / image (la 2e image/bloc est la suite de la 1re)</label>
-                <select id="pasteSourceIndex">
-                  <option value="1">Bloc / Image 1</option>
-                  <option value="2">Bloc / Image 2 (suite de l'image 1)</option>
-                  <option value="3">Bloc / Image 3 (suite de l'image 2)</option>
-                  <option value="4">Bloc / Image 4 (suite de l'image 3)</option>
-                </select>
+                <label for="pasteDefaultDate">Date par défaut (si une ligne n'a pas de date)</label><input id="pasteDefaultDate" type="date" />
+                <label for="pasteSourceIndex">Numéro de bloc / image</label>
+                <select id="pasteSourceIndex"><option value="1">Bloc / Image 1</option><option value="2">Bloc / Image 2</option><option value="3">Bloc / Image 3</option><option value="4">Bloc / Image 4</option></select>
                 <label for="pasteRawText">Collez ici les tirages (jeux, gagnants, machines)</label>
-                <textarea id="pasteRawText" style="min-height:140px;" placeholder="Jeudi 17/12 — Digital Reveil 7h&#10;Gagnants : 30 - 43 - 59 - 86 - 70&#10;Machine : 38 - 62 - 89 - 76 - 50"></textarea>
-                <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                  <button class="btn blue" onclick="parsePastedTextToDraft()">Analyser le copier-coller &amp; préparer l'aperçu</button>
-                  <button class="btn ghost" onclick="document.getElementById('pasteRawText').value = ''">Vider le texte</button>
+                <textarea id="pasteRawText" style="min-height:140px;"></textarea>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <button class="btn blue" onclick="parsePastedTextToDraft()">Analyser &amp; préparer l'aperçu</button>
+                  <button class="btn ghost" onclick="document.getElementById('pasteRawText').value=''">Vider le texte</button>
                 </div>
                 <div id="pasteStatus" class="muted" style="margin-top:8px;"></div>
                 <div id="pastePreview"></div>
               </div>
-
               <div id="panelUpdateImage" style="display:none;">
-                <label for="updateImgFiles">Captures de la liste qui défile (la 2e image est la suite de la 1re ; chaque image est lue de bas en haut)</label>
-                <input id="updateImgFiles" type="file" accept="image/*" multiple />
-                <label for="updateImgDate">Date commune appliquée aux captures (modifiable dans l'aperçu)</label>
-                <input id="updateImgDate" type="date" />
-                <button class="btn blue" onclick="validateAndUpdateFromImage()">Extraire &amp; préparer l'aperçu modifiable</button>
+                <label for="updateImgFiles">Captures de la liste</label><input id="updateImgFiles" type="file" accept="image/*" multiple />
+                <label for="updateImgDate">Date par défaut</label><input id="updateImgDate" type="date" />
+                <button class="btn blue" onclick="validateAndUpdateFromImage()">Extraire &amp; préparer l'aperçu</button>
                 <div id="updateImgStatus" class="muted" style="margin-top:8px;"></div>
                 <div id="updateImgPreview"></div>
               </div>
-
               <div id="panelUpdateManual" style="display:none;">
                 <div class="grid-2">
-                  <div>
-                    <label for="drawDate">Date</label>
-                    <input id="drawDate" type="date" />
-                  </div>
-                  <div>
-                    <label for="drawLabel">Nom du tirage</label>
-                    <input id="drawLabel" type="text" placeholder="ex. Digital 23h" />
-                  </div>
+                  <div><label for="drawDate">Date</label><input id="drawDate" type="date" /></div>
+                  <div><label for="drawLabel">Nom du tirage</label><input id="drawLabel" type="text" placeholder="ex. Digital 23h" /></div>
                 </div>
                 <div class="grid-2">
-                  <div>
-                    <label for="drawGagnants">5 Gagnants</label>
-                    <input id="drawGagnants" type="text" placeholder="ex. 29 - 31 - 86 - 27 - 30" />
-                  </div>
-                  <div>
-                    <label for="drawMachine">5 Machine (optionnel)</label>
-                    <input id="drawMachine" type="text" placeholder="ex. 76 - 87 - 38 - 6 - 79" />
-                  </div>
+                  <div><label for="drawGagnants">5 Gagnants</label><input id="drawGagnants" type="text" placeholder="ex. 29 - 31 - 86 - 27 - 30" /></div>
+                  <div><label for="drawMachine">5 Machines (optionnel)</label><input id="drawMachine" type="text" placeholder="ex. 76 - 87 - 38 - 6 - 79" /></div>
                 </div>
-                <button class="btn" onclick="addAdminDraw()">Valider &amp; mettre à jour les résultats</button>
+                <button class="btn" onclick="addAdminDraw()">Valider &amp; mettre à jour</button>
               </div>
             </div>
           </div>
 
-          <!-- SAUVEGARDE & RESTAURATION (PLIÉE PAR DÉFAUT) -->
-          <div class="card" style="border-color: var(--primary);">
+          <div class="card" style="border-color:var(--primary);">
             <div class="sec-head" onclick="toggleSection('secBackup')">
-              <div class="sec-head-title">
-                <div class="kicker">SAUVEGARDE &amp; RESTAURATION</div>
-                <div class="card-title">Exporter ou restaurer tous tes résultats</div>
-              </div>
+              <div class="sec-head-title"><div class="kicker">SAUVEGARDE &amp; RESTAURATION</div><div class="card-title">Exporter ou restaurer</div></div>
               <button type="button" class="toggle-sec-btn" id="btn_secBackup">Déplier</button>
             </div>
             <div class="sec-body collapsed" id="secBackup">
-              <div class="muted">Garde une copie de tes tirages pour ce jeu afin de tout remettre en 1 clic.</div>
-              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <button type="button" class="btn amber" style="margin-top:0;" onclick="exportDrawsJson()">Télécharger (.json)</button>
                 <button type="button" class="btn ghost" style="margin-top:0;" onclick="copyDrawsAsText()">Copier en texte</button>
               </div>
-              <label for="importBackupFile" style="margin-top:12px;">Restaurer depuis un fichier .json</label>
+              <label for="importBackupFile" style="margin-top:12px;">Restaurer depuis .json</label>
               <input id="importBackupFile" type="file" accept=".json,application/json" onchange="importDrawsJson(event)" />
               <div id="backupStatus" class="muted" style="margin-top:8px;"></div>
             </div>
           </div>
 
-          <!-- BASE DES RÉSULTATS (PLIÉE PAR DÉFAUT) -->
           <div class="card">
             <div class="sec-head" onclick="toggleSection('secHistory')">
-              <div class="sec-head-title">
-                <div class="kicker">BASE DES RÉSULTATS</div>
-                <div class="card-title">Gérer ou supprimer des tirages</div>
-              </div>
+              <div class="sec-head-title"><div class="kicker">BASE DES RÉSULTATS</div><div class="card-title">Gérer ou supprimer des tirages</div></div>
               <button type="button" class="toggle-sec-btn" id="btn_secHistory">Déplier</button>
             </div>
-            <div class="sec-body collapsed" id="secHistory">
-              <div id="adminDrawsList"></div>
-            </div>
+            <div class="sec-body collapsed" id="secHistory"><div id="adminDrawsList"></div></div>
           </div>
         </div>
       </main>
     </div>
   </div>
-
   <div id="toast" class="toast"></div>
 
   <script>
-    const EMPTY_MACHINE = [0, 0, 0, 0, 0];
-    const ADMIN_SECTION_IDS = ['secLocal', 'secAgent', 'secTwoSur', 'secChat', 'secFollower', 'secProno', 'secUpdate', 'secBackup', 'secHistory'];
-
+    const EMPTY_MACHINE = [0,0,0,0,0];
+    const ADMIN_SECTION_IDS = ['secLocal','secAgent','secTwoSur','secChat','secFollower','secProno','secUpdate','secBackup','secHistory'];
     const GAME_META = {
-      lonaci: {
-        key: 'lonaci',
-        title: 'Loto Lonaci 5/90',
-        badge: "Côte d'Ivoire • 5/90",
-        defaultPronoTitle: 'Pronostic Yann jeux 10h',
-        cacheKey: 'lotopro_full_cache_lonaci',
-        isDailySingle: false,
-        pastePlaceholder: "Jeudi 17/12 — Digital Reveil 7h\nGagnants : 30 - 43 - 59 - 86 - 70\nMachine : 38 - 62 - 89 - 76 - 50"
-      },
-      ghana: {
-        key: 'ghana',
-        title: 'Loto Ghana 5/90',
-        badge: 'Ghana • 5/90',
-        defaultPronoTitle: 'Pronostic Ghana 5/90',
-        cacheKey: 'lotopro_full_cache_ghana',
-        isDailySingle: true,
-        pastePlaceholder: "19/12/2026 — 19H NATIONAL WEEKLY\nGagnants : 81 – 20 – 49 – 27 – 87\nMachines : 48 – 09 – 76 – 44 – 24\n\n18/12/2026 — 19H FRIDAY BONANZA\nGagnants : 05 – 71 – 77 – 30 – 81\nMachines : 13 – 40 – 63 – 69 – 49"
-      }
+      lonaci: { key:'lonaci', title:'Loto Lonaci 5/90', badge:"Côte d'Ivoire • 5/90", defaultPronoTitle:'Pronostic Yann jeux 10h', cacheKey:'lotopro_full_cache_lonaci', pastePlaceholder:"Jeudi 17/12 — Digital Reveil 7h\nGagnants : 30 - 43 - 59 - 86 - 70\nMachine : 38 - 62 - 89 - 76 - 50" },
+      ghana:  { key:'ghana',  title:'Loto Ghana 5/90',  badge:'Ghana • 5/90',          defaultPronoTitle:'Pronostic Ghana 5/90',    cacheKey:'lotopro_full_cache_ghana',  pastePlaceholder:"19/12/2026 — 19H NATIONAL WEEKLY\nGagnants : 81 – 20 – 49 – 27 – 87\nMachines : 48 – 09 – 76 – 44 – 24" }
     };
-
     const state = {
-      activeGame: 'lonaci',
-      draws: [],
-      dailyProno: {
-        title: 'Pronostic Yann jeux 10h',
-        date: new Date().toISOString().slice(0, 10),
-        slotLabel: 'Jeu 10h',
-        twoSur: '',
-        perm: '',
-        note: ''
-      },
-      lastAgentReport: null,
-      twoSurData: null,
-      activeTwoSurTab: 'played',
-      pin: localStorage.getItem('lotopro_admin_pin') || '',
-      isAdmin: false,
-      visitorDaysLimit: 2,
-      anticipatedNumbers: [],
-      geminiChatHistory: [],
-      geminiChatImage: null,
-      pendingDraftDraws: [],
-      batchDate: new Date().toISOString().slice(0, 10),
-      activeDraftTarget: 'paste'
+      activeGame:'lonaci', draws:[],
+      dailyProno:{ title:'Pronostic Yann jeux 10h', date:new Date().toISOString().slice(0,10), slotLabel:'Jeu 10h', twoSur:'', perm:'', note:'' },
+      lastAgentReport:null, twoSurData:null, activeTwoSurTab:'played',
+      pin:localStorage.getItem('lotopro_admin_pin')||'', isAdmin:false,
+      visitorDaysLimit:2, anticipatedNumbers:[], geminiChatHistory:[], geminiChatImage:null,
+      pendingDraftDraws:[], batchDate:new Date().toISOString().slice(0,10), activeDraftTarget:'paste'
     };
+    const MONTHS_FR = { janvier:'01', fevrier:'02', 'février':'02', mars:'03', avril:'04', mai:'05', juin:'06', juillet:'07', aout:'08', 'août':'08', septembre:'09', octobre:'10', novembre:'11', decembre:'12', 'décembre':'12' };
 
-    const MONTHS_FR = {
-      janvier: '01', fevrier: '02', 'février': '02', mars: '03', avril: '04',
-      mai: '05', juin: '06', juillet: '07', aout: '08', 'août': '08',
-      septembre: '09', octobre: '10', novembre: '11', decembre: '12', 'décembre': '12'
-    };
+    const currentMeta = () => state.activeGame==='ghana' ? GAME_META.ghana : GAME_META.lonaci;
+    const isGhana = () => state.activeGame==='ghana';
+    const apiUrl = p => `${p}${p.includes('?')?'&':'?'}game=${encodeURIComponent(state.activeGame)}`;
+    const escapeHtml = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
-    function currentMeta() {
-      return state.activeGame === 'ghana' ? GAME_META.ghana : GAME_META.lonaci;
+    function showToast(msg, isError=false){
+      const el=document.getElementById('toast');
+      el.textContent=msg; el.style.borderColor=isError?'var(--red)':'var(--primary)'; el.style.display='block';
+      clearTimeout(window._toastT); window._toastT=setTimeout(()=>{el.style.display='none';},3200);
     }
 
-    function isGhana() {
-      return state.activeGame === 'ghana';
-    }
-
-    function apiUrl(basePath) {
-      const sep = basePath.includes('?') ? '&' : '?';
-      return `${basePath}${sep}game=${encodeURIComponent(state.activeGame)}`;
-    }
-
-    function escapeHtml(str) {
-      return String(str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    function showToast(msg, isError = false) {
-      const el = document.getElementById('toast');
-      el.textContent = msg;
-      el.style.borderColor = isError ? 'var(--red)' : 'var(--primary)';
-      el.style.display = 'block';
-      clearTimeout(window._toastT);
-      window._toastT = setTimeout(() => { el.style.display = 'none'; }, 3200);
-    }
-
-    function openGameSelector() {
+    function openGameSelector(){
       document.getElementById('appShell').classList.remove('visible');
       document.getElementById('gameSelectorScreen').classList.add('visible');
-      document.body.setAttribute('data-theme', 'lonaci');
-      window.scrollTo({ top: 0, behavior: 'auto' });
+      document.body.setAttribute('data-theme','lonaci');
+      window.scrollTo({top:0,behavior:'auto'});
     }
 
-    async function selectGame(gameKey) {
-      const target = gameKey === 'ghana' ? 'ghana' : 'lonaci';
-      state.activeGame = target;
-      const meta = currentMeta();
-
-      document.body.setAttribute('data-theme', target);
-      document.getElementById('activeGameBadge').textContent = meta.badge;
-      document.getElementById('activeGameTitle').textContent = meta.title;
-      document.getElementById('headerSummary').textContent = 'Chargement...';
-      document.getElementById('pasteRawText').placeholder = meta.pastePlaceholder;
-
-      state.draws = [];
-      state.lastAgentReport = null;
-      state.twoSurData = null;
-      state.anticipatedNumbers = [];
-      state.geminiChatHistory = [];
-      state.pendingDraftDraws = [];
-      // Pour Ghana (1 tirage par jour), afficher 7 jours récents par défaut
-      state.visitorDaysLimit = target === 'ghana' ? 7 : 2;
-      state.dailyProno = {
-        title: meta.defaultPronoTitle,
-        date: new Date().toISOString().slice(0, 10),
-        slotLabel: target === 'ghana' ? 'Tirage 19h' : 'Jeu 10h',
-        twoSur: '',
-        perm: '',
-        note: ''
-      };
-
-      const pastePrev = document.getElementById('pastePreview');
-      const imgPrev = document.getElementById('updateImgPreview');
-      if (pastePrev) pastePrev.innerHTML = '';
-      if (imgPrev) imgPrev.innerHTML = '';
+    async function selectGame(gameKey){
+      const target = gameKey==='ghana'?'ghana':'lonaci';
+      state.activeGame=target;
+      const meta=currentMeta();
+      document.body.setAttribute('data-theme',target);
+      document.getElementById('activeGameBadge').textContent=meta.badge;
+      document.getElementById('activeGameTitle').textContent=meta.title;
+      document.getElementById('headerSummary').textContent='Chargement...';
+      document.getElementById('pasteRawText').placeholder=meta.pastePlaceholder;
+      state.draws=[]; state.lastAgentReport=null; state.twoSurData=null; state.anticipatedNumbers=[];
+      state.geminiChatHistory=[]; state.pendingDraftDraws=[];
+      state.visitorDaysLimit = target==='ghana'?7:2;
+      state.dailyProno={ title:meta.defaultPronoTitle, date:new Date().toISOString().slice(0,10), slotLabel:target==='ghana'?'Tirage 19h':'Jeu 10h', twoSur:'', perm:'', note:'' };
+      document.getElementById('pastePreview').innerHTML='';
+      document.getElementById('updateImgPreview').innerHTML='';
       renderGeminiChatMessages();
-
       document.getElementById('gameSelectorScreen').classList.remove('visible');
       document.getElementById('appShell').classList.add('visible');
       openVisitorView();
-      window.scrollTo({ top: 0, behavior: 'auto' });
-
+      window.scrollTo({top:0,behavior:'auto'});
       await loadAllData();
     }
 
-    function runStartupSequence() {
-      const splash = document.getElementById('splashScreen');
-      const selector = document.getElementById('gameSelectorScreen');
-      const alreadyPlayed = sessionStorage.getItem('lotopro_splash_done') === '1';
-
-      if (alreadyPlayed) {
-        selector.classList.add('visible');
-        return;
-      }
-
-      sessionStorage.setItem('lotopro_splash_done', '1');
+    function runStartupSequence(){
+      const splash=document.getElementById('splashScreen'), selector=document.getElementById('gameSelectorScreen');
+      if(sessionStorage.getItem('lotopro_splash_done')==='1'){ selector.classList.add('visible'); return; }
+      sessionStorage.setItem('lotopro_splash_done','1');
       splash.classList.add('visible');
-
-      setTimeout(() => {
+      setTimeout(()=>{
         selector.classList.add('visible');
         splash.classList.add('fade-out');
-        setTimeout(() => {
-          splash.classList.remove('visible');
-          splash.style.display = 'none';
-        }, 600);
-      }, 3000);
+        setTimeout(()=>{ splash.classList.remove('visible'); splash.style.display='none'; },600);
+      },3000);
     }
 
-    function toggleSection(secId) {
-      const body = document.getElementById(secId);
-      const btn = document.getElementById('btn_' + secId);
-      if (!body) return;
-      const isCollapsed = body.classList.toggle('collapsed');
-      if (btn) btn.textContent = isCollapsed ? 'Déplier' : 'Plier';
+    function toggleSection(id){
+      const b=document.getElementById(id), btn=document.getElementById('btn_'+id);
+      if(!b) return;
+      const c=b.classList.toggle('collapsed');
+      if(btn) btn.textContent=c?'Déplier':'Plier';
     }
-
-    function setAllSections(open) {
-      for (const secId of ADMIN_SECTION_IDS) {
-        const body = document.getElementById(secId);
-        const btn = document.getElementById('btn_' + secId);
-        if (!body) continue;
-        body.classList.toggle('collapsed', !open);
-        if (btn) btn.textContent = open ? 'Plier' : 'Déplier';
-      }
-    }
-
-    function renderBallBadges(nums, cls) {
-      const list = normalizeMachineArray(nums);
-      return `<div class="balls-inline">${list.map(n => `<span class="${cls}">${String(n).padStart(2, '0')}</span>`).join('')}</div>`;
-    }
-
-    function showSingleAgentResult(headerLabel, bodyText, isError = false) {
-      const box = document.getElementById('agentSingleResultBox');
-      if (!box) return;
-      if (isError) {
-        box.innerHTML = `<div style="color:var(--red); font-weight:700;">${escapeHtml(bodyText)}</div>`;
-        return;
-      }
-      box.innerHTML = `
-        <div class="kicker blue">${escapeHtml(headerLabel)}</div>
-        <div style="margin-top:6px; font-size:15.5px; font-weight:800; line-height:1.6;">${escapeHtml(bodyText || '').replace(/\n/g, '<br>')}</div>
-      `;
-    }
-
-    function renderAutoAgentReport() {
-      const rep = state.lastAgentReport;
-      if (!rep) {
-        showSingleAgentResult('DERNIÈRE ANALYSE', "Aucune analyse pour l'instant. Ajoute un tirage ou clique sur vérifier.");
-        return;
-      }
-      if (rep.error) {
-        showSingleAgentResult('ERREUR', rep.error, true);
-        return;
-      }
-      showSingleAgentResult(rep.triggeredBy || 'DERNIÈRE ANALYSE', rep.reply || '');
-    }
-
-    async function refreshAutoAgentReport() {
-      if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
-      try {
-        const res = await fetch(apiUrl('/api/agent-report'), { headers: adminHeaders() });
-        const data = await res.json().catch(() => ({}));
-        if (res.ok && data.ok) {
-          state.lastAgentReport = data.lastAgentReport;
-          renderAutoAgentReport();
-          showToast('Résultat actualisé.');
-        }
-      } catch (err) {
-        showToast('Erreur réseau : ' + err.message, true);
-      }
-    }
-
-    function enableTwoSurNotifications() {
-      if (!('Notification' in window)) {
-        return showToast('Notifications navigateur non disponibles sur cet appareil.', true);
-      }
-      Notification.requestPermission().then(perm => {
-        showToast(perm === 'granted' ? 'Alertes activées !' : 'Alertes refusées.', perm !== 'granted');
+    function setAllSections(open){
+      ADMIN_SECTION_IDS.forEach(id=>{
+        const b=document.getElementById(id), btn=document.getElementById('btn_'+id);
+        if(!b) return; b.classList.toggle('collapsed',!open); if(btn) btn.textContent=open?'Plier':'Déplier';
       });
     }
-
-    function switchTwoSurTab(tab) {
-      state.activeTwoSurTab = tab === 'upcoming' ? 'upcoming' : 'played';
-      const btnPlayed = document.getElementById('tabTwoSurPlayed');
-      const btnUpcoming = document.getElementById('tabTwoSurUpcoming');
-      const panelPlayed = document.getElementById('panelTwoSurPlayed');
-      const panelUpcoming = document.getElementById('panelTwoSurUpcoming');
-
-      btnPlayed.classList.toggle('active-green', state.activeTwoSurTab === 'played');
-      btnUpcoming.classList.toggle('active', state.activeTwoSurTab === 'upcoming');
-      panelPlayed.style.display = state.activeTwoSurTab === 'played' ? 'block' : 'none';
-      panelUpcoming.style.display = state.activeTwoSurTab === 'upcoming' ? 'block' : 'none';
+    function renderBallBadges(nums, cls){
+      return `<div class="balls-inline">${normalizeMachineArray(nums).map(n=>`<span class="${cls}">${String(n).padStart(2,'0')}</span>`).join('')}</div>`;
     }
-
-    function toggleBlock(id) {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.style.display = el.style.display === 'none' ? 'block' : 'none';
+    function showSingleAgentResult(label, text, isErr=false){
+      const box=document.getElementById('agentSingleResultBox'); if(!box) return;
+      box.innerHTML=isErr?`<div style="color:var(--red);font-weight:700;">${escapeHtml(text)}</div>`:`<div class="kicker blue">${escapeHtml(label)}</div><div style="margin-top:6px;font-size:15.5px;font-weight:800;line-height:1.6;">${escapeHtml(text||'').replace(/\n/g,'<br>')}</div>`;
     }
+    function renderAutoAgentReport(){
+      const r=state.lastAgentReport;
+      if(!r) return showSingleAgentResult('DERNIÈRE ANALYSE',"Aucune analyse pour l'instant.");
+      if(r.error) return showSingleAgentResult('ERREUR',r.error,true);
+      showSingleAgentResult(r.triggeredBy||'DERNIÈRE ANALYSE',r.reply||'');
+    }
+    async function refreshAutoAgentReport(){
+      if(!state.isAdmin) return showToast('Débloquez le PIN Admin.',true);
+      try{
+        const res=await fetch(apiUrl('/api/agent-report'),{headers:adminHeaders()});
+        const d=await res.json().catch(()=>({}));
+        if(res.ok&&d.ok){ state.lastAgentReport=d.lastAgentReport; renderAutoAgentReport(); showToast('Actualisé.'); }
+      }catch(e){ showToast('Erreur : '+e.message,true); }
+    }
+    function enableTwoSurNotifications(){
+      if(!('Notification' in window)) return showToast('Notifications non disponibles.',true);
+      Notification.requestPermission().then(p=>showToast(p==='granted'?'Alertes activées !':'Alertes refusées.',p!=='granted'));
+    }
+    function switchTwoSurTab(tab){
+      state.activeTwoSurTab=tab==='upcoming'?'upcoming':'played';
+      document.getElementById('tabTwoSurPlayed').classList.toggle('active-green',state.activeTwoSurTab==='played');
+      document.getElementById('tabTwoSurUpcoming').classList.toggle('active',state.activeTwoSurTab==='upcoming');
+      document.getElementById('panelTwoSurPlayed').style.display=state.activeTwoSurTab==='played'?'block':'none';
+      document.getElementById('panelTwoSurUpcoming').style.display=state.activeTwoSurTab==='upcoming'?'block':'none';
+    }
+    function toggleBlock(id){ const el=document.getElementById(id); if(el) el.style.display=el.style.display==='none'?'block':'none'; }
 
-    function renderDrawDatesList(dates) {
-      if (!Array.isArray(dates) || !dates.length) {
-        return '<div class="muted" style="margin-top:6px;">Aucune date enregistrée.</div>';
-      }
-      return dates.map(d => {
-        const hasMac = Array.isArray(d.machine) && d.machine.some(n => Number(n) > 0);
-        return `
-          <div style="margin-top:6px; padding-top:6px; border-top:1px solid var(--border); font-size:12.5px;">
-            <div style="font-weight:800;">${escapeHtml(d.date)} — ${escapeHtml(d.label || 'Tirage')}</div>
-            <div style="color:var(--green-light); font-weight:700;">Gagnants : ${formatNumsDash(d.gagnants)}</div>
-            ${hasMac ? `<div style="color:var(--primary); font-weight:700;">Machine : ${formatNumsDash(d.machine)}</div>` : ''}
-          </div>
-        `;
+    function renderDrawDatesList(dates){
+      if(!Array.isArray(dates)||!dates.length) return '<div class="muted" style="margin-top:6px;">Aucune date.</div>';
+      return dates.map(d=>{
+        const hasMac=Array.isArray(d.machine)&&d.machine.some(n=>Number(n)>0);
+        return `<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--border);font-size:12.5px;"><div style="font-weight:800;">${escapeHtml(d.date)} — ${escapeHtml(d.label||'Tirage')}</div><div style="color:var(--green-light);font-weight:700;">Gagnants : ${formatNumsDash(d.gagnants)}</div>${hasMac?`<div style="color:var(--primary);font-weight:700;">Machines : ${formatNumsDash(d.machine)}</div>`:''}</div>`;
       }).join('');
     }
-
-    function renderTwoSurPlayed(payload) {
-      const box = document.getElementById('twoSurPlayedList');
-      const countEl = document.getElementById('countTwoSurPlayed');
-      const pairs = (payload && Array.isArray(payload.playedPairs)) ? payload.playedPairs : [];
-      if (countEl) countEl.textContent = `(${pairs.length})`;
-      if (!box) return;
-
-      if (!pairs.length) {
-        box.innerHTML = '<div class="muted">Aucun Two sûr sorti 2 fois ou plus dans la base pour le moment.</div>';
-        return;
-      }
-
-      box.innerHTML = pairs.map((item, idx) => `
-        <div class="insight-box" style="margin-top:8px; border-color:var(--green); cursor:pointer;" onclick="toggleBlock('playedDetails_${idx}')">
-          <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-            <strong style="font-size:15px;">Two sûr : ${escapeHtml(item.pair)}</strong>
-            <span style="font-size:12px; font-weight:800; color:var(--green-light);">Sorti ${item.count} fois</span>
-          </div>
-          <div class="muted" style="margin-top:3px;">
-            Dernière sortie : ${escapeHtml(item.lastDate)} (${escapeHtml(item.lastLabel || 'Tirage')}) • toucher pour voir les dates
-          </div>
-          <div id="playedDetails_${idx}" style="display:none; margin-top:8px; padding-top:8px; border-top:1px dashed var(--border);">
-            <div style="font-size:12px; color:var(--green-light); font-weight:700; margin-bottom:4px;">Dates exactes de sortie (${item.dates.length}) :</div>
-            ${renderDrawDatesList(item.dates)}
-          </div>
-        </div>
-      `).join('');
+    function renderTwoSurPlayed(payload){
+      const box=document.getElementById('twoSurPlayedList'), countEl=document.getElementById('countTwoSurPlayed');
+      const pairs=(payload&&Array.isArray(payload.playedPairs))?payload.playedPairs:[];
+      if(countEl) countEl.textContent=`(${pairs.length})`; if(!box) return;
+      if(!pairs.length){ box.innerHTML='<div class="muted">Aucun Two sûr sorti 2 fois ou plus.</div>'; return; }
+      box.innerHTML=pairs.map((it,i)=>`<div class="insight-box" style="margin-top:8px;border-color:var(--green);cursor:pointer;" onclick="toggleBlock('playedDetails_${i}')"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;"><strong style="font-size:15px;">Two sûr : ${escapeHtml(it.pair)}</strong><span style="font-size:12px;font-weight:800;color:var(--green-light);">Sorti ${it.count} fois</span></div><div class="muted" style="margin-top:3px;">Dernière sortie : ${escapeHtml(it.lastDate)} (${escapeHtml(it.lastLabel||'Tirage')}) • toucher pour voir les dates</div><div id="playedDetails_${i}" style="display:none;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);">${renderDrawDatesList(it.dates)}</div></div>`).join('');
     }
-
-    function renderTwoSurPlans(payload) {
-      const box = document.getElementById('twoSurPlansList');
-      const countEl = document.getElementById('countTwoSurUpcoming');
-      const bannerEl = document.getElementById('twoSurAlertBanner');
-      const plans = (payload && Array.isArray(payload.activePlans)) ? payload.activePlans : [];
-      if (countEl) countEl.textContent = `(${plans.length})`;
-      if (!box) return;
-
-      const jourJReadyAlerts = plans.filter(p => p.allTriggersMatched && p.drawsLeft === 0);
-      if (bannerEl) {
-        if (jourJReadyAlerts.length > 0) {
-          bannerEl.style.display = 'block';
-          bannerEl.textContent = `ALERTE JOUR J (avant résultat) : ${jourJReadyAlerts.map(p => p.pair).join(', ')} — tous les pions déclencheurs ont joué !`;
-        } else {
-          bannerEl.style.display = 'none';
-          bannerEl.textContent = '';
-        }
+    function renderTwoSurPlans(payload){
+      const box=document.getElementById('twoSurPlansList'), countEl=document.getElementById('countTwoSurUpcoming'), banner=document.getElementById('twoSurAlertBanner');
+      const plans=(payload&&Array.isArray(payload.activePlans))?payload.activePlans:[];
+      if(countEl) countEl.textContent=`(${plans.length})`; if(!box) return;
+      const alerts=plans.filter(p=>p.allTriggersMatched&&p.drawsLeft===0);
+      if(banner){
+        if(alerts.length){ banner.style.display='block'; banner.textContent=`ALERTE JOUR J (avant résultat) : ${alerts.map(p=>p.pair).join(', ')} — tous les pions déclencheurs ont joué !`; }
+        else{ banner.style.display='none'; banner.textContent=''; }
       }
-
-      if (jourJReadyAlerts.length > 0 && 'Notification' in window && Notification.permission === 'granted') {
-        try {
-          new Notification(`${currentMeta().title} : Alerte Two sûr JOUR J`, {
-            body: `À jouer aujourd'hui : ${jourJReadyAlerts.slice(0, 4).map(p => p.pair).join(', ')}`
-          });
-        } catch (_) {}
-      }
-
-      if (!plans.length) {
-        box.innerHTML = '<div class="muted">Aucun plan Two sûr en cours pour le moment.</div>';
-        return;
-      }
-
-      box.innerHTML = plans.map((p, idx) => {
-        let badge = '';
-        let color = 'var(--primary)';
-        if (p.allTriggersMatched && p.drawsLeft === 0) {
-          badge = 'ALERTE JOUR J — À JOUER';
-          color = 'var(--green-light)';
-        } else if (p.drawsLeft === 0) {
-          badge = 'JOUR J';
-          color = 'var(--green-light)';
-        } else if (p.drawsLeft === 1) {
-          badge = 'VEILLE / J-1';
-          color = 'var(--primary)';
-        } else {
-          badge = `Dans ${p.drawsLeft} tirages`;
-          color = 'var(--muted)';
-        }
-
-        const triggersHtml = Array.isArray(p.triggersStatus) && p.triggersStatus.length
-          ? p.triggersStatus.map(t => {
-              const srcClass = t.source === 'Machine' ? 'machine' : 'gagnant';
-              const stateText = t.status === 'joue'
-                ? `<span style="color:var(--green-light); font-weight:800;">✓ Joué</span> (${escapeHtml(t.drawDate)} • ${escapeHtml(t.drawLabel || '')})`
-                : `<span style="color:var(--primary); font-weight:700;">○ En attente</span>`;
-              return `
-                <div style="margin-top:5px; font-size:12.5px;">
-                  <strong>J-${t.lag} : ${String(t.num).padStart(2, '0')}</strong>
-                  <span class="src-tag ${srcClass}">${escapeHtml(t.source)}</span>
-                  <span class="muted">(${t.count}/${t.total})</span> — ${stateText}
-                </div>
-              `;
-            }).join('')
-          : '<div class="muted" style="margin-top:5px;">Aucun pion déclencheur enregistré.</div>';
-
-        return `
-          <div class="insight-box" style="margin-top:8px; border-color:${color}; cursor:pointer;" onclick="toggleBlock('planDetails_${idx}')">
-            <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-              <strong style="font-size:15px;">Two sûr : ${escapeHtml(p.pair)}</strong>
-              <span style="font-size:11.5px; font-weight:800; color:${color};">${badge}</span>
-            </div>
-            <div class="muted" style="margin-top:4px;">
-              Sorti ${p.pairOccurrences} fois • Pions joués : ${p.matchedCount}/${p.totalTriggers} (${p.ratePercent} %) • toucher pour voir le détail
-            </div>
-            <div id="planDetails_${idx}" style="display:none; margin-top:8px; padding-top:8px; border-top:1px dashed var(--border);">
-              <div style="font-size:12px; color:var(--primary); font-weight:800;">Pions déclencheurs en ordre (J-10 → J-1) :</div>
-              ${triggersHtml}
-              <div style="font-size:12px; color:var(--green-light); font-weight:800; margin-top:10px;">Dates où ${escapeHtml(p.pair)} est déjà sorti :</div>
-              ${renderDrawDatesList(p.dates)}
-            </div>
-          </div>
-        `;
+      if(!plans.length){ box.innerHTML='<div class="muted">Aucun plan en cours.</div>'; return; }
+      box.innerHTML=plans.map((p,i)=>{
+        let badge=`Dans ${p.drawsLeft} tirages`, color='var(--muted)';
+        if(p.allTriggersMatched&&p.drawsLeft===0){ badge='ALERTE JOUR J — À JOUER'; color='var(--green-light)'; }
+        else if(p.drawsLeft===0){ badge='JOUR J'; color='var(--green-light)'; }
+        else if(p.drawsLeft===1){ badge='VEILLE / J-1'; color='var(--primary)'; }
+        const tr=Array.isArray(p.triggersStatus)&&p.triggersStatus.length?p.triggersStatus.map(t=>`<div style="margin-top:5px;font-size:12.5px;"><strong>J-${t.lag} : ${String(t.num).padStart(2,'0')}</strong> <span class="src-tag ${t.source==='Machine'?'machine':'gagnant'}">${escapeHtml(t.source)}</span> <span class="muted">(${t.count}/${t.total})</span> — ${t.status==='joue'?`<span style="color:var(--green-light);font-weight:800;">✓ Joué</span> (${escapeHtml(t.drawDate)} • ${escapeHtml(t.drawLabel||'')})`:`<span style="color:var(--primary);font-weight:700;">○ En attente</span>`}</div>`).join(''):'<div class="muted">Aucun pion.</div>';
+        return `<div class="insight-box" style="margin-top:8px;border-color:${color};cursor:pointer;" onclick="toggleBlock('planDetails_${i}')"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;"><strong style="font-size:15px;">Two sûr : ${escapeHtml(p.pair)}</strong><span style="font-size:11.5px;font-weight:800;color:${color};">${badge}</span></div><div class="muted" style="margin-top:4px;">Sorti ${p.pairOccurrences} fois • Pions joués : ${p.matchedCount}/${p.totalTriggers} (${p.ratePercent} %) • toucher pour le détail</div><div id="planDetails_${i}" style="display:none;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);"><div style="font-size:12px;color:var(--primary);font-weight:800;">Pions déclencheurs (J-10 → J-1) :</div>${tr}<div style="font-size:12px;color:var(--green-light);font-weight:800;margin-top:10px;">Dates déjà sorties :</div>${renderDrawDatesList(p.dates)}</div></div>`;
       }).join('');
     }
-
-    async function refreshTwoSurPlans(force = false) {
-      if (!state.isAdmin) return;
-      try {
-        const url = apiUrl(force ? '/api/two-sur-patterns/refresh' : '/api/two-sur-patterns');
-        const res = await fetch(url, {
-          method: force ? 'POST' : 'GET',
-          headers: adminHeaders(),
-          body: force ? JSON.stringify({ game: state.activeGame }) : undefined
-        });
-        const data = await res.json().catch(() => ({}));
-        if (res.ok && data.ok) {
-          state.twoSurData = data;
-          renderTwoSurPlayed(data);
-          renderTwoSurPlans(data);
-          if (force) showToast('Two sûr déjà joués et plans à venir mis à jour.');
-        }
-      } catch (_) {}
+    async function refreshTwoSurPlans(force=false){
+      if(!state.isAdmin) return;
+      try{
+        const res=await fetch(apiUrl(force?'/api/two-sur-patterns/refresh':'/api/two-sur-patterns'),{method:force?'POST':'GET',headers:adminHeaders(),body:force?JSON.stringify({game:state.activeGame}):undefined});
+        const d=await res.json().catch(()=>({}));
+        if(res.ok&&d.ok){ state.twoSurData=d; renderTwoSurPlayed(d); renderTwoSurPlans(d); if(force) showToast('Plans mis à jour.'); }
+      }catch(_){}
+    }
+    function exportDrawsJson(){
+      const draws=getLatestFirstDraws(state.draws);
+      if(!draws.length) return showToast('Aucun tirage.',true);
+      const blob=new Blob([JSON.stringify({game:state.activeGame,exportedAt:new Date().toISOString(),draws},null,2)],{type:'application/json'});
+      const url=URL.createObjectURL(blob), a=document.createElement('a');
+      a.href=url; a.download=`lotopro_${state.activeGame}_sauvegarde_${new Date().toISOString().slice(0,10)}.json`;
+      document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+      showToast(`${draws.length} tirage(s) exporté(s) !`);
+    }
+    async function copyDrawsAsText(){
+      const draws=getLatestFirstDraws(state.draws);
+      if(!draws.length) return showToast('Aucun tirage.',true);
+      const txt=draws.map(d=>`${d.date} — ${d.label}\nGagnants : ${formatNumsDash(d.gagnants)}\nMachines : ${formatNumsDash(d.machine)}`).join('\n\n');
+      try{ await navigator.clipboard.writeText(txt); showToast(`${draws.length} tirage(s) copié(s) !`); }
+      catch(_){ document.getElementById('pasteRawText').value=txt; switchUpdateTab('paste'); showToast('Texte placé dans Copier-Coller.'); }
+    }
+    async function importDrawsJson(e){
+      if(!state.isAdmin) return showToast('Débloquez le PIN Admin.',true);
+      const file=e.target.files&&e.target.files[0], st=document.getElementById('backupStatus'); if(!file) return;
+      try{
+        const raw=JSON.parse(await file.text());
+        const list=Array.isArray(raw)?raw:(Array.isArray(raw.draws)?raw.draws:[]);
+        if(!list.length){ st.textContent='Fichier vide.'; return; }
+        const res=await fetch(apiUrl('/api/draws'),{method:'POST',headers:adminHeaders(),body:JSON.stringify({game:state.activeGame,draws:list})});
+        const d=await res.json().catch(()=>({}));
+        if(!res.ok||!d.ok){ st.textContent=d.error||'Erreur.'; return; }
+        st.textContent=`Terminé : ${d.addedCount} ajouté(s), ${d.duplicatesSkipped} doublon(s).`;
+        await loadAllData(); showToast('Sauvegarde restaurée !');
+      }catch(err){ st.textContent='Erreur : '+err.message; } finally { e.target.value=''; }
     }
 
-    function exportDrawsJson() {
-      const draws = getChronologicalDraws(state.draws);
-      if (!draws.length) return showToast('Aucun tirage à exporter.', true);
-      const blob = new Blob([JSON.stringify({ game: state.activeGame, exportedAt: new Date().toISOString(), draws }, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `lotopro_${state.activeGame}_sauvegarde_${new Date().toISOString().slice(0, 10)}.json`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-      showToast(`${draws.length} tirage(s) ${state.activeGame.toUpperCase()} exporté(s) !`);
+    function normalizeMachineArray(m){
+      if(!Array.isArray(m)||m.length<5) return [...EMPTY_MACHINE];
+      return m.slice(0,5).map(n=>{ const v=Number(n); return Number.isFinite(v)&&v>=0&&v<=90?v:0; });
     }
-
-    async function copyDrawsAsText() {
-      const draws = getLatestFirstDraws(state.draws);
-      if (!draws.length) return showToast('Aucun tirage à copier.', true);
-      const text = draws.map(d => {
-        const gag = (d.gagnants || []).map(n => String(n).padStart(2, '0')).join(' - ');
-        const mac = normalizeMachineArray(d.machine).map(n => String(n).padStart(2, '0')).join(' - ');
-        return `${d.date} — ${d.label}\nGagnants : ${gag}\nMachines : ${mac}`;
-      }).join('\n\n');
-      try {
-        await navigator.clipboard.writeText(text);
-        showToast(`${draws.length} tirage(s) copié(s) en texte !`);
-      } catch (_) {
-        document.getElementById('pasteRawText').value = text;
-        switchUpdateTab('paste');
-        showToast('Texte placé dans Option Copier-Coller.');
-      }
+    function normalizeDrawRecord(d,fb=''){
+      return { id:d.id||d._id||fb||('draw_'+Date.now()+'_'+Math.random().toString(36).slice(2,7)), date:String(d.date||'').trim(), slot:Number(d.slot||0), label:String(d.label||'').trim(), gagnants:(d.gagnants||[]).slice(0,5).map(Number), machine:normalizeMachineArray(d.machine) };
     }
-
-    async function importDrawsJson(event) {
-      if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
-      const file = event.target.files && event.target.files[0];
-      const st = document.getElementById('backupStatus');
-      if (!file) return;
-      try {
-        const raw = JSON.parse(await file.text());
-        const list = Array.isArray(raw) ? raw : (Array.isArray(raw.draws) ? raw.draws : []);
-        if (!list.length) { st.textContent = 'Fichier invalide ou vide.'; return; }
-        st.textContent = `Importation de ${list.length} tirage(s) dans ${state.activeGame.toUpperCase()}...`;
-        const res = await fetch(apiUrl('/api/draws'), {
-          method: 'POST',
-          headers: adminHeaders(),
-          body: JSON.stringify({ game: state.activeGame, draws: list })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.ok) { st.textContent = data.error || 'Erreur lors de la restauration.'; return; }
-        st.textContent = `Restauration terminée : ${data.addedCount} ajouté(s), ${data.duplicatesSkipped} doublon(s) ignoré(s).`;
-        await loadAllData();
-        showToast('Sauvegarde restaurée !');
-      } catch (err) {
-        st.textContent = 'Erreur de lecture du fichier : ' + err.message;
-      } finally {
-        event.target.value = '';
-      }
-    }
-
-    function normalizeMachineArray(m) {
-      if (!Array.isArray(m) || m.length < 5) return [...EMPTY_MACHINE];
-      return m.slice(0, 5).map(n => {
-        const val = Number(n);
-        return Number.isFinite(val) && val >= 0 && val <= 90 ? val : 0;
-      });
-    }
-
-    function normalizeDrawRecord(d, fallbackId = '') {
-      return {
-        id: d.id || d._id || fallbackId || ('draw_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)),
-        date: String(d.date || '').trim(),
-        slot: Number(d.slot || 0),
-        label: String(d.label || '').trim(),
-        gagnants: (d.gagnants || []).slice(0, 5).map(Number),
-        machine: normalizeMachineArray(d.machine)
-      };
-    }
-
-    function drawLogicalKey(d) {
-      const dt = String(d.date || '').trim();
-      const lbl = String(d.label || '').trim().toLowerCase();
-      const gag = (d.gagnants || []).slice(0, 5).map(Number).join('-');
-      return `${dt}__${lbl}__${gag}`;
-    }
-
-    function normalizeDrawKey(d) {
-      return drawLogicalKey(d);
-    }
-
-    function dedupePreserveOrder(list) {
-      const map = new Map();
-      for (const raw of (list || [])) {
-        const norm = normalizeDrawRecord(raw);
-        if (!norm.date || norm.gagnants.length !== 5) continue;
-        const key = drawLogicalKey(norm);
-        const existing = map.get(key);
-        if (!existing) {
-          map.set(key, norm);
-        } else {
-          const existingHasMachine = (existing.machine || []).some(n => Number(n) > 0);
-          const normHasMachine = (norm.machine || []).some(n => Number(n) > 0);
-          if (!existingHasMachine && normHasMachine) {
-            map.set(key, { ...norm, id: existing.id });
-          }
-        }
+    const drawLogicalKey = d => `${String(d.date||'').trim()}__${String(d.label||'').trim().toLowerCase()}__${(d.gagnants||[]).slice(0,5).map(Number).join('-')}`;
+    const normalizeDrawKey = drawLogicalKey;
+    function dedupePreserveOrder(list){
+      const map=new Map();
+      for(const raw of (list||[])){
+        const norm=normalizeDrawRecord(raw);
+        if(!norm.date||norm.gagnants.length!==5) continue;
+        const k=drawLogicalKey(norm), ex=map.get(k);
+        if(!ex) map.set(k,norm);
+        else if(!(ex.machine||[]).some(n=>n>0)&&(norm.machine||[]).some(n=>n>0)) map.set(k,{...norm,id:ex.id});
       }
       return Array.from(map.values());
     }
-
-    function getChronologicalDraws(list) {
-      const unique = dedupePreserveOrder(list);
-      const withPos = unique.map((d, idx) => ({ d, idx }));
-      withPos.sort((a, b) => {
-        if (a.d.date !== b.d.date) return String(a.d.date).localeCompare(String(b.d.date));
-        const sa = Number(a.d.slot || 0);
-        const sb = Number(b.d.slot || 0);
-        if (sa > 0 && sb > 0 && sa !== sb) return sa - sb;
-        return a.idx - b.idx;
-      });
-      return withPos.map(x => x.d);
+    function getChronologicalDraws(list){
+      return dedupePreserveOrder(list).map((d,idx)=>({d,idx})).sort((a,b)=>{
+        if(a.d.date!==b.d.date) return String(a.d.date).localeCompare(String(b.d.date));
+        const sa=Number(a.d.slot||0), sb=Number(b.d.slot||0);
+        return (sa>0&&sb>0&&sa!==sb)?sa-sb:a.idx-b.idx;
+      }).map(x=>x.d);
     }
-
-    function getLatestFirstDraws(list) {
-      const chron = getChronologicalDraws(list);
-      const byDate = new Map();
-      for (const d of chron) {
-        if (!byDate.has(d.date)) byDate.set(d.date, []);
-        byDate.get(d.date).push(d);
-      }
-      const sortedDatesDesc = Array.from(byDate.keys()).sort((a, b) => String(b).localeCompare(String(a)));
-      const out = [];
-      for (const dt of sortedDatesDesc) {
-        const dayDrawsDesc = [...byDate.get(dt)].reverse();
-        out.push(...dayDrawsDesc);
-      }
+    function getLatestFirstDraws(list){
+      const chron=getChronologicalDraws(list), byDate=new Map();
+      for(const d of chron){ if(!byDate.has(d.date)) byDate.set(d.date,[]); byDate.get(d.date).push(d); }
+      const out=[];
+      for(const dt of Array.from(byDate.keys()).sort((a,b)=>String(b).localeCompare(String(a)))) out.push(...[...byDate.get(dt)].reverse());
       return out;
     }
-
-    function formatNumsDash(nums) {
-      return normalizeMachineArray(nums).map(n => String(n).padStart(2, '0')).join(' - ');
-    }
-
-    function formatFrenchDayHeading(isoDate) {
-      const parts = String(isoDate || '').split('-').map(Number);
-      if (parts.length === 3 && !parts.some(isNaN)) {
-        const dt = new Date(parts[0], parts[1] - 1, parts[2]);
-        const days = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
-        return `${days[dt.getDay()] || ''} ${String(parts[2]).padStart(2, '0')}/${String(parts[1]).padStart(2, '0')} (${isoDate})`;
+    const formatNumsDash = nums => normalizeMachineArray(nums).map(n=>String(n).padStart(2,'0')).join(' - ');
+    function formatFrenchDayHeading(iso){
+      const p=String(iso||'').split('-').map(Number);
+      if(p.length===3&&!p.some(isNaN)){
+        const dt=new Date(p[0],p[1]-1,p[2]), days=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
+        return `${days[dt.getDay()]||''} ${String(p[2]).padStart(2,'0')}/${String(p[1]).padStart(2,'0')} (${iso})`;
       }
-      return isoDate;
+      return iso;
     }
-
-    function parseNums(str) {
-      return (String(str || '').match(/\b(0?[1-9]|[1-8][0-9]|90)\b/g) || []).map(Number);
+    const parseNums = s => (String(s||'').match(/\b(0?[1-9]|[1-8][0-9]|90)\b/g)||[]).map(Number);
+    function parseMachineFive(s){
+      const raw=(String(s||'').match(/\b(0?\d|[1-8][0-9]|90)\b/g)||[]).map(Number).filter(n=>n>=0&&n<=90);
+      return raw.length>=5?raw.slice(0,5):[...EMPTY_MACHINE];
     }
-
-    function parseMachineFive(str) {
-      const raw = (String(str || '').match(/\b(0?\d|[1-8][0-9]|90)\b/g) || []).map(Number).filter(n => n >= 0 && n <= 90);
-      return raw.length >= 5 ? raw.slice(0, 5) : [...EMPTY_MACHINE];
+    function isValidDateParts(y,m,d){
+      const Y=Number(y),M=Number(m),D=Number(d);
+      if(Y<2000||Y>2100||M<1||M>12||D<1||D>31) return false;
+      const dt=new Date(Date.UTC(Y,M-1,D));
+      return dt.getUTCFullYear()===Y&&(dt.getUTCMonth()+1)===M&&dt.getUTCDate()===D;
     }
-
-    function isValidDateParts(y, m, d) {
-      const year = Number(y), month = Number(m), day = Number(d);
-      if (year < 2000 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return false;
-      const dt = new Date(Date.UTC(year, month - 1, day));
-      return dt.getUTCFullYear() === year && (dt.getUTCMonth() + 1) === month && dt.getUTCDate() === day;
+    function resolveYearForMonthDay(m,fb){
+      const b=/^\d{4}-\d{2}-\d{2}$/.test(String(fb||''))?String(fb):new Date().toISOString().slice(0,10);
+      const y=Number(b.slice(0,4))||new Date().getFullYear(), bm=Number(b.slice(5,7))||(new Date().getMonth()+1);
+      return String(bm===1&&m===12?y-1:y);
     }
-
-    function resolveYearForMonthDay(monthNum, fallbackDate) {
-      const base = /^\d{4}-\d{2}-\d{2}$/.test(String(fallbackDate || '')) ? String(fallbackDate) : new Date().toISOString().slice(0, 10);
-      const baseYear = Number(base.slice(0, 4)) || new Date().getFullYear();
-      const baseMonth = Number(base.slice(5, 7)) || (new Date().getMonth() + 1);
-      if (baseMonth === 1 && monthNum === 12) return String(baseYear - 1);
-      return String(baseYear);
-    }
-
-    function sanitizeDateOcr(str) {
-      return String(str || '').replace(/[oO]/g, '0').replace(/[lIi|]/g, '1').replace(/[sS]/g, '5').replace(/[zZ]/g, '2');
-    }
-
-    function extractDateFromText(text, fallbackDate) {
-      const raw = String(text || '').replace(/\*/g, '').trim();
-      const cleaned = sanitizeDateOcr(raw);
-      const base = /^\d{4}-\d{2}-\d{2}$/.test(String(fallbackDate || '')) ? String(fallbackDate) : new Date().toISOString().slice(0, 10);
-      const lines = cleaned.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      const searchZones = [lines.slice(0, 16).join('\n'), cleaned, raw];
-
-      for (const zone of searchZones) {
-        const isoMatch = zone.match(/\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b/);
-        if (isoMatch && isValidDateParts(isoMatch[1], isoMatch[2], isoMatch[3])) {
-          return `${isoMatch[1]}-${String(isoMatch[2]).padStart(2, '0')}-${String(isoMatch[3]).padStart(2, '0')}`;
-        }
-        const dmyFull = zone.match(/\b(\d{1,2})\s*[/-]\s*(\d{1,2})\s*[/-]\s*(20\d{2})\b/);
-        if (dmyFull && isValidDateParts(dmyFull[3], dmyFull[2], dmyFull[1])) {
-          return `${dmyFull[3]}-${String(dmyFull[2]).padStart(2, '0')}-${String(dmyFull[1]).padStart(2, '0')}`;
-        }
-        const frMonthMatch = zone.toLowerCase().match(/(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)?\s*(\d{1,2})\s+(janvier|fevrier|février|mars|avril|mai|juin|juillet|aout|août|septembre|octobre|novembre|decembre|décembre)(?:\s+(20\d{2}))?/);
-        if (frMonthMatch) {
-          const day = Number(frMonthMatch[1]);
-          const monthStr = MONTHS_FR[frMonthMatch[2]];
-          const year = frMonthMatch[3] || resolveYearForMonthDay(Number(monthStr), base);
-          if (monthStr && isValidDateParts(year, monthStr, day)) return `${year}-${monthStr}-${String(day).padStart(2, '0')}`;
-        }
-        const dayMonthMatch = zone.match(/(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)?\s*(\d{1,2})\s*[/-]\s*(\d{1,2})(?!\s*[/-]\s*20\d{2})/i);
-        if (dayMonthMatch) {
-          const day = Number(dayMonthMatch[1]), month = Number(dayMonthMatch[2]);
-          const year = resolveYearForMonthDay(month, base);
-          if (isValidDateParts(year, month, day)) return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-        }
+    const sanitizeDateOcr = s => String(s||'').replace(/[oO]/g,'0').replace(/[lIi|]/g,'1').replace(/[sS]/g,'5').replace(/[zZ]/g,'2');
+    function extractDateFromText(text,fb){
+      const raw=String(text||'').replace(/\*/g,'').trim(), cleaned=sanitizeDateOcr(raw);
+      const base=/^\d{4}-\d{2}-\d{2}$/.test(String(fb||''))?String(fb):new Date().toISOString().slice(0,10);
+      for(const z of [cleaned,raw]){
+        const iso=z.match(/\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b/);
+        if(iso&&isValidDateParts(iso[1],iso[2],iso[3])) return `${iso[1]}-${String(iso[2]).padStart(2,'0')}-${String(iso[3]).padStart(2,'0')}`;
+        const dmy=z.match(/\b(\d{1,2})\s*[/-]\s*(\d{1,2})\s*[/-]\s*(20\d{2})\b/);
+        if(dmy&&isValidDateParts(dmy[3],dmy[2],dmy[1])) return `${dmy[3]}-${String(dmy[2]).padStart(2,'0')}-${String(dmy[1]).padStart(2,'0')}`;
+        const fm=z.toLowerCase().match(/(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)?\s*(\d{1,2})\s+(janvier|fevrier|février|mars|avril|mai|juin|juillet|aout|août|septembre|octobre|novembre|decembre|décembre)(?:\s+(20\d{2}))?/);
+        if(fm){ const ms=MONTHS_FR[fm[2]], yr=fm[3]||resolveYearForMonthDay(Number(ms),base); if(ms&&isValidDateParts(yr,ms,fm[1])) return `${yr}-${ms}-${String(fm[1]).padStart(2,'0')}`; }
+        const dm=z.match(/(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)?\s*(\d{1,2})\s*[/-]\s*(\d{1,2})(?!\s*[/-]\s*20\d{2})/i);
+        if(dm){ const yr=resolveYearForMonthDay(Number(dm[2]),base); if(isValidDateParts(yr,dm[2],dm[1])) return `${yr}-${String(dm[2]).padStart(2,'0')}-${String(dm[1]).padStart(2,'0')}`; }
       }
       return null;
     }
-
-    function extractGameLabelFromLine(line, lineDate) {
-      const cleaned = String(line || '').replace(/\*/g, '').trim();
-      if (!cleaned) return '';
-      const lower = cleaned.toLowerCase();
-      if (lower.includes('gagnant') || lower.includes('machine')) return '';
-      const dashSplit = cleaned.match(/^.+?(?:—|–|\s-\s|\|)\s*(.+)$/);
-      if (dashSplit && dashSplit[1] && dashSplit[1].trim().length >= 2) {
-        return dashSplit[1].trim().slice(0, 45);
-      }
-      if (!lineDate) {
-        const nums = parseNums(cleaned);
-        if (nums.length < 5 && !/^\d+$/.test(cleaned) && !/^(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+\d{1,2}\/\d{1,2}\s*$/i.test(cleaned)) {
-          return cleaned.slice(0, 45);
-        }
-      }
+    function extractGameLabelFromLine(line,lineDate){
+      const c=String(line||'').replace(/\*/g,'').trim();
+      if(!c) return '';
+      const lw=c.toLowerCase();
+      if(lw.includes('gagnant')||lw.includes('machine')) return '';
+      const ds=c.match(/^.+?(?:—|–|\s-\s|\|)\s*(.+)$/);
+      if(ds&&ds[1]&&ds[1].trim().length>=2) return ds[1].trim().slice(0,45);
+      if(!lineDate&&parseNums(c).length<5&&!/^\d+$/.test(c)&&!/^(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+\d{1,2}\/\d{1,2}\s*$/i.test(c)) return c.slice(0,45);
       return '';
     }
-
-    function getLinesBottomToTop(ocrData) {
-      const rawLines = Array.isArray(ocrData && ocrData.lines) ? ocrData.lines : [];
-      if (rawLines.length > 0) {
-        return [...rawLines]
-          .sort((a, b) => ((b.bbox && typeof b.bbox.y0 === 'number') ? b.bbox.y0 : 0) - ((a.bbox && typeof a.bbox.y0 === 'number') ? a.bbox.y0 : 0))
-          .map(l => String(l.text || '').trim())
-          .filter(Boolean);
+    function getLinesBottomToTop(ocrData){
+      const rl=Array.isArray(ocrData&&ocrData.lines)?ocrData.lines:[];
+      if(rl.length) return [...rl].sort((a,b)=>((b.bbox&&b.bbox.y0)||0)-((a.bbox&&a.bbox.y0)||0)).map(l=>String(l.text||'').trim()).filter(Boolean);
+      return String((ocrData&&ocrData.text)||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean).reverse();
+    }
+    function buildDrawEntriesFromLines(linesList,detectedDate){
+      const entries=[]; let cur=null, activeDate=detectedDate;
+      const fin=()=>{ if(cur&&Array.isArray(cur.gagnants)&&cur.gagnants.length===5) entries.push({date:cur.date||activeDate,label:cur.label||'Tirage',gagnants:cur.gagnants.slice(0,5),machine:normalizeMachineArray(cur.machine)}); cur=null; };
+      for(const raw of linesList){
+        const line=String(raw||'').replace(/\*/g,'').trim(); if(!line) continue;
+        const lw=line.toLowerCase(), ld=extractDateFromText(line,activeDate), lbl=extractGameLabelFromLine(line,ld);
+        if(ld&&!lw.includes('gagnant')&&!lw.includes('machine')){ fin(); activeDate=ld; cur={date:activeDate,machine:[...EMPTY_MACHINE],gagnants:null,label:lbl||''}; continue; }
+        if(lbl){ if(cur&&cur.gagnants&&cur.gagnants.length===5) fin(); if(!cur) cur={date:activeDate,machine:[...EMPTY_MACHINE],gagnants:null,label:lbl}; else if(!cur.label) cur.label=lbl; continue; }
+        if(lw.includes('machine')){ const mn=parseMachineFive(line); if(mn.every(n=>n===0)) continue; if(cur&&cur.gagnants&&(!cur.machine||cur.machine.every(n=>n===0))) cur.machine=mn; else{ fin(); cur={date:activeDate,machine:mn,gagnants:null,label:''}; } continue; }
+        if(lw.includes('gagnant')){ const gn=parseNums(line); if(gn.length<5) continue; if(cur&&cur.gagnants&&cur.gagnants.length===5){ fin(); cur={date:activeDate,machine:[...EMPTY_MACHINE],gagnants:gn.slice(0,5),label:''}; } else { if(!cur) cur={date:activeDate,machine:[...EMPTY_MACHINE],gagnants:null,label:''}; cur.gagnants=gn.slice(0,5); if(!cur.date) cur.date=activeDate; } continue; }
+        const bn=parseNums(line);
+        if(bn.length>=5){ if(cur&&cur.gagnants&&cur.gagnants.length===5) fin(); if(!cur) cur={date:activeDate,machine:[...EMPTY_MACHINE],gagnants:null,label:''}; cur.gagnants=bn.slice(0,5); if(!cur.date) cur.date=activeDate; if(bn.length>=10) cur.machine=bn.slice(5,10); const lp=line.replace(/[\d\s–-]+/g,'').trim(); if(lp&&!cur.label) cur.label=lp.slice(0,45); }
       }
-      return String((ocrData && ocrData.text) || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean).reverse();
+      fin(); return entries;
     }
+    const parseOcrLinesBottomUp = (o,d) => buildDrawEntriesFromLines(getLinesBottomToTop(o),d);
+    const adminHeaders = () => { const h={'Content-Type':'application/json','x-game':state.activeGame}; if(state.pin) h['x-admin-pin']=state.pin; return h; };
 
-    function buildDrawEntriesFromLines(linesList, detectedDate) {
-      const entries = [];
-      let current = null;
-      let activeDate = detectedDate;
-
-      function finalizeCurrent() {
-        if (current && Array.isArray(current.gagnants) && current.gagnants.length === 5) {
-          entries.push({
-            date: current.date || activeDate,
-            label: current.label || 'Tirage',
-            gagnants: current.gagnants.slice(0, 5),
-            machine: normalizeMachineArray(current.machine)
-          });
-        }
-        current = null;
-      }
-
-      for (const rawLine of linesList) {
-        const line = String(rawLine || '').replace(/\*/g, '').trim();
-        if (!line) continue;
-
-        const lower = line.toLowerCase();
-        const lineDate = extractDateFromText(line, activeDate);
-        const extractedLabel = extractGameLabelFromLine(line, lineDate);
-
-        // Dès qu'une nouvelle date apparaît (ex: **19/12/2026 — ...** ou **04/12/2026**),
-        // on finalise le tirage précédent (ou on ignore le bloc vide) et on repart sur cette date.
-        if (lineDate && !lower.includes('gagnant') && !lower.includes('machine')) {
-          finalizeCurrent();
-          activeDate = lineDate;
-          current = { date: activeDate, machine: [...EMPTY_MACHINE], gagnants: null, label: extractedLabel || '' };
-          continue;
-        }
-
-        if (extractedLabel) {
-          if (current && current.gagnants && current.gagnants.length === 5) finalizeCurrent();
-          if (!current) current = { date: activeDate, machine: [...EMPTY_MACHINE], gagnants: null, label: extractedLabel };
-          else if (!current.label) current.label = extractedLabel;
-          continue;
-        }
-
-        if (lower.includes('machine')) {
-          const machNums = parseMachineFive(line);
-          // Ignorer proprement "Machines : —" sans casser le bloc
-          if (machNums.every(n => n === 0)) continue;
-          if (current && current.gagnants && (!current.machine || current.machine.every(n => n === 0))) {
-            current.machine = machNums;
-          } else {
-            finalizeCurrent();
-            current = { date: activeDate, machine: machNums, gagnants: null, label: '' };
-          }
-          continue;
-        }
-
-        if (lower.includes('gagnant')) {
-          const nums = parseNums(line);
-          // Ignorer proprement "Gagnants : —" (jour sans tirage)
-          if (nums.length < 5) continue;
-          if (current && current.gagnants && current.gagnants.length === 5) {
-            finalizeCurrent();
-            current = { date: activeDate, machine: [...EMPTY_MACHINE], gagnants: nums.slice(0, 5), label: '' };
-          } else {
-            if (!current) current = { date: activeDate, machine: [...EMPTY_MACHINE], gagnants: null, label: '' };
-            current.gagnants = nums.slice(0, 5);
-            if (!current.date) current.date = activeDate;
-          }
-          continue;
-        }
-
-        const bareNums = parseNums(line);
-        if (bareNums.length >= 5) {
-          if (current && current.gagnants && current.gagnants.length === 5) finalizeCurrent();
-          if (!current) current = { date: activeDate, machine: [...EMPTY_MACHINE], gagnants: null, label: '' };
-          current.gagnants = bareNums.slice(0, 5);
-          if (!current.date) current.date = activeDate;
-          if (bareNums.length >= 10) current.machine = bareNums.slice(5, 10);
-          const labelPart = line.replace(/[\d\s–-]+/g, '').trim();
-          if (labelPart && !current.label) current.label = labelPart.slice(0, 45);
-        }
-      }
-
-      finalizeCurrent();
-      return entries;
+    function switchUpdateTab(m){
+      document.getElementById('tabUpdatePaste').classList.toggle('active',m==='paste');
+      document.getElementById('tabUpdateImage').classList.toggle('active',m==='image');
+      document.getElementById('tabUpdateManual').classList.toggle('active',m==='manual');
+      document.getElementById('panelUpdatePaste').style.display=m==='paste'?'block':'none';
+      document.getElementById('panelUpdateImage').style.display=m==='image'?'block':'none';
+      document.getElementById('panelUpdateManual').style.display=m==='manual'?'block':'none';
     }
-
-    function parseOcrLinesBottomUp(ocrData, detectedDate) {
-      return buildDrawEntriesFromLines(getLinesBottomToTop(ocrData), detectedDate);
-    }
-
-    function adminHeaders() {
-      const h = {
-        'Content-Type': 'application/json',
-        'x-game': state.activeGame
-      };
-      if (state.pin) h['x-admin-pin'] = state.pin;
-      return h;
-    }
-
-    function switchUpdateTab(mode) {
-      document.getElementById('tabUpdatePaste').classList.toggle('active', mode === 'paste');
-      document.getElementById('tabUpdateImage').classList.toggle('active', mode === 'image');
-      document.getElementById('tabUpdateManual').classList.toggle('active', mode === 'manual');
-      document.getElementById('panelUpdatePaste').style.display = mode === 'paste' ? 'block' : 'none';
-      document.getElementById('panelUpdateImage').style.display = mode === 'image' ? 'block' : 'none';
-      document.getElementById('panelUpdateManual').style.display = mode === 'manual' ? 'block' : 'none';
-    }
-
-    function getDraftPreviewContainer() {
-      return document.getElementById(state.activeDraftTarget === 'image' ? 'updateImgPreview' : 'pastePreview');
-    }
-
-    function openVisitorView() {
-      document.getElementById('btnModeVisitor').classList.add('active');
-      document.getElementById('btnModeAdmin').classList.remove('active');
-      document.getElementById('viewVisitor').classList.add('active');
-      document.getElementById('viewAdmin').classList.remove('active');
+    const getDraftPreviewContainer = () => document.getElementById(state.activeDraftTarget==='image'?'updateImgPreview':'pastePreview');
+    function openVisitorView(){
+      document.getElementById('btnModeVisitor').classList.add('active'); document.getElementById('btnModeAdmin').classList.remove('active');
+      document.getElementById('viewVisitor').classList.add('active'); document.getElementById('viewAdmin').classList.remove('active');
       renderVisitorView();
     }
-
-    function openAdminView() {
-      document.getElementById('btnModeAdmin').classList.add('active');
-      document.getElementById('btnModeVisitor').classList.remove('active');
-      document.getElementById('viewAdmin').classList.add('active');
-      document.getElementById('viewVisitor').classList.remove('active');
-      syncAdminGateUI();
-      runAutoPatternEngine();
-      runNumberFollowerSearch();
-      renderAutoAgentReport();
-      refreshTwoSurPlans(false);
+    function openAdminView(){
+      document.getElementById('btnModeAdmin').classList.add('active'); document.getElementById('btnModeVisitor').classList.remove('active');
+      document.getElementById('viewAdmin').classList.add('active'); document.getElementById('viewVisitor').classList.remove('active');
+      syncAdminGateUI(); runAutoPatternEngine(); runNumberFollowerSearch(); renderAutoAgentReport(); refreshTwoSurPlans(false);
     }
-
-    function syncAdminGateUI() {
-      document.getElementById('pinGateCard').style.display = state.isAdmin ? 'none' : 'block';
-      document.getElementById('adminWorkspace').style.display = state.isAdmin ? 'block' : 'none';
+    function syncAdminGateUI(){
+      document.getElementById('pinGateCard').style.display=state.isAdmin?'none':'block';
+      document.getElementById('adminWorkspace').style.display=state.isAdmin?'block':'none';
     }
-
-    async function verifyAdminPin() {
-      const pin = document.getElementById('adminPinInput').value.trim();
-      if (!pin) return showToast('Entrez votre code PIN.', true);
-      try {
-        const res = await fetch('/api/auth', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ pin })
-        });
-        if (!res.ok) return showToast('Code PIN incorrect.', true);
-        state.pin = pin;
-        state.isAdmin = true;
-        localStorage.setItem('lotopro_admin_pin', pin);
-        document.getElementById('adminPinInput').value = '';
-        syncAdminGateUI();
-        runAutoPatternEngine();
-        runNumberFollowerSearch();
-        renderAutoAgentReport();
-        renderAdminDraws();
-        refreshTwoSurPlans(false);
+    async function verifyAdminPin(){
+      const pin=document.getElementById('adminPinInput').value.trim(); if(!pin) return showToast('Entrez votre code PIN.',true);
+      try{
+        const res=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin})});
+        if(!res.ok) return showToast('Code PIN incorrect.',true);
+        state.pin=pin; state.isAdmin=true; localStorage.setItem('lotopro_admin_pin',pin);
+        document.getElementById('adminPinInput').value=''; syncAdminGateUI();
+        runAutoPatternEngine(); runNumberFollowerSearch(); renderAutoAgentReport(); renderAdminDraws(); refreshTwoSurPlans(false);
         showToast('Espace Admin débloqué.');
-      } catch (_) {
-        showToast('Erreur de vérification PIN.', true);
-      }
+      }catch(_){ showToast('Erreur PIN.',true); }
     }
-
-    function lockAdminView() {
-      state.pin = '';
-      state.isAdmin = false;
-      localStorage.removeItem('lotopro_admin_pin');
-      syncAdminGateUI();
+    function lockAdminView(){ state.pin=''; state.isAdmin=false; localStorage.removeItem('lotopro_admin_pin'); syncAdminGateUI(); }
+    function renderRankedBalls(entries){
+      if(!entries||!entries.length) return '<span class="muted">Pas encore assez de données.</span>';
+      return `<div class="balls">${entries.map(([n,c])=>`<span class="ranked-ball-item"><span class="ball">${String(n).padStart(2,'0')}</span><span class="ranked-count">${c}x</span></span>`).join('')}</div>`;
     }
-
-    function renderRankedBalls(entries) {
-      if (!entries || !entries.length) return '<span class="muted">Pas encore assez de données.</span>';
-      return `<div class="balls">${entries.map(([num, cnt]) => `
-        <span class="ranked-ball-item">
-          <span class="ball">${String(num).padStart(2, '0')}</span>
-          <span class="ranked-count">${cnt}x</span>
-        </span>
-      `).join('')}</div>`;
+    async function activateGeminiAnalysis(){
+      if(!state.isAdmin) return showToast('Débloquez le PIN Admin.',true);
+      const btn=document.getElementById('btnActivateGemini'); btn.disabled=true; btn.textContent='Vérification...';
+      showSingleAgentResult('EN COURS','Analyse de la base...');
+      try{
+        const res=await fetch(apiUrl('/api/ai-predict'),{method:'POST',headers:adminHeaders(),body:JSON.stringify({game:state.activeGame})});
+        const d=await res.json().catch(()=>({}));
+        if(!res.ok||!d.ok) return showSingleAgentResult('ERREUR',d.error||'Erreur.',true);
+        showSingleAgentResult(d.lastDrawLabel||'RÉSULTAT AGENT IA',d.reply||''); showToast('Analyse mise à jour.');
+      }catch(e){ showSingleAgentResult('ERREUR','Erreur réseau : '+e.message,true); }
+      finally{ btn.disabled=false; btn.textContent='Lancer une vérification'; }
     }
-
-    async function activateGeminiAnalysis() {
-      if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
-
-      const btn = document.getElementById('btnActivateGemini');
-      btn.disabled = true;
-      btn.textContent = 'Vérification...';
-      showSingleAgentResult('EN COURS', 'Analyse de la base...');
-
-      try {
-        const res = await fetch(apiUrl('/api/ai-predict'), {
-          method: 'POST',
-          headers: adminHeaders(),
-          body: JSON.stringify({ game: state.activeGame })
-        });
-        const data = await res.json().catch(() => ({}));
-
-        if (!res.ok || !data.ok) {
-          showSingleAgentResult('ERREUR', data.error || 'Erreur lors de la vérification.', true);
-          return;
-        }
-
-        showSingleAgentResult(data.lastDrawLabel || 'RÉSULTAT AGENT IA', data.reply || '');
-        showToast('Analyse mise à jour.');
-      } catch (err) {
-        showSingleAgentResult('ERREUR', 'Erreur réseau : ' + err.message, true);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Lancer une vérification';
-      }
+    function onGeminiChatFileChange(){
+      const f=document.getElementById('geminiChatFile')?.files?.[0]; if(!f){ clearGeminiChatImage(); return; }
+      const r=new FileReader();
+      r.onload=()=>{ const du=String(r.result||''), i=du.indexOf(','); state.geminiChatImage={dataUrl:du,base64:i>=0?du.slice(i+1):'',mimeType:f.type||'image/jpeg'}; document.getElementById('geminiChatThumb').src=du; document.getElementById('geminiChatFilePreview').style.display='block'; };
+      r.readAsDataURL(f);
     }
-
-    function onGeminiChatFileChange() {
-      const input = document.getElementById('geminiChatFile');
-      const file = input && input.files && input.files[0];
-      if (!file) { clearGeminiChatImage(); return; }
-      const reader = new FileReader();
-      reader.onload = () => {
-        const dataUrl = String(reader.result || '');
-        const commaIdx = dataUrl.indexOf(',');
-        const base64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : '';
-        state.geminiChatImage = { dataUrl, base64, mimeType: file.type || 'image/jpeg' };
-        document.getElementById('geminiChatThumb').src = dataUrl;
-        document.getElementById('geminiChatFilePreview').style.display = 'block';
-      };
-      reader.readAsDataURL(file);
+    function clearGeminiChatImage(){ state.geminiChatImage=null; const i=document.getElementById('geminiChatFile'); if(i) i.value=''; document.getElementById('geminiChatFilePreview').style.display='none'; document.getElementById('geminiChatThumb').src=''; }
+    function clearGeminiChat(){ state.geminiChatHistory=[]; clearGeminiChatImage(); renderGeminiChatMessages(); }
+    function renderGeminiChatMessages(){
+      const box=document.getElementById('geminiChatMessages'); if(!box) return;
+      if(!state.geminiChatHistory.length){ box.innerHTML='<div class="muted">Explique un schéma ou joins une image ci-dessous.</div>'; return; }
+      box.innerHTML=state.geminiChatHistory.map(m=>`<div class="chat-msg ${m.role==='user'?'user':'model'}"><div class="chat-msg-role">${m.role==='user'?'Toi':'Agent IA'}</div><div>${escapeHtml(m.text||'').replace(/\n/g,'<br>')}</div>${m.imageDataUrl?`<img class="chat-thumb" src="${m.imageDataUrl}" alt="Image" />`:''}${(m.role==='model'&&Array.isArray(m.savedSchemas)&&m.savedSchemas.length)?`<div style="margin-top:6px;font-size:12px;color:var(--green-light);font-weight:700;">Schéma enregistré : ${m.savedSchemas.map(s=>escapeHtml(s.title)).join(', ')}</div>`:''}</div>`).join('');
+      box.scrollTop=box.scrollHeight;
     }
-
-    function clearGeminiChatImage() {
-      state.geminiChatImage = null;
-      const input = document.getElementById('geminiChatFile');
-      if (input) input.value = '';
-      document.getElementById('geminiChatFilePreview').style.display = 'none';
-      document.getElementById('geminiChatThumb').src = '';
-    }
-
-    function clearGeminiChat() {
-      state.geminiChatHistory = [];
+    async function sendGeminiChat(){
+      if(!state.isAdmin) return showToast('Débloquez le PIN Admin.',true);
+      const inp=document.getElementById('geminiChatInput'), btn=document.getElementById('btnSendGeminiChat'), txt=(inp.value||'').trim(), img=state.geminiChatImage;
+      if(!txt&&!img) return showToast('Écris un message ou joins une image.',true);
+      state.geminiChatHistory.push({role:'user',text:txt||'Analyse cette image.',imageDataUrl:img?img.dataUrl:null});
+      renderGeminiChatMessages(); inp.value=''; btn.disabled=true; btn.textContent='Vérification...';
+      const msgs=state.geminiChatHistory.map(m=>({role:m.role,text:m.text})), b64=img?img.base64:null, mt=img?img.mimeType:null;
       clearGeminiChatImage();
-      renderGeminiChatMessages();
+      try{
+        const res=await fetch(apiUrl('/api/ai-chat'),{method:'POST',headers:adminHeaders(),body:JSON.stringify({game:state.activeGame,messages:msgs,imageBase64:b64,mimeType:mt})});
+        const d=await res.json().catch(()=>({}));
+        state.geminiChatHistory.push((!res.ok||!d.ok)?{role:'model',text:`Erreur : ${d.error||'Indisponible'}`}:{role:'model',text:d.response?.reply||'Analyse terminée.',savedSchemas:d.response?.savedSchemas||[]});
+      }catch(e){ state.geminiChatHistory.push({role:'model',text:`Erreur réseau : ${e.message}`}); }
+      finally{ btn.disabled=false; btn.textContent="Envoyer à l'agent"; renderGeminiChatMessages(); }
     }
-
-    function renderGeminiChatMessages() {
-      const box = document.getElementById('geminiChatMessages');
-      if (!box) return;
-      if (!state.geminiChatHistory.length) {
-        box.innerHTML = '<div class="muted">Explique un schéma ou joins une image ci-dessous.</div>';
-        return;
-      }
-
-      box.innerHTML = state.geminiChatHistory.map(m => {
-        const roleLabel = m.role === 'user' ? 'Toi' : 'Agent IA';
-        const formattedText = escapeHtml(m.text || '').replace(/\n/g, '<br>');
-        const imgHtml = m.imageDataUrl ? `<img class="chat-thumb" src="${m.imageDataUrl}" alt="Image jointe" />` : '';
-        const savedHtml = (m.role === 'model' && Array.isArray(m.savedSchemas) && m.savedSchemas.length)
-          ? `<div style="margin-top:6px; font-size:12px; color:var(--green-light); font-weight:700;">Schéma enregistré : ${m.savedSchemas.map(s => escapeHtml(s.title)).join(', ')}</div>`
-          : '';
-
-        return `
-          <div class="chat-msg ${m.role === 'user' ? 'user' : 'model'}">
-            <div class="chat-msg-role">${roleLabel}</div>
-            <div>${formattedText}</div>
-            ${imgHtml}
-            ${savedHtml}
-          </div>
-        `;
-      }).join('');
-
-      box.scrollTop = box.scrollHeight;
+    function runAutoPatternEngine(){
+      const b=document.getElementById('autoPatternAlertBody'); if(!b) return;
+      const chron=getChronologicalDraws(state.draws);
+      if(chron.length<2){ b.textContent='Ajoutez au moins 2 tirages.'; return; }
+      const hot=new Map(), cur=chron[chron.length-1], curSet=new Set((cur.gagnants||[]).slice(0,5)), last5=new Set(chron.slice(-5).flatMap(d=>(d.gagnants||[]).slice(0,5)));
+      for(const n of last5) for(let i=0;i<chron.length-1;i++) if((chron[i].gagnants||[]).includes(n)) for(const nx of ((i+2<chron.length)?chron[i+2]:chron[i+1]).gagnants.slice(0,5)) if(nx>=1&&nx<=90) hot.set(nx,(hot.get(nx)||0)+1);
+      const nxt=new Map();
+      for(let i=0;i<chron.length-1;i++) if((chron[i].gagnants||[]).some(x=>curSet.has(x))) for(const nx of (chron[i+1].gagnants||[]).slice(0,5)) if(nx>=1&&nx<=90) nxt.set(nx,(nxt.get(nx)||0)+1);
+      const tH=Array.from(hot.entries()).sort((a,c)=>c[1]-a[1]||a[0]-c[0]).slice(0,5);
+      const tN=Array.from(nxt.entries()).sort((a,c)=>c[1]-a[1]||a[0]-c[0]).slice(0,5);
+      state.anticipatedNumbers=tN.length?tN.map(([n])=>n):tH.map(([n])=>n);
+      b.innerHTML=`<div class="kicker">NUMÉROS CHAUDS (5 DERNIERS GAGNANTS)</div>${renderRankedBalls(tH)}<div class="kicker" style="margin-top:12px;">TOP 5 SUIVANTS (${formatNumsDash(cur.gagnants)})</div>${renderRankedBalls(tN)}`;
     }
-
-    async function sendGeminiChat() {
-      if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
-      const input = document.getElementById('geminiChatInput');
-      const btn = document.getElementById('btnSendGeminiChat');
-      const text = (input.value || '').trim();
-      const img = state.geminiChatImage;
-
-      if (!text && !img) return showToast('Écris un message ou joins une image.', true);
-
-      state.geminiChatHistory.push({
-        role: 'user',
-        text: text || 'Analyse cette image et vérifie les schémas dans ma base.',
-        imageDataUrl: img ? img.dataUrl : null
-      });
-      renderGeminiChatMessages();
-
-      input.value = '';
-      btn.disabled = true;
-      btn.textContent = 'Vérification...';
-
-      const payloadMessages = state.geminiChatHistory.map(m => ({ role: m.role, text: m.text }));
-      const imgBase64 = img ? img.base64 : null;
-      const imgMime = img ? img.mimeType : null;
-      clearGeminiChatImage();
-
-      try {
-        const res = await fetch(apiUrl('/api/ai-chat'), {
-          method: 'POST',
-          headers: adminHeaders(),
-          body: JSON.stringify({
-            game: state.activeGame,
-            messages: payloadMessages,
-            imageBase64: imgBase64,
-            mimeType: imgMime
-          })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.ok) {
-          state.geminiChatHistory.push({ role: 'model', text: `Erreur : ${data.error || 'Impossible de contacter l\'agent.'}` });
-        } else {
-          const r = data.response || {};
-          state.geminiChatHistory.push({ role: 'model', text: r.reply || 'Analyse terminée.', savedSchemas: r.savedSchemas || [] });
+    function runNumberFollowerSearch(){
+      const b=document.getElementById('numberFollowerResults'), raw=document.getElementById('searchNumInput')?.value||''; if(!b) return;
+      if(!raw.trim()){ b.innerHTML=''; return; }
+      const num=Number(raw); if(!Number.isInteger(num)||num<1||num>90){ b.innerHTML='<div class="muted">Entre 1 et 90.</div>'; return; }
+      const chron=getChronologicalDraws(state.draws), c=new Map(); let occ=0;
+      for(let i=0;i<chron.length-1;i++) if((chron[i].gagnants||[]).includes(num)){ occ++; for(const nx of ((i+2<chron.length)?chron[i+2]:chron[i+1]).gagnants.slice(0,5)) if(nx>=1&&nx<=90) c.set(nx,(c.get(nx)||0)+1); }
+      const top=Array.from(c.entries()).sort((a,x)=>x[1]-a[1]||a[0]-x[0]).slice(0,5);
+      b.innerHTML=`<div class="insight-box"><div class="kicker">QUAND ${String(num).padStart(2,'0')} SORT (${occ} FOIS) — TOP 5</div>${renderRankedBalls(top)}</div>`;
+    }
+    function applyAnticipationToProno(){
+      const n=state.anticipatedNumbers||[]; if(n.length<2) return showToast('Pas assez de numéros.',true);
+      document.getElementById('pronoTwoSur').value=n.slice(0,2).join('-');
+      document.getElementById('pronoPerm').value=n.slice(0,4).join('-');
+      showToast('Chiffres appliqués.');
+    }
+    async function loadAllData(){
+      const meta=currentMeta(), reqGame=state.activeGame, cached=JSON.parse(localStorage.getItem(meta.cacheKey)||'{}');
+      try{
+        const res=await fetch(apiUrl('/api/data'),{headers:{'x-game':reqGame}});
+        if(res.ok){
+          const d=await res.json(); if(state.activeGame!==reqGame) return;
+          const sd=dedupePreserveOrder(d.draws||[]), cd=dedupePreserveOrder(cached.draws||[]);
+          state.draws=sd.length?sd:cd;
+          if(d.dailyProno) state.dailyProno={...state.dailyProno,...d.dailyProno};
+          state.lastAgentReport=d.lastAgentReport||null;
+          localStorage.setItem(meta.cacheKey,JSON.stringify({draws:state.draws,dailyProno:state.dailyProno}));
         }
-      } catch (err) {
-        state.geminiChatHistory.push({ role: 'model', text: `Erreur réseau : ${err.message}` });
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Envoyer à l'agent";
-        renderGeminiChatMessages();
+      }catch(_){ state.draws=dedupePreserveOrder(cached.draws||[]); if(cached.dailyProno) state.dailyProno={...state.dailyProno,...cached.dailyProno}; }
+      if(state.pin){
+        try{ const chk=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:state.pin})}); state.isAdmin=chk.ok; if(!chk.ok){ state.pin=''; localStorage.removeItem('lotopro_admin_pin'); } }catch(_){}
       }
+      document.getElementById('headerSummary').textContent=`${state.draws.length} tirages enregistrés`;
+      populateVisitorDateSelect(); fillPronoFormFromState(); renderVisitorView(); runAutoPatternEngine(); runNumberFollowerSearch(); renderAutoAgentReport(); renderAdminDraws(); syncAdminGateUI();
+      if(state.isAdmin) refreshTwoSurPlans(false);
     }
-
-    function runAutoPatternEngine() {
-      const alertBody = document.getElementById('autoPatternAlertBody');
-      if (!alertBody) return;
-
-      const chronDraws = getChronologicalDraws(state.draws);
-      if (chronDraws.length < 2) {
-        alertBody.textContent = 'Ajoutez au moins 2 tirages pour lancer l’analyse.';
-        return;
-      }
-
-      const hotCounts = new Map();
-      const currentDraw = chronDraws[chronDraws.length - 1];
-      const currentWinners = new Set((currentDraw.gagnants || []).slice(0, 5));
-      const last5Winners = new Set(chronDraws.slice(-5).flatMap(d => (d.gagnants || []).slice(0, 5)));
-
-      for (const n of last5Winners) {
-        for (let i = 0; i < chronDraws.length - 1; i++) {
-          const gA = (chronDraws[i].gagnants || []).slice(0, 5);
-          if (gA.includes(n)) {
-            const nextG = (i + 2 < chronDraws.length)
-              ? (chronDraws[i + 2].gagnants || []).slice(0, 5)
-              : (chronDraws[i + 1].gagnants || []).slice(0, 5);
-            for (const nxt of nextG) {
-              if (nxt >= 1 && nxt <= 90) hotCounts.set(nxt, (hotCounts.get(nxt) || 0) + 1);
-            }
-          }
-        }
-      }
-
-      const nextAfterCurrentCounts = new Map();
-      for (let i = 0; i < chronDraws.length - 1; i++) {
-        const gA = (chronDraws[i].gagnants || []).slice(0, 5);
-        if (gA.some(num => currentWinners.has(num))) {
-          const gNext = (chronDraws[i + 1].gagnants || []).slice(0, 5);
-          for (const nxt of gNext) {
-            if (nxt >= 1 && nxt <= 90) nextAfterCurrentCounts.set(nxt, (nextAfterCurrentCounts.get(nxt) || 0) + 1);
-          }
-        }
-      }
-
-      const top5Hot = Array.from(hotCounts.entries()).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 5);
-      const top5NextAfterCurrent = Array.from(nextAfterCurrentCounts.entries()).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 5);
-
-      state.anticipatedNumbers = top5NextAfterCurrent.length ? top5NextAfterCurrent.map(([n]) => n) : top5Hot.map(([n]) => n);
-
-      alertBody.innerHTML = `
-        <div class="kicker">NUMÉROS CHAUDS DU MOMENT (5 DERNIERS GAGNANTS)</div>
-        ${renderRankedBalls(top5Hot)}
-        <div class="kicker" style="margin-top:12px;">TOP 5 SUIVANTS EN FONCTION DU RÉSULTAT ACTUEL (${formatNumsDash(currentDraw.gagnants)})</div>
-        ${renderRankedBalls(top5NextAfterCurrent)}
-      `;
+    function populateVisitorDateSelect(){
+      const sel=document.getElementById('visitorDateSelect'); if(!sel) return;
+      const pv=sel.value||'recent2', dates=[...new Set(state.draws.map(d=>d.date))].sort((a,b)=>String(b).localeCompare(String(a)));
+      sel.innerHTML=`<option value="recent2">${isGhana()?'7 derniers jours récents':'2 derniers jours récents'}</option><option value="all">Tous les jours disponibles</option>${dates.map(dt=>`<option value="${dt}">${formatFrenchDayHeading(dt)}</option>`).join('')}`;
+      sel.value=Array.from(sel.options).some(o=>o.value===pv)?pv:'recent2';
     }
-
-    function runNumberFollowerSearch() {
-      const box = document.getElementById('numberFollowerResults');
-      const rawVal = document.getElementById('searchNumInput')?.value || '';
-      if (!box) return;
-      if (!rawVal.trim()) { box.innerHTML = ''; return; }
-
-      const targetNum = Number(rawVal);
-      if (!Number.isInteger(targetNum) || targetNum < 1 || targetNum > 90) {
-        box.innerHTML = '<div class="muted" style="margin-top:8px;">Entrez un numéro entre 1 et 90.</div>';
-        return;
-      }
-
-      const chronDraws = getChronologicalDraws(state.draws);
-      const followerCounts = new Map();
-      let occurrences = 0;
-
-      for (let i = 0; i < chronDraws.length - 1; i++) {
-        const gA = (chronDraws[i].gagnants || []).slice(0, 5);
-        if (gA.includes(targetNum)) {
-          occurrences += 1;
-          const nextG = (i + 2 < chronDraws.length)
-            ? (chronDraws[i + 2].gagnants || []).slice(0, 5)
-            : (chronDraws[i + 1].gagnants || []).slice(0, 5);
-          for (const nxt of nextG) {
-            if (nxt >= 1 && nxt <= 90) followerCounts.set(nxt, (followerCounts.get(nxt) || 0) + 1);
-          }
-        }
-      }
-
-      const top5Followers = Array.from(followerCounts.entries())
-        .sort((a, b) => b[1] - a[1] || a[0] - b[0])
-        .slice(0, 5);
-
-      box.innerHTML = `
-        <div class="insight-box">
-          <div class="kicker">QUAND ${String(targetNum).padStart(2, '0')} SORT (${occurrences} FOIS DANS GAGNANTS) — TOP 5 SUIVANTS</div>
-          ${renderRankedBalls(top5Followers)}
-        </div>
-      `;
-    }
-
-    function applyAnticipationToProno() {
-      const nums = state.anticipatedNumbers || [];
-      if (nums.length < 2) return showToast('Pas assez de numéros disponibles.', true);
-      document.getElementById('pronoTwoSur').value = nums.slice(0, 2).join('-');
-      document.getElementById('pronoPerm').value = nums.slice(0, 4).join('-');
-      showToast('Chiffres du calcul local appliqués au pronostic.');
-    }
-
-    async function loadAllData() {
-      const meta = currentMeta();
-      const requestedGame = state.activeGame;
-      const cached = JSON.parse(localStorage.getItem(meta.cacheKey) || '{}');
-      try {
-        const res = await fetch(apiUrl('/api/data'), { headers: { 'x-game': requestedGame } });
-        if (res.ok) {
-          const data = await res.json();
-          if (state.activeGame !== requestedGame) return;
-          const serverDraws = dedupePreserveOrder(data.draws || []);
-          const cachedDraws = dedupePreserveOrder(cached.draws || []);
-          state.draws = serverDraws.length > 0 ? serverDraws : cachedDraws;
-          if (data.dailyProno && (data.dailyProno.twoSur || data.dailyProno.perm || data.dailyProno.title)) {
-            state.dailyProno = { ...state.dailyProno, ...data.dailyProno };
-          }
-          state.lastAgentReport = data.lastAgentReport || null;
-          localStorage.setItem(meta.cacheKey, JSON.stringify({ draws: state.draws, dailyProno: state.dailyProno }));
-        }
-      } catch (_) {
-        state.draws = dedupePreserveOrder(cached.draws || []);
-        if (cached.dailyProno) state.dailyProno = { ...state.dailyProno, ...cached.dailyProno };
-      }
-
-      if (state.pin) {
-        try {
-          const chk = await fetch('/api/auth', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ pin: state.pin })
-          });
-          state.isAdmin = chk.ok;
-          if (!chk.ok) { state.pin = ''; localStorage.removeItem('lotopro_admin_pin'); }
-        } catch (_) {}
-      }
-
-      document.getElementById('headerSummary').textContent = `${state.draws.length} tirages enregistrés`;
-      populateVisitorDateSelect();
-      fillPronoFormFromState();
-      renderVisitorView();
-      runAutoPatternEngine();
-      runNumberFollowerSearch();
-      renderAutoAgentReport();
-      renderAdminDraws();
-      syncAdminGateUI();
-      if (state.isAdmin) refreshTwoSurPlans(false);
-    }
-
-    function populateVisitorDateSelect() {
-      const sel = document.getElementById('visitorDateSelect');
-      if (!sel) return;
-      const prevVal = sel.value || 'recentDefault';
-      const sortedDatesDesc = [...new Set(state.draws.map(d => d.date))].sort((a, b) => String(b).localeCompare(String(a)));
-      const recentLabel = isGhana() ? '7 derniers jours récents' : '2 derniers jours récents';
-      sel.innerHTML = `
-        <option value="recent2">${recentLabel}</option>
-        <option value="all">Tous les jours disponibles</option>
-        ${sortedDatesDesc.map(dt => `<option value="${dt}">${formatFrenchDayHeading(dt)}</option>`).join('')}
-      `;
-      sel.value = Array.from(sel.options).some(o => o.value === prevVal) ? prevVal : 'recent2';
-    }
-
-    function onVisitorDateChange() {
-      const selVal = document.getElementById('visitorDateSelect').value;
-      if (selVal === 'all') state.visitorDaysLimit = Infinity;
-      else if (selVal === 'recent2') state.visitorDaysLimit = isGhana() ? 7 : 2;
+    function onVisitorDateChange(){
+      const v=document.getElementById('visitorDateSelect').value;
+      if(v==='all') state.visitorDaysLimit=Infinity;
+      else if(v==='recent2') state.visitorDaysLimit=isGhana()?7:2;
       renderVisitorHistory();
     }
-
-    function expandOlderDays() {
-      state.visitorDaysLimit += isGhana() ? 7 : 3;
+    function expandOlderDays(){ state.visitorDaysLimit+=isGhana()?7:3; renderVisitorHistory(); }
+    function renderVisitorView(){
+      const p=state.dailyProno||{};
+      document.getElementById('visitorPronoTitle').textContent=[p.title,p.slotLabel].filter(Boolean).join(' • ')||'Pronostic du jour';
+      document.getElementById('visitorPronoDate').textContent=p.date?`Date : ${p.date}`:'';
+      document.getElementById('visitorTwoSur').textContent=p.twoSur||'—';
+      document.getElementById('visitorPerm').textContent=p.perm||'—';
+      document.getElementById('visitorPronoNoteBox').style.display=p.note?'block':'none';
+      if(p.note) document.getElementById('visitorPronoNote').textContent=p.note;
       renderVisitorHistory();
     }
-
-    function renderVisitorView() {
-      const p = state.dailyProno || {};
-      document.getElementById('visitorPronoTitle').textContent = [p.title, p.slotLabel].filter(Boolean).join(' • ') || 'Pronostic du jour';
-      document.getElementById('visitorPronoDate').textContent = p.date ? `Date : ${p.date}` : '';
-      document.getElementById('visitorTwoSur').textContent = p.twoSur || '—';
-      document.getElementById('visitorPerm').textContent = p.perm || '—';
-      const noteBox = document.getElementById('visitorPronoNoteBox');
-      if (p.note) {
-        noteBox.style.display = 'block';
-        document.getElementById('visitorPronoNote').textContent = p.note;
-      } else {
-        noteBox.style.display = 'none';
-      }
-      renderVisitorHistory();
+    function renderVisitorHistory(){
+      const sv=document.getElementById('visitorDateSelect').value, q=(document.getElementById('visitorSearch').value||'').trim().toLowerCase();
+      const el=document.getElementById('visitorHistoryList'), mw=document.getElementById('visitorMoreWrap');
+      const draws=getLatestFirstDraws(state.draws), allD=[...new Set(draws.map(d=>d.date))];
+      let allowed=allD;
+      if(q) allowed=(sv&&sv!=='recent2'&&sv!=='all')?[sv]:allD;
+      else if(sv&&sv!=='recent2'&&sv!=='all') allowed=[sv];
+      else if(sv!=='all') allowed=allD.slice(0,state.visitorDaysLimit);
+      const filt=draws.filter(d=>allowed.includes(d.date)&&(!q||`${d.date} ${d.label||''} ${(d.gagnants||[]).join(' ')} ${formatNumsDash(d.machine)}`.toLowerCase().includes(q)));
+      if(!filt.length){ el.innerHTML='<div class="muted" style="margin-top:12px;">Aucun résultat pour le moment.</div>'; mw.style.display='none'; return; }
+      const grp=new Map(); for(const d of filt){ if(!grp.has(d.date)) grp.set(d.date,[]); grp.get(d.date).push(d); }
+      el.innerHTML=Array.from(grp.entries()).map(([dt,arr])=>`<div class="day-heading">${formatFrenchDayHeading(dt)}</div>${arr.map(d=>`<div class="draw-sheet"><div style="font-weight:800;margin-bottom:6px;">${escapeHtml(d.label||`Créneau #${d.slot}`)}</div><div class="draw-row-balls"><span class="draw-row-label">Gagnants</span>${renderBallBadges(d.gagnants,'ball-win')}</div><div class="draw-row-balls"><span class="draw-row-label">Machines</span>${renderBallBadges(d.machine,'ball-mac')}</div></div>`).join('')}`).join('');
+      mw.style.display=(!q&&sv==='recent2'&&allD.length>allowed.length)?'block':'none';
+    }
+    function fillPronoFormFromState(){
+      const p=state.dailyProno||{};
+      document.getElementById('pronoTitle').value=p.title||currentMeta().defaultPronoTitle;
+      document.getElementById('pronoDate').value=p.date||new Date().toISOString().slice(0,10);
+      document.getElementById('pronoSlotLabel').value=p.slotLabel||(isGhana()?'Tirage 19h':'Jeu 10h');
+      document.getElementById('pronoTwoSur').value=p.twoSur||'';
+      document.getElementById('pronoPerm').value=p.perm||'';
+      document.getElementById('pronoNote').value=p.note||'';
+    }
+    async function publishDailyProno(){
+      if(!state.isAdmin) return showToast('Débloquez le PIN Admin.',true);
+      const payload={title:document.getElementById('pronoTitle').value.trim()||currentMeta().defaultPronoTitle,date:document.getElementById('pronoDate').value||new Date().toISOString().slice(0,10),slotLabel:document.getElementById('pronoSlotLabel').value.trim()||(isGhana()?'Tirage 19h':'Jeu 10h'),twoSur:document.getElementById('pronoTwoSur').value.trim(),perm:document.getElementById('pronoPerm').value.trim(),note:document.getElementById('pronoNote').value.trim(),updatedAt:new Date().toISOString()};
+      state.dailyProno=payload; localStorage.setItem(currentMeta().cacheKey,JSON.stringify({draws:state.draws,dailyProno:state.dailyProno}));
+      try{ await fetch(apiUrl('/api/prono'),{method:'POST',headers:adminHeaders(),body:JSON.stringify({game:state.activeGame,dailyProno:payload})}); }catch(_){}
+      renderVisitorView(); showToast('Pronostic publié !');
     }
 
-    function renderVisitorHistory() {
-      const selVal = document.getElementById('visitorDateSelect').value;
-      const q = (document.getElementById('visitorSearch').value || '').trim().toLowerCase();
-      const listEl = document.getElementById('visitorHistoryList');
-      const moreWrap = document.getElementById('visitorMoreWrap');
-
-      const latestFirstDraws = getLatestFirstDraws(state.draws);
-      const allDatesDesc = [...new Set(latestFirstDraws.map(d => d.date))];
-
-      let allowedDates = allDatesDesc;
-      if (q) allowedDates = selVal && selVal !== 'recent2' && selVal !== 'all' ? [selVal] : allDatesDesc;
-      else if (selVal && selVal !== 'recent2' && selVal !== 'all') allowedDates = [selVal];
-      else if (selVal !== 'all') allowedDates = allDatesDesc.slice(0, state.visitorDaysLimit);
-
-      const filteredDraws = latestFirstDraws.filter(d => {
-        if (!allowedDates.includes(d.date)) return false;
-        if (!q) return true;
-        return `${d.date} ${d.label || ''} ${(d.gagnants || []).join(' ')} ${formatNumsDash(d.machine)}`.toLowerCase().includes(q);
-      });
-
-      if (!filteredDraws.length) {
-        listEl.innerHTML = '<div class="muted" style="margin-top:12px;">Aucun résultat dans l’historique pour le moment.</div>';
-        moreWrap.style.display = 'none';
-        return;
+    function parsePastedTextToDraft(){
+      if(!state.isAdmin) return showToast('Débloquez le PIN Admin.',true);
+      const raw=document.getElementById('pasteRawText').value||'', defDate=document.getElementById('pasteDefaultDate').value||new Date().toISOString().slice(0,10), srcIdx=Number(document.getElementById('pasteSourceIndex').value||1), st=document.getElementById('pasteStatus');
+      if(!raw.trim()) return showToast('Collez d’abord les tirages.',true);
+      state.activeDraftTarget='paste'; document.getElementById('updateImgPreview').innerHTML='';
+      const parsed=buildDrawEntriesFromLines(raw.split(/\r?\n/),defDate);
+      if(!parsed.length){ st.textContent='Aucun tirage complet (5 gagnants) détecté.'; document.getElementById('pastePreview').innerHTML=''; return; }
+      const gh=isGhana(), firstDate=(parsed[0]&&parsed[0].date)||defDate; state.batchDate=firstDate;
+      const seen=new Set(), list=[]; let idx=1;
+      for(const it of parsed){
+        const c={date:gh?(it.date||defDate):firstDate,sourceImageIndex:srcIdx,label:it.label||`Tirage #${idx}`,gagnants:it.gagnants.slice(0,5),machine:normalizeMachineArray(it.machine)};
+        const k=drawLogicalKey(c); if(seen.has(k)) continue; seen.add(k);
+        list.push({tempId:`draft_${Date.now()}_${idx}`,orderIndex:idx++,...c});
       }
-
-      const grouped = new Map();
-      for (const d of filteredDraws) {
-        if (!grouped.has(d.date)) grouped.set(d.date, []);
-        grouped.get(d.date).push(d);
-      }
-
-      listEl.innerHTML = Array.from(grouped.entries()).map(([dt, drawsOfDay]) => `
-        <div class="day-heading">${formatFrenchDayHeading(dt)}</div>
-        ${drawsOfDay.map(d => `
-          <div class="draw-sheet">
-            <div style="font-weight:800; margin-bottom:6px;">${escapeHtml(d.label || `Créneau #${d.slot}`)}</div>
-            <div class="draw-row-balls">
-              <span class="draw-row-label">Gagnants</span>
-              ${renderBallBadges(d.gagnants, 'ball-win')}
-            </div>
-            <div class="draw-row-balls">
-              <span class="draw-row-label">Machine</span>
-              ${renderBallBadges(d.machine, 'ball-mac')}
-            </div>
-          </div>
-        `).join('')}
-      `).join('');
-
-      moreWrap.style.display = (!q && selVal === 'recent2' && allDatesDesc.length > allowedDates.length) ? 'block' : 'none';
+      if(gh){ list.sort((a,b)=>String(b.date).localeCompare(String(a.date))); list.forEach((r,i)=>{r.orderIndex=i+1;}); }
+      state.pendingDraftDraws=list;
+      st.textContent=gh?`${list.length} tirage(s) détecté(s) jour par jour (plus récent au plus ancien).`:`${list.length} tirage(s) extrait(s) pour ${firstDate}.`;
+      renderEditableDraftPreview();
     }
-
-    function fillPronoFormFromState() {
-      const p = state.dailyProno || {};
-      document.getElementById('pronoTitle').value = p.title || currentMeta().defaultPronoTitle;
-      document.getElementById('pronoDate').value = p.date || new Date().toISOString().slice(0, 10);
-      document.getElementById('pronoSlotLabel').value = p.slotLabel || (isGhana() ? 'Tirage 19h' : 'Jeu 10h');
-      document.getElementById('pronoTwoSur').value = p.twoSur || '';
-      document.getElementById('pronoPerm').value = p.perm || '';
-      document.getElementById('pronoNote').value = p.note || '';
+    function syncDraftInputsToState(){
+      const gh=isGhana(), bi=document.getElementById('batchCommonDateInput');
+      if(bi&&/^\d{4}-\d{2}-\d{2}$/.test(bi.value.trim())) state.batchDate=bi.value.trim();
+      const map=new Map(); for(const it of state.pendingDraftDraws) map.set(it.tempId,{...it,date:gh?it.date:state.batchDate});
+      for(const el of document.querySelectorAll('[data-draft-id]')){
+        const r=map.get(el.getAttribute('data-draft-id')); if(!r) continue;
+        const f=el.getAttribute('data-field');
+        if(f==='date'&&/^\d{4}-\d{2}-\d{2}$/.test(el.value.trim())) r.date=el.value.trim();
+        else if(f==='label') r.label=el.value.trim()||`Tirage #${r.orderIndex}`;
+        else if(f==='gagnants') r.gagnants=parseNums(el.value).slice(0,5);
+        else if(f==='machine') r.machine=parseMachineFive(el.value);
+      }
+      state.pendingDraftDraws=Array.from(map.values());
     }
-
-    async function publishDailyProno() {
-      if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
-      const payload = {
-        title: document.getElementById('pronoTitle').value.trim() || currentMeta().defaultPronoTitle,
-        date: document.getElementById('pronoDate').value || new Date().toISOString().slice(0, 10),
-        slotLabel: document.getElementById('pronoSlotLabel').value.trim() || (isGhana() ? 'Tirage 19h' : 'Jeu 10h'),
-        twoSur: document.getElementById('pronoTwoSur').value.trim(),
-        perm: document.getElementById('pronoPerm').value.trim(),
-        note: document.getElementById('pronoNote').value.trim(),
-        updatedAt: new Date().toISOString()
-      };
-      state.dailyProno = payload;
-      localStorage.setItem(currentMeta().cacheKey, JSON.stringify({ draws: state.draws, dailyProno: state.dailyProno }));
-      try {
-        await fetch(apiUrl('/api/prono'), {
-          method: 'POST',
-          headers: adminHeaders(),
-          body: JSON.stringify({ game: state.activeGame, dailyProno: payload })
-        });
-      } catch (_) {}
-      renderVisitorView();
-      showToast('Pronostic publié côté Visiteur !');
+    function applyCommonDateToBatch(){
+      const bi=document.getElementById('batchCommonDateInput'); if(!bi||!/^\d{4}-\d{2}-\d{2}$/.test(bi.value.trim())) return showToast('Date invalide.',true);
+      state.batchDate=bi.value.trim(); syncDraftInputsToState(); state.pendingDraftDraws=state.pendingDraftDraws.map(i=>({...i,date:state.batchDate})); renderEditableDraftPreview(); showToast('Date appliquée.');
     }
+    function removeDraftRow(id){ syncDraftInputsToState(); state.pendingDraftDraws=state.pendingDraftDraws.filter(i=>i.tempId!==id); renderEditableDraftPreview(); }
+    function renderEditableDraftPreview(){
+      const prev=getDraftPreviewContainer(), items=state.pendingDraftDraws||[]; if(!items.length){ prev.innerHTML=''; return; }
+      const gh=isGhana();
+      const topBar=gh
+        ?`<div class="kicker">APERÇU GHANA (${items.length} JOURS — PLUS RÉCENT AU PLUS ANCIEN)</div><div class="muted" style="margin-bottom:6px;">Chaque tirage garde sa date exacte. Les jours vides sont ignorés.</div>`
+        :`<div class="kicker">APERÇU MODIFIABLE (${items.length} TIRAGES)</div><div class="batch-date-bar"><div><label for="batchCommonDateInput" style="margin-top:0;">Date unique</label><input id="batchCommonDateInput" type="date" value="${escapeHtml(state.batchDate)}" /></div><button type="button" class="btn blue" style="margin-top:0;" onclick="applyCommonDateToBatch()">Appliquer à tous</button></div>`;
+      prev.innerHTML=`<div class="insight-box">${topBar}${items.map(d=>`<div class="draft-row"><div class="draft-row-top"><span class="muted" style="font-weight:700;">#${d.orderIndex} • ${escapeHtml(gh?formatFrenchDayHeading(d.date):`Image ${d.sourceImageIndex||1}`)}</span><button type="button" class="btn danger" onclick="removeDraftRow('${d.tempId}')">Supprimer</button></div><div class="${gh?'grid-4':'grid-3'}">${gh?`<div><label>Date</label><input type="date" data-draft-id="${d.tempId}" data-field="date" value="${escapeHtml(d.date||'')}" /></div>`:''}<div><label>Jeu</label><input type="text" data-draft-id="${d.tempId}" data-field="label" value="${escapeHtml(d.label||'')}" /></div><div><label>5 Gagnants</label><input type="text" data-draft-id="${d.tempId}" data-field="gagnants" value="${formatNumsDash(d.gagnants)}" /></div><div><label>5 Machines</label><input type="text" data-draft-id="${d.tempId}" data-field="machine" value="${formatNumsDash(d.machine)}" /></div></div></div>`).join('')}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;"><button class="btn" onclick="confirmSaveDraftDraws()">Confirmer et enregistrer</button><button class="btn ghost" onclick="cancelDraftDraws()">Annuler</button></div></div>`;
+    }
+    function cancelDraftDraws(){ state.pendingDraftDraws=[]; getDraftPreviewContainer().innerHTML=''; }
 
-    function parsePastedTextToDraft() {
-      if (!state.isAdmin) return showToast('Débloquez le PIN Admin d’abord.', true);
-      const rawText = document.getElementById('pasteRawText').value || '';
-      const defaultDate = document.getElementById('pasteDefaultDate').value || new Date().toISOString().slice(0, 10);
-      const sourceIndex = Number(document.getElementById('pasteSourceIndex').value || 1);
-      const st = document.getElementById('pasteStatus');
-
-      if (!rawText.trim()) return showToast('Collez d’abord les tirages.', true);
-
-      state.activeDraftTarget = 'paste';
-      document.getElementById('updateImgPreview').innerHTML = '';
-
-      const parsed = buildDrawEntriesFromLines(rawText.split(/\r?\n/), defaultDate);
-      if (!parsed.length) {
-        st.textContent = 'Aucun tirage complet (5 gagnants) détecté.';
-        document.getElementById('pastePreview').innerHTML = '';
-        return;
-      }
-
-      const ghanaMode = isGhana();
-      const firstDate = (parsed[0] && parsed[0].date) || defaultDate;
-      state.batchDate = firstDate;
-
-      const seenDraftKeys = new Set();
-      const assembled = [];
-      let orderCounter = 1;
-
-      for (const item of parsed) {
-        const rowDate = ghanaMode ? (item.date || defaultDate) : firstDate;
-        const candidate = {
-          date: rowDate,
-          sourceImageIndex: sourceIndex,
-          label: item.label || `Tirage #${orderCounter}`,
-          gagnants: item.gagnants.slice(0, 5),
-          machine: normalizeMachineArray(item.machine)
-        };
-        const k = drawLogicalKey(candidate);
-        if (seenDraftKeys.has(k)) continue;
-        seenDraftKeys.add(k);
-        assembled.push({ tempId: `draft_${Date.now()}_${orderCounter}`, orderIndex: orderCounter++, ...candidate });
-      }
-
-      // Ghana : trier l'aperçu du plus récent au plus ancien
-      if (ghanaMode) {
-        assembled.sort((a, b) => String(b.date).localeCompare(String(a.date)));
-        assembled.forEach((row, i) => { row.orderIndex = i + 1; });
-      }
-
-      state.pendingDraftDraws = assembled;
-      st.textContent = ghanaMode
-        ? `${assembled.length} tirage(s) détecté(s) jour par jour (du plus récent au plus ancien) — vérifiez puis confirmez.`
-        : `${assembled.length} tirage(s) extrait(s) pour ${firstDate} — vérifiez puis confirmez.`;
-      renderEditableDraft
+    async function confirmSaveDraftDraws(){
+      if(!state.isAdmin) return showToast('Débloquez le PIN Admin.',true);
+      syncDraftInputsToState();
+      const gh=isGhana();
+      const ord=[...state.pendingDraftDraws].filter(r=>r.gagnants&&r.gagnants.length===5&&/^\d{4}-\d{2}-\d{2}$/.test(String(r.date||'')));
+      if(!ord.length) return showToast('Chaque tirage doit avoir une date et 5 Gagnants.',true);
+      if(gh) ord.sort((a,b)=>String(a.date).localeCompare(String(b.date))); else ord.sort((a,b)=>a.orderIndex-b.orderIndex);
+      const sc=new Map(); for(const d of state.draws) sc.set(String(d.date||''),Math.max(sc.get(String(d.date||''))||0,Number(d.slot)||0));
+      const prep=ord.map((r,i)=>{ const dt=gh?r.date:state.batchDate, sl=gh?1:((sc.get(dt)||0)+1); sc.set(dt,sl); return normalizeDrawRecord({id:`draw_${Date.now()}_${i+1}`,date:dt,slot:sl,label:r.label,gagnants:r.gagnants,machine:normalizeMachineArray(r.machine)}); });
+      const ex=new Set(state.draws.map(normalizeDrawKey)), fresh=[], dups=[];
+      for(const d of prep){ const k=normalizeDrawKey(d); if(!ex.has(k)){ ex.add(k); fresh.push(d); } else dups.push(d); }
+      if(!fresh.length) return showToast('Tous ces tirages existent déjà.',true);
+      let st=0, rd={};
+      try{ const res=await fetch(apiUrl('/api/draws'),{method:'POST',headers:adminHeaders(),body:JSON.stringify({game:state.activeGame,draws:fresh})}); st=res.status; rd=await res.json().catch(()=>({})); }catch(_){ rd={offline:true}; }
+      state.draws=dedupePreserveOrder([...fresh,...state.draws]);
+      localStorage.setItem(currentMeta().cacheKey,JSON.stringify({draws:state.draws,dailyProno:state.dailyProno}));
+      state.pendingDraftDraws=[]; document.getElementById('headerSummary').textContent=`${state.draws.length} tirages enregistrés`;
+      const disp=[...fresh].sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.slot-a.slot);
+      getDraftPreviewContainer().innerHTML=`<div class="insight-box"><div class="kicker">ENREGISTRÉ (${rd.addedCount??fresh.length} — ${state.activeGame.toUpperCase()} • HTTP ${st})</div>${disp.map(d=>`<div style="margin-top:6px;padding-bottom:6px;border-bottom:1px solid var(--border);"><strong>${escapeHtml(d.date)} — ${escapeHtml(d.label)}</strong><div style="font-size:13px;color:var(--green-light);font-weight:700;">Gagnants : ${formatNumsDash(d.gagnants)}</div><div style="font-size:13px;color:var(--primary);font-weight:700;">Machines : ${formatNumsDash(d.machine)}</div></div>`).join('')}</div>`;
+      const msg=`${fresh.length} tirage(s) ajouté(s)${dups.length?` (${dups.length} doublon(s))`:''}.`;
+      document.getElementById(state.activeDraftTarget==='image'?'updateImgStatus':'pasteStatus').textContent=msg;
+      populateVisitorDateSelect(); renderVisitorHistory(); runAutoPatternEngine(); runNumberFollowerSearch(); renderAdminDraws(); await refreshTwoSurPlans(false); showToast('Résultats enregistrés !');
+    }
+    async function validateAndUpdateFromImage(){
+      if(!state.isAdmin) return showToast('Débloquez le PIN Admin.',true);
+      const files=Array.from(document.getElementById('updateImgFiles').files||[]), cd=document.getElementById('updateImgDate').value||new Date().toISOString().slice(0,10);
+      if(!files.length) return showToast('Choisissez une image.',true);
+      const gh=isGhana(); state.activeDraftTarget='image'; state.batchDate=cd;
+      document.getElementById('pastePreview').innerHTML=''; document.getElementById('updateImgPreview').innerHTML='';
+      const st=document.getElementById('updateImgStatus'), bundles=[];
+      for(let i=0;i<files.length;i++){ st.textContent=`Lecture ${i+1}/${files.length}...`; const out=await Tesseract.recognize(files[i],'fra'); bundles.push({i:i+1,draws:parseOcrLinesBottomUp(out.data||{},cd)}); }
+      const seen=new Set(), list=[]; let idx=1;
+      for(const b of bundles) for(const it of b.draws){ const c={date:gh?(it.date||cd):cd,sourceImageIndex:b.i,label:it.label||`Tirage #${idx}`,gagnants:it.gagnants.slice(0,5),machine:normalizeMachineArray(it.machine)}; const k=drawLogicalKey(c); if(seen.has(k)) continue; seen.add(k); list.push({tempId:`draft_${Date.now()}_${idx}`,orderIndex:idx++,...c}); }
+      if(!list.length){ st.textContent='Aucun tirage détecté.'; return; }
+      if(gh){ list.sort((a,b)=>String(b.date).localeCompare(String(a.date))); list.forEach((r,i)=>{r.orderIndex=i+1;}); }
+      state.pendingDraftDraws=list; st.textContent=`${list.length} tirage(s) préparé(s).`; renderEditableDraftPreview();
+    }
+    async function addAdminDraw(){
+      if(!state.isAdmin) return showToast('Débloquez le PIN Admin.',true);
+      const date=document.getElementById('drawDate').value, label=document.getElementById('drawLabel').value.trim(), gag=parseNums(document.getElementById('drawGagnants').value).slice(0,5), mac=parseMachineFive(document.getElementById('drawMachine').value);
+      if(!date||!label||gag.length!==5) return showToast('Indiquez date, jeu et 5 Gagnants.',true);
+      const maxS=state.draws.filter(d=>d.date===date).reduce((m,d)=>Math.max(m,Number(d.slot||0)),0);
+      const nd=normalizeDrawRecord({id:'draw_'+Date.now(),date,slot:isGhana()?1:(maxS+1),label,gagnants:gag,machine:mac});
+      if(new Set(state.draws.map(normalizeDrawKey)).has(normalizeDrawKey(nd))) return showToast('Doublon déjà présent.',true);
+      try{ await fetch(apiUrl('/api/draws'),{method:'POST',headers:adminHeaders(),body:JSON.stringify({game:state.activeGame,draws:[nd]})}); }catch(_){}
+      state.draws=dedupePreserveOrder([nd,...state.draws]);
+      localStorage.setItem(currentMeta().cacheKey,JSON.stringify({draws:state.draws,dailyProno:state.dailyProno}));
+      document.getElementById('drawGagnants').value=''; document.getElementById('drawMachine').value='';
+      document.getElementById('headerSummary').textContent=`${state.draws.length} tirages enregistrés`;
+      populateVisitorDateSelect(); renderVisitorHistory(); runAutoPatternEngine(); runNumberFollowerSearch(); renderAdminDraws(); await refreshTwoSurPlans(false); showToast('Résultat enregistré !');
+    }
+    async function deleteAdminDraw(id){
+      if(!state.isAdmin) return showToast('Débloquez le PIN Admin.',true);
+      try{ await fetch(apiUrl('/api/draws/'+encodeURIComponent(id)),{method:'DELETE',headers:adminHeaders()}); }catch(_){}
+      state.draws=dedupePreserveOrder(state.draws.filter(d=>String(d.id)!==String(id)));
+      localStorage.setItem(currentMeta().cacheKey,JSON.stringify({draws:state.draws,dailyProno:state.dailyProno}));
+      document.getElementById('headerSummary').textContent=`${state.draws.length} tirages enregistrés`;
+      populateVisitorDateSelect(); renderVisitorHistory(); runAutoPatternEngine(); runNumberFollowerSearch(); renderAdminDraws(); await refreshTwoSurPlans(false); showToast('Supprimé.');
+    }
+    function renderAdminDraws(){
+      const el=document.getElementById('adminDrawsList'), clean=getLatestFirstDraws(state.draws);
+      if(!clean.length){ el.innerHTML='<div class="muted">Aucun tirage enregistré.</div>'; return; }
+      el.innerHTML=clean.map(d=>`<div class="history-item"><div class="history-head"><div><strong>${escapeHtml(d.date)} — ${escapeHtml(d.label||'')}</strong><div style="margin-top:4px;font-size:13px;color:var(--green-light);font-weight:700;">Gagnants : ${formatNumsDash(d.gagnants)}</div><div style="margin-top:2px;font-size:13px;color:var(--primary);font-weight:700;">Machines : ${formatNumsDash(d.machine)}</div></div><button class="btn danger" onclick="deleteAdminDraw('${d.id}')">Supprimer</button></div></div>`).join('');
+    }
+    const todayStr=new Date().toISOString().slice(0,10);
+    ['pronoDate','drawDate','updateImgDate','pasteDefaultDate'].forEach(id=>{ document.getElementById(id).value=todayStr; });
+    runStartupSequence();
+  </script>
+</body>
+</html>
