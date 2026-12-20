@@ -18,8 +18,6 @@ const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
 const GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
 
 const DATA_DIR = path.join(__dirname, 'data');
-const DB_FILE = path.join(DATA_DIR, 'lotopro_db.json');
-const TWO_SUR_FILE = path.join(DATA_DIR, 'two_sur_patterns.json');
 const TWO_SUR_SCHEMA_VERSION = 2;
 const SCAN_LAGS = [1, 2, 3, 4, 5, 7, 10];
 
@@ -60,9 +58,43 @@ const settingSchema = new mongoose.Schema(
   { _id: false }
 );
 
-const DrawModel = mongoose.models.Draw || mongoose.model('Draw', drawSchema, 'draws');
-const SchemaModel = mongoose.models.SchemaRule || mongoose.model('SchemaRule', schemaRuleSchema, 'schemas');
-const SettingModel = mongoose.models.Setting || mongoose.model('Setting', settingSchema, 'settings');
+// --- COLLECTIONS SÉPARÉES (MÊME BASE MONGODB ATLAS) ---
+const GAMES = {
+  lonaci: {
+    key: 'lonaci',
+    label: 'Loto Lonaci (Côte d\'Ivoire)',
+    defaultPronoTitle: 'Pronostic Yann jeux 10h',
+    DrawModel: mongoose.models.Draw || mongoose.model('Draw', drawSchema, 'draws'),
+    SchemaModel: mongoose.models.SchemaRule || mongoose.model('SchemaRule', schemaRuleSchema, 'schemas'),
+    SettingModel: mongoose.models.Setting || mongoose.model('Setting', settingSchema, 'settings'),
+    dbFile: path.join(DATA_DIR, 'lotopro_db.json'),
+    twoSurFile: path.join(DATA_DIR, 'two_sur_patterns.json')
+  },
+  ghana: {
+    key: 'ghana',
+    label: 'Loto Ghana',
+    defaultPronoTitle: 'Pronostic Ghana 5/90',
+    DrawModel: mongoose.models.DrawGhana || mongoose.model('DrawGhana', drawSchema, 'draws_ghana'),
+    SchemaModel: mongoose.models.SchemaRuleGhana || mongoose.model('SchemaRuleGhana', schemaRuleSchema, 'schemas_ghana'),
+    SettingModel: mongoose.models.SettingGhana || mongoose.model('SettingGhana', settingSchema, 'settings_ghana'),
+    dbFile: path.join(DATA_DIR, 'lotopro_ghana_db.json'),
+    twoSurFile: path.join(DATA_DIR, 'two_sur_patterns_ghana.json')
+  }
+};
+
+function resolveGame(req) {
+  const raw = String(
+    (req.query && req.query.game) ||
+    (req.body && req.body.game) ||
+    (req.headers && req.headers['x-game']) ||
+    'lonaci'
+  ).trim().toLowerCase();
+  return raw === 'ghana' ? 'ghana' : 'lonaci';
+}
+
+function getGameCfg(game) {
+  return game === 'ghana' ? GAMES.ghana : GAMES.lonaci;
+}
 
 let dbMode = 'local-json';
 let lastDbError = null;
@@ -157,34 +189,37 @@ function cleanPlainText(str) {
     .trim();
 }
 
-function defaultState() {
+function defaultState(game = 'lonaci') {
+  const cfg = getGameCfg(game);
   return {
     draws: [],
     schemas: [],
     dailyProno: {
-      title: 'Pronostic Yann jeux 10h',
+      title: cfg.defaultPronoTitle,
       date: todayISO(),
       slotLabel: 'Jeu 10h',
-      twoSur: '10-40',
-      perm: '10-40-20-50',
+      twoSur: '',
+      perm: '',
       note: ''
     },
     lastAgentReport: null
   };
 }
 
-function ensureLocalDb() {
+function ensureLocalDb(game = 'lonaci') {
+  const cfg = getGameCfg(game);
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-  if (!fs.existsSync(DB_FILE)) {
-    fs.writeFileSync(DB_FILE, JSON.stringify(defaultState(), null, 2), 'utf8');
+  if (!fs.existsSync(cfg.dbFile)) {
+    fs.writeFileSync(cfg.dbFile, JSON.stringify(defaultState(game), null, 2), 'utf8');
   }
 }
 
-function readLocalDb() {
-  ensureLocalDb();
+function readLocalDb(game = 'lonaci') {
+  const cfg = getGameCfg(game);
+  ensureLocalDb(game);
   try {
-    const raw = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
-    const def = defaultState();
+    const raw = JSON.parse(fs.readFileSync(cfg.dbFile, 'utf8'));
+    const def = defaultState(game);
     return {
       draws: Array.isArray(raw.draws) ? raw.draws : [],
       schemas: Array.isArray(raw.schemas) ? raw.schemas : [],
@@ -194,35 +229,38 @@ function readLocalDb() {
       lastAgentReport: raw.lastAgentReport || null
     };
   } catch (_) {
-    const def = defaultState();
-    fs.writeFileSync(DB_FILE, JSON.stringify(def, null, 2), 'utf8');
+    const def = defaultState(game);
+    fs.writeFileSync(cfg.dbFile, JSON.stringify(def, null, 2), 'utf8');
     return def;
   }
 }
 
-function writeLocalDb(data) {
-  ensureLocalDb();
-  fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf8');
+function writeLocalDb(game, data) {
+  const cfg = getGameCfg(game);
+  ensureLocalDb(game);
+  fs.writeFileSync(cfg.dbFile, JSON.stringify(data, null, 2), 'utf8');
 }
 
-async function saveSetting(key, value) {
+async function saveSetting(game, key, value) {
+  const cfg = getGameCfg(game);
   if (dbMode === 'mongodb') {
-    await SettingModel.findOneAndUpdate(
+    await cfg.SettingModel.findOneAndUpdate(
       { key },
       { $set: { value, updatedAt: new Date() } },
       { upsert: true, new: true }
     );
   } else {
-    const local = readLocalDb();
+    const local = readLocalDb(game);
     local[key] = value;
-    writeLocalDb(local);
+    writeLocalDb(game, local);
   }
 }
 
 async function initDatabase() {
   if (!MONGODB_URI) {
     dbMode = 'local-json';
-    ensureLocalDb();
+    ensureLocalDb('lonaci');
+    ensureLocalDb('ghana');
     return;
   }
 
@@ -233,24 +271,26 @@ async function initDatabase() {
     });
     dbMode = 'mongodb';
     lastDbError = null;
-    console.log('Connecté à MongoDB Atlas');
+    console.log('Connecté à MongoDB Atlas (Lonaci & Ghana séparés)');
   } catch (err) {
     dbMode = 'local-json';
     lastDbError = err.message || String(err);
-    console.error('Erreur MongoDB Atlas, bascule sur lotopro_db.json :', lastDbError);
-    ensureLocalDb();
+    console.error('Erreur MongoDB Atlas, bascule sur JSON local :', lastDbError);
+    ensureLocalDb('lonaci');
+    ensureLocalDb('ghana');
   }
 }
 
-async function getFullState() {
+async function getFullState(game = 'lonaci') {
+  const cfg = getGameCfg(game);
   if (dbMode === 'mongodb') {
     const [draws, schemas, pronoDoc, reportDoc] = await Promise.all([
-      DrawModel.find({}).lean(),
-      SchemaModel.find({}).lean(),
-      SettingModel.findOne({ key: 'dailyProno' }).lean(),
-      SettingModel.findOne({ key: 'lastAgentReport' }).lean()
+      cfg.DrawModel.find({}).lean(),
+      cfg.SchemaModel.find({}).lean(),
+      cfg.SettingModel.findOne({ key: 'dailyProno' }).lean(),
+      cfg.SettingModel.findOne({ key: 'lastAgentReport' }).lean()
     ]);
-    const def = defaultState();
+    const def = defaultState(game);
     return {
       draws,
       schemas,
@@ -258,7 +298,7 @@ async function getFullState() {
       lastAgentReport: reportDoc && reportDoc.value ? reportDoc.value : null
     };
   }
-  return readLocalDb();
+  return readLocalDb(game);
 }
 
 function requireAdminPin(req, res, next) {
@@ -686,7 +726,6 @@ function buildTwoSurPatternsAndPlans(chron, minPairCount = 2, lookback = 10) {
   const n = chron.length;
   const pairIndices = new Map();
 
-  // 1) Repérer tous les Two sûr sortis dans GAGNANTS
   for (let i = 0; i < n; i++) {
     const g = [...new Set(cleanFiveNums(chron[i].gagnants))].sort((a, b) => a - b);
     for (let a = 0; a < g.length; a++) {
@@ -705,7 +744,6 @@ function buildTwoSurPatternsAndPlans(chron, minPairCount = 2, lookback = 10) {
   for (const [pairKey, idxs] of pairIndices.entries()) {
     if (idxs.length < minPairCount) continue;
 
-    // Liste complète des sorties exactes (dates, jeu, gagnants, machine)
     const dates = idxs
       .map(idx => ({
         date: chron[idx].date,
@@ -724,7 +762,6 @@ function buildTwoSurPatternsAndPlans(chron, minPairCount = 2, lookback = 10) {
       dates
     });
 
-    // 2) Analyse inversée J-1 à J-10 en comptabilisant GAGNANTS ET MACHINE
     const validIdxs = idxs.filter(idx => idx >= 1);
     if (validIdxs.length < minPairCount) continue;
 
@@ -747,7 +784,6 @@ function buildTwoSurPatternsAndPlans(chron, minPairCount = 2, lookback = 10) {
       }
     }
 
-    // Pions déclencheurs répétés (vus >= 2 fois et >= 50 %)
     const allRepeatedTriggers = [];
     for (const [k, count] of lagSourceHits.entries()) {
       if (count < 2) continue;
@@ -767,7 +803,6 @@ function buildTwoSurPatternsAndPlans(chron, minPairCount = 2, lookback = 10) {
 
     if (!allRepeatedTriggers.length) continue;
 
-    // Garder les pions les plus forts en ordre chronologique (J-10 -> J-1)
     const bestTriggers = [...allRepeatedTriggers]
       .sort((a, b) => b.wilsonPercent - a.wilsonPercent || b.count - a.count || a.lag - b.lag)
       .slice(0, 6)
@@ -788,7 +823,6 @@ function buildTwoSurPatternsAndPlans(chron, minPairCount = 2, lookback = 10) {
       dates
     });
 
-    // 3) Vérifier si le plan est ACTIF en ce moment (nettoyage auto des plans cassés/expirés)
     const maxTriggerLag = Math.max(...bestTriggers.map(t => t.lag));
     const maxTargetIdx = n + maxTriggerLag - 1;
 
@@ -858,7 +892,6 @@ function buildTwoSurPatternsAndPlans(chron, minPairCount = 2, lookback = 10) {
         };
       });
 
-      // Supprimer tout plan dont un pion attendu n'est pas sorti, ou dont aucun pion n'a encore joué
       if (missedCount > 0 || matchedCount === 0) continue;
 
       const drawsLeft = targetIdx - n;
@@ -920,14 +953,15 @@ function buildTwoSurPatternsAndPlans(chron, minPairCount = 2, lookback = 10) {
   };
 }
 
-async function refreshAndPersistTwoSurPatterns(minPairCount = 2) {
-  const full = await getFullState();
+async function refreshAndPersistTwoSurPatterns(game = 'lonaci', minPairCount = 2) {
+  const cfg = getGameCfg(game);
+  const full = await getFullState(game);
   const chron = sortDrawsChronologically(full.draws);
   const payload = buildTwoSurPatternsAndPlans(chron, minPairCount, 10);
 
-  ensureLocalDb();
-  fs.writeFileSync(TWO_SUR_FILE, JSON.stringify(payload, null, 2), 'utf8');
-  await saveSetting('twoSurPatterns', payload);
+  ensureLocalDb(game);
+  fs.writeFileSync(cfg.twoSurFile, JSON.stringify(payload, null, 2), 'utf8');
+  await saveSetting(game, 'twoSurPatterns', payload);
   return payload;
 }
 
@@ -1075,7 +1109,8 @@ const AGENT_TOOLS = [
   }
 ];
 
-async function executeAgentTool(name, args = {}, cachedState) {
+async function executeAgentTool(game, name, args = {}, cachedState) {
+  const cfg = getGameCfg(game);
   const chron = sortDrawsChronologically(cachedState.draws);
 
   if (name === 'scan_all_patterns') return scanAllPatterns(chron);
@@ -1214,20 +1249,20 @@ async function executeAgentTool(name, args = {}, cachedState) {
     };
 
     if (dbMode === 'mongodb') {
-      const exists = await SchemaModel.findOne({ title: item.title }).lean();
+      const exists = await cfg.SchemaModel.findOne({ title: item.title }).lean();
       if (!exists) {
-        await SchemaModel.create(item);
+        await cfg.SchemaModel.create(item);
         cachedState.schemas.unshift(item);
       } else {
         return { saved: false, alreadyExists: true, schema: exists };
       }
     } else {
-      const local = readLocalDb();
+      const local = readLocalDb(game);
       if (local.schemas.some(s => s.title === item.title)) {
         return { saved: false, alreadyExists: true, title: item.title };
       }
       local.schemas.unshift(item);
-      writeLocalDb(local);
+      writeLocalDb(game, local);
       cachedState.schemas.unshift(item);
     }
 
@@ -1237,12 +1272,12 @@ async function executeAgentTool(name, args = {}, cachedState) {
   return { error: `Outil inconnu : ${name}` };
 }
 
-async function runGeminiAgentLoop({ contents, systemText, maxSteps = 3, preloadedState = null }) {
+async function runGeminiAgentLoop({ game = 'lonaci', contents, systemText, maxSteps = 3, preloadedState = null }) {
   if (!GEMINI_API_KEY) {
     throw new Error('GEMINI_API_KEY non configurée.');
   }
 
-  const cachedState = preloadedState || (await getFullState());
+  const cachedState = preloadedState || (await getFullState(game));
   const workingContents = [...contents];
   const toolsUsed = [];
   const savedSchemas = [];
@@ -1278,7 +1313,7 @@ async function runGeminiAgentLoop({ contents, systemText, maxSteps = 3, preloade
       const toolArgs = fc.args || {};
       toolsUsed.push(toolName);
 
-      const toolResult = await executeAgentTool(toolName, toolArgs, cachedState);
+      const toolResult = await executeAgentTool(game, toolName, toolArgs, cachedState);
       if (toolName === 'save_schema' && toolResult && toolResult.saved && toolResult.schema) {
         savedSchemas.push(toolResult.schema);
       }
@@ -1301,11 +1336,12 @@ async function runGeminiAgentLoop({ contents, systemText, maxSteps = 3, preloade
   };
 }
 
-async function runAutoAgentAfterNewDraws(newDraws) {
+async function runAutoAgentAfterNewDraws(game, newDraws) {
   if (!GEMINI_API_KEY || !Array.isArray(newDraws) || !newDraws.length) return;
+  const cfg = getGameCfg(game);
   try {
     const latest = newDraws[newDraws.length - 1];
-    const systemText = `Tu es un agent d'analyse Loto 5/90 connecté à la base (${dbMode}).
+    const systemText = `Tu es un agent d'analyse ${cfg.label} 5/90 connecté uniquement à la base ${game.toUpperCase()} (${dbMode}).
 BUT DU JEU : pour gagner, il faut trouver 2 numéros parmi les 5 numéros Gagnants du prochain tirage.
 Dernier tirage : ${latest.date} — ${latest.label} [${(latest.gagnants || []).join(', ')}].
 
@@ -1321,6 +1357,7 @@ Perm : AA - BB - CC - DD (WW % historique)
 Backtest (N tirages) : Two sûr X/N • Perm Y/N`;
 
     const result = await runGeminiAgentLoop({
+      game,
       contents: [
         {
           role: 'user',
@@ -1335,7 +1372,7 @@ Backtest (N tirages) : Two sûr X/N • Perm Y/N`;
       maxSteps: 3
     });
 
-    await saveSetting('lastAgentReport', {
+    await saveSetting(game, 'lastAgentReport', {
       triggeredBy: `${latest.date} — ${latest.label} (${(latest.gagnants || []).join('-')})`,
       reply: result.reply,
       toolsUsed: Array.from(new Set(result.toolsUsed)),
@@ -1343,8 +1380,8 @@ Backtest (N tirages) : Two sûr X/N • Perm Y/N`;
       createdAt: new Date().toISOString()
     });
   } catch (err) {
-    console.error('Erreur Agent IA automatique :', err.message);
-    await saveSetting('lastAgentReport', {
+    console.error(`Erreur Agent IA automatique (${game}) :`, err.message);
+    await saveSetting(game, 'lastAgentReport', {
       triggeredBy: 'Dernier ajout',
       error: err.message,
       createdAt: new Date().toISOString()
@@ -1358,6 +1395,7 @@ app.get('/api/health', (req, res) => {
   res.json({
     ok: true,
     dbMode,
+    games: ['lonaci', 'ghana'],
     aiConfigured: Boolean(GEMINI_API_KEY),
     geminiModel: GEMINI_MODEL,
     lastDbError
@@ -1374,9 +1412,11 @@ app.post('/api/auth', (req, res) => {
 
 app.get('/api/data', async (req, res) => {
   try {
-    const data = await getFullState();
+    const game = resolveGame(req);
+    const data = await getFullState(game);
     res.json({
       ok: true,
+      game,
       dbMode,
       aiConfigured: Boolean(GEMINI_API_KEY),
       draws: data.draws,
@@ -1391,8 +1431,9 @@ app.get('/api/data', async (req, res) => {
 
 app.get('/api/agent-report', requireAdminPin, async (req, res) => {
   try {
-    const data = await getFullState();
-    res.json({ ok: true, lastAgentReport: data.lastAgentReport || null });
+    const game = resolveGame(req);
+    const data = await getFullState(game);
+    res.json({ ok: true, game, lastAgentReport: data.lastAgentReport || null });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
@@ -1400,13 +1441,15 @@ app.get('/api/agent-report', requireAdminPin, async (req, res) => {
 
 app.get('/api/two-sur-patterns', requireAdminPin, async (req, res) => {
   try {
+    const game = resolveGame(req);
+    const cfg = getGameCfg(game);
     const minPairCount = Number(req.query.minCount) === 3 ? 3 : 2;
     let payload = null;
     if (dbMode === 'mongodb') {
-      const doc = await SettingModel.findOne({ key: 'twoSurPatterns' }).lean();
+      const doc = await cfg.SettingModel.findOne({ key: 'twoSurPatterns' }).lean();
       payload = doc && doc.value ? doc.value : null;
-    } else if (fs.existsSync(TWO_SUR_FILE)) {
-      payload = JSON.parse(fs.readFileSync(TWO_SUR_FILE, 'utf8'));
+    } else if (fs.existsSync(cfg.twoSurFile)) {
+      payload = JSON.parse(fs.readFileSync(cfg.twoSurFile, 'utf8'));
     }
 
     if (
@@ -1415,10 +1458,10 @@ app.get('/api/two-sur-patterns', requireAdminPin, async (req, res) => {
       !Array.isArray(payload.playedPairs) ||
       payload.minPairCount !== minPairCount
     ) {
-      payload = await refreshAndPersistTwoSurPatterns(minPairCount);
+      payload = await refreshAndPersistTwoSurPatterns(game, minPairCount);
     }
 
-    res.json({ ok: true, ...payload });
+    res.json({ ok: true, game, ...payload });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
@@ -1426,9 +1469,10 @@ app.get('/api/two-sur-patterns', requireAdminPin, async (req, res) => {
 
 app.post('/api/two-sur-patterns/refresh', requireAdminPin, async (req, res) => {
   try {
+    const game = resolveGame(req);
     const minPairCount = Number(req.body && req.body.minCount) === 3 ? 3 : 2;
-    const payload = await refreshAndPersistTwoSurPatterns(minPairCount);
-    res.json({ ok: true, ...payload });
+    const payload = await refreshAndPersistTwoSurPatterns(game, minPairCount);
+    res.json({ ok: true, game, ...payload });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
@@ -1436,9 +1480,11 @@ app.post('/api/two-sur-patterns/refresh', requireAdminPin, async (req, res) => {
 
 app.post('/api/prono', requireAdminPin, async (req, res) => {
   try {
+    const game = resolveGame(req);
+    const cfg = getGameCfg(game);
     const incoming = (req.body && req.body.dailyProno) || {};
     const prono = {
-      title: String(incoming.title || 'Pronostic Yann jeux 10h').trim(),
+      title: String(incoming.title || cfg.defaultPronoTitle).trim(),
       date: normalizeDateStr(incoming.date),
       slotLabel: String(incoming.slotLabel || 'Jeu 10h').trim(),
       twoSur: String(incoming.twoSur || '').trim(),
@@ -1447,8 +1493,8 @@ app.post('/api/prono', requireAdminPin, async (req, res) => {
       updatedAt: new Date().toISOString()
     };
 
-    await saveSetting('dailyProno', prono);
-    res.json({ ok: true, dailyProno: prono });
+    await saveSetting(game, 'dailyProno', prono);
+    res.json({ ok: true, game, dailyProno: prono });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
@@ -1456,9 +1502,11 @@ app.post('/api/prono', requireAdminPin, async (req, res) => {
 
 app.post('/api/draws', requireAdminPin, async (req, res) => {
   try {
+    const game = resolveGame(req);
+    const cfg = getGameCfg(game);
     const body = req.body || {};
     const rawList = Array.isArray(body.draws) ? body.draws : [body];
-    const current = await getFullState();
+    const current = await getFullState(game);
     const existingKeys = new Set(current.draws.map(d => drawUniqueKey(d)));
 
     let batchDate = null;
@@ -1504,23 +1552,23 @@ app.post('/api/draws', requireAdminPin, async (req, res) => {
 
     if (toAdd.length > 0) {
       if (dbMode === 'mongodb') {
-        await DrawModel.insertMany(toAdd, { ordered: false }).catch(() => {});
+        await cfg.DrawModel.insertMany(toAdd, { ordered: false }).catch(() => {});
       } else {
         current.draws.push(...toAdd);
-        writeLocalDb(current);
+        writeLocalDb(game, current);
       }
 
-      // Mise à jour synchrone pour supprimer immédiatement les plans expirés ou cassés
-      await refreshAndPersistTwoSurPatterns(2).catch(() => {});
+      await refreshAndPersistTwoSurPatterns(game, 2).catch(() => {});
 
       if (GEMINI_API_KEY) {
-        runAutoAgentAfterNewDraws(toAdd).catch(() => {});
+        runAutoAgentAfterNewDraws(game, toAdd).catch(() => {});
       }
     }
 
-    const updated = await getFullState();
+    const updated = await getFullState(game);
     res.json({
       ok: true,
+      game,
       dbMode,
       addedCount: toAdd.length,
       duplicatesSkipped,
@@ -1534,21 +1582,23 @@ app.post('/api/draws', requireAdminPin, async (req, res) => {
 
 app.delete('/api/draws/:id', requireAdminPin, async (req, res) => {
   try {
+    const game = resolveGame(req);
+    const cfg = getGameCfg(game);
     const id = String(req.params.id || '').trim();
     if (!id) return res.status(400).json({ ok: false, error: 'ID manquant.' });
 
     if (dbMode === 'mongodb') {
-      await DrawModel.deleteOne({ id });
+      await cfg.DrawModel.deleteOne({ id });
     } else {
-      const local = readLocalDb();
+      const local = readLocalDb(game);
       local.draws = local.draws.filter(d => d.id !== id);
-      writeLocalDb(local);
+      writeLocalDb(game, local);
     }
 
-    await refreshAndPersistTwoSurPatterns(2).catch(() => {});
+    await refreshAndPersistTwoSurPatterns(game, 2).catch(() => {});
 
-    const updated = await getFullState();
-    res.json({ ok: true, draws: updated.draws });
+    const updated = await getFullState(game);
+    res.json({ ok: true, game, draws: updated.draws });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
@@ -1556,6 +1606,8 @@ app.delete('/api/draws/:id', requireAdminPin, async (req, res) => {
 
 app.post('/api/schemas', requireAdminPin, async (req, res) => {
   try {
+    const game = resolveGame(req);
+    const cfg = getGameCfg(game);
     const raw = (req.body && req.body.schema) || req.body || {};
     const title = String(raw.title || '').trim();
     if (!title) {
@@ -1571,20 +1623,20 @@ app.post('/api/schemas', requireAdminPin, async (req, res) => {
     };
 
     if (dbMode === 'mongodb') {
-      const exists = await SchemaModel.findOne({ title: item.title }).lean();
+      const exists = await cfg.SchemaModel.findOne({ title: item.title }).lean();
       if (!exists) {
-        await SchemaModel.create(item);
+        await cfg.SchemaModel.create(item);
       }
     } else {
-      const local = readLocalDb();
+      const local = readLocalDb(game);
       if (!local.schemas.some(s => s.title === item.title)) {
         local.schemas.unshift(item);
-        writeLocalDb(local);
+        writeLocalDb(game, local);
       }
     }
 
-    const updated = await getFullState();
-    res.json({ ok: true, schemas: updated.schemas });
+    const updated = await getFullState(game);
+    res.json({ ok: true, game, schemas: updated.schemas });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
@@ -1596,17 +1648,19 @@ app.post('/api/ai-chat', requireAdminPin, async (req, res) => {
       return res.status(400).json({ ok: false, error: 'GEMINI_API_KEY non configurée.' });
     }
 
+    const game = resolveGame(req);
+    const cfg = getGameCfg(game);
     const { messages, imageBase64, mimeType } = req.body || {};
     const safeMessages = Array.isArray(messages) ? messages.slice(-10) : [];
     if (!safeMessages.length && !imageBase64) {
       return res.status(400).json({ ok: false, error: 'Écris un message ou joins une image.' });
     }
 
-    const preloadedState = await getFullState();
+    const preloadedState = await getFullState(game);
     const chron = sortDrawsChronologically(preloadedState.draws);
     const lastDraw = chron[chron.length - 1] || null;
 
-    const systemText = `Tu es un agent IA d'analyse Loto 5/90 connecté uniquement à la base de l'application (${chron.length} tirages, mode ${dbMode}).
+    const systemText = `Tu es un agent IA d'analyse ${cfg.label} 5/90 connecté uniquement à la base ${game.toUpperCase()} (${chron.length} tirages, mode ${dbMode}).
 BUT DU JEU : pour gagner, il faut trouver 2 numéros parmi les 5 numéros Gagnants du prochain tirage.
 Dernier tirage : ${lastDraw ? `${lastDraw.date} — ${lastDraw.label} [${(lastDraw.gagnants || []).join(', ')}]` : 'aucun'}.
 
@@ -1646,6 +1700,7 @@ Consignes :
     }
 
     const result = await runGeminiAgentLoop({
+      game,
       contents,
       systemText,
       maxSteps: 3,
@@ -1654,6 +1709,7 @@ Consignes :
 
     res.json({
       ok: true,
+      game,
       dbMode,
       response: {
         reply: result.reply,
@@ -1672,14 +1728,16 @@ app.post('/api/ai-predict', requireAdminPin, async (req, res) => {
       return res.status(400).json({ ok: false, error: 'GEMINI_API_KEY non configurée.' });
     }
 
-    const preloadedState = await getFullState();
+    const game = resolveGame(req);
+    const cfg = getGameCfg(game);
+    const preloadedState = await getFullState(game);
     const chron = sortDrawsChronologically(preloadedState.draws);
     const lastDraw = chron[chron.length - 1] || null;
     if (!lastDraw) {
       return res.status(400).json({ ok: false, error: 'Aucun tirage enregistré dans la base.' });
     }
 
-    const systemText = `Tu es un agent d'analyse Loto 5/90 connecté à la base (${dbMode}).
+    const systemText = `Tu es un agent d'analyse ${cfg.label} 5/90 connecté uniquement à la base ${game.toUpperCase()} (${dbMode}).
 BUT DU JEU : pour gagner, il faut trouver 2 numéros parmi les 5 numéros Gagnants du prochain tirage.
 Dernier tirage : ${lastDraw.date} — ${lastDraw.label} [${(lastDraw.gagnants || []).join(', ')}].
 
@@ -1694,12 +1752,13 @@ Perm : AA - BB - CC - DD (WW % historique)
 Backtest (N tirages) : Two sûr X/N • Perm Y/N`;
 
     const result = await runGeminiAgentLoop({
+      game,
       contents: [
         {
           role: 'user',
           parts: [
             {
-              text: `Analyse la base à partir du dernier tirage (${lastDraw.date} ${lastDraw.label} [${(lastDraw.gagnants || []).join('-')}]) avec scan_all_patterns et retourne uniquement le format compact demandé.`
+              text: `Analyse la base ${game.toUpperCase()} à partir du dernier tirage (${lastDraw.date} ${lastDraw.label} [${(lastDraw.gagnants || []).join('-')}]) avec scan_all_patterns et retourne uniquement le format compact demandé.`
             }
           ]
         }
@@ -1710,7 +1769,7 @@ Backtest (N tirages) : Two sûr X/N • Perm Y/N`;
     });
 
     const lastDrawLabel = `${lastDraw.date} — ${lastDraw.label} (${(lastDraw.gagnants || []).join('-')})`;
-    await saveSetting('lastAgentReport', {
+    await saveSetting(game, 'lastAgentReport', {
       triggeredBy: lastDrawLabel,
       reply: result.reply,
       toolsUsed: Array.from(new Set(result.toolsUsed)),
@@ -1720,6 +1779,7 @@ Backtest (N tirages) : Two sûr X/N • Perm Y/N`;
 
     res.json({
       ok: true,
+      game,
       dbMode,
       lastDrawLabel,
       reply: result.reply,
