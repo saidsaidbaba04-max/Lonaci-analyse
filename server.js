@@ -13,7 +13,7 @@ const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
 const GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
 
 const DATA_DIR = path.join(__dirname, 'data');
-const TWO_SUR_SCHEMA_VERSION = 6;
+const TWO_SUR_SCHEMA_VERSION = 8;
 const MIN_TRIGGER_PAWNS_PLAYED = 2;
 const SCAN_LAGS = [1, 2, 3, 4, 5, 7, 10];
 
@@ -254,6 +254,7 @@ function buildTwoSurPatternsAndPlans(chron, minPairCount = 2, lookbackInput = nu
 
   for (const [pairKey, idxs] of pairIndices.entries()) {
     if (idxs.length < minPairCount) continue;
+    const [pairA, pairB] = pairKey.split('-').map(Number);
     const allPairDates = idxs.map(idx => ({ date: chron[idx].date, slot: chron[idx].slot || 0, label: chron[idx].label || 'Tirage', gagnants: cleanFiveNums(chron[idx].gagnants), machine: cleanFiveNums(chron[idx].machine) })).sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.slot - a.slot);
     playedPairs.push({ pair: pairKey, count: idxs.length, lastDate: allPairDates[0] ? allPairDates[0].date : '', lastLabel: allPairDates[0] ? allPairDates[0].label : '', dates: allPairDates });
 
@@ -279,8 +280,20 @@ function buildTwoSurPatternsAndPlans(chron, minPairCount = 2, lookbackInput = nu
     const pairPlans = Array.from(pairPlanMap.values()).sort((a, b) => b.matchIdxs.length - a.matchIdxs.length || b.triggers.length - a.triggers.length || String(b.planDates[0]?.date || '').localeCompare(String(a.planDates[0]?.date || '')));
     pairPlans.forEach((plan, pIdx) => {
       const planNumber = pIdx + 1, planLabel = `Plan #${planNumber}`;
-      patterns.push({ id: `pat_${pairKey}_p${planNumber}`, pair: pairKey, planLabel, pairOccurrences: idxs.length, planOccurrences: plan.matchIdxs.length, ratePercent: plan.ratePercent, wilsonPercent: plan.wilsonPercent, triggers: plan.triggers, planDates: plan.planDates, dates: allPairDates });
       const maxLag = Math.max(...plan.triggers.map(t => t.lag));
+      let realTriggeredCount = 0, realHits = 0;
+      const realMissedDates = [];
+      for (let idx = maxLag; idx < n; idx++) {
+        if (plan.triggers.every(t => drawContainsWithSource(chron[idx - t.lag], t.num, t.source))) {
+          realTriggeredCount++;
+          const g = cleanFiveNums(chron[idx].gagnants);
+          if (g.includes(pairA) && g.includes(pairB)) realHits++;
+          else realMissedDates.push({ date: chron[idx].date, slot: chron[idx].slot || 0, label: chron[idx].label || 'Tirage', gagnants: g, machine: cleanFiveNums(chron[idx].machine) });
+        }
+      }
+      realMissedDates.sort((x, y) => String(y.date).localeCompare(String(x.date)) || y.slot - x.slot);
+      const realSuccessRatePercent = realTriggeredCount > 0 ? Math.round((realHits / realTriggeredCount) * 100) : 100;
+      patterns.push({ id: `pat_${pairKey}_p${planNumber}`, pair: pairKey, planLabel, pairOccurrences: idxs.length, planOccurrences: plan.matchIdxs.length, ratePercent: plan.ratePercent, wilsonPercent: plan.wilsonPercent, realHits, realTriggeredCount, realSuccessRatePercent, realMissedDates, triggers: plan.triggers, planDates: plan.planDates, dates: allPairDates });
       for (let targetIdx = n; targetIdx <= n + maxLag - 1; targetIdx++) {
         let matchedCount = 0, missedCount = 0, waitingCount = 0;
         const triggerChecks = plan.triggers.map(t => {
@@ -291,16 +304,17 @@ function buildTwoSurPatternsAndPlans(chron, minPairCount = 2, lookbackInput = nu
         });
         if (missedCount > 0 || matchedCount < MIN_TRIGGER_PAWNS_PLAYED) continue;
         const drawsLeft = targetIdx - n, allTriggersMatched = matchedCount === plan.triggers.length && waitingCount === 0;
+        const triggerProgressPercent = Math.round((matchedCount / Math.max(1, plan.triggers.length)) * 100);
         const status = allTriggersMatched && drawsLeft === 0 ? 'alerte_jour_j' : drawsLeft === 0 ? 'jour_j' : drawsLeft === 1 ? 'veille' : 'en_cours';
         const activeKey = `${pairKey}__${plan.sig}__${targetIdx}`;
-        if (!activeMap.has(activeKey)) activeMap.set(activeKey, { pair: pairKey, planNumber, planLabel, pairTotalPlans: pairPlans.length, pairOccurrences: idxs.length, planOccurrences: plan.matchIdxs.length, lookback, drawsLeft, status, allTriggersMatched, matchedCount, waitingCount, totalTriggers: plan.triggers.length, ratePercent: plan.ratePercent, wilsonPercent: plan.wilsonPercent, triggersStatus: triggerChecks, planDates: plan.planDates, dates: allPairDates });
+        if (!activeMap.has(activeKey)) activeMap.set(activeKey, { pair: pairKey, planNumber, planLabel, pairTotalPlans: pairPlans.length, pairOccurrences: idxs.length, planOccurrences: plan.matchIdxs.length, realHits, realTriggeredCount, realSuccessRatePercent, realMissedDates, lookback, drawsLeft, status, allTriggersMatched, matchedCount, waitingCount, totalTriggers: plan.triggers.length, triggerProgressPercent, ratePercent: plan.ratePercent, wilsonPercent: plan.wilsonPercent, triggersStatus: triggerChecks, planDates: plan.planDates, dates: allPairDates });
       }
     });
   }
 
   playedPairs.sort((a, b) => b.count - a.count || String(b.lastDate).localeCompare(String(a.lastDate)));
   patterns.sort((a, b) => b.planOccurrences - a.planOccurrences || b.triggers.length - a.triggers.length || b.wilsonPercent - a.wilsonPercent);
-  const activePlans = Array.from(activeMap.values()).sort((a, b) => ((b.allTriggersMatched && b.drawsLeft === 0) ? 1 : 0) - ((a.allTriggersMatched && a.drawsLeft === 0) ? 1 : 0) || a.drawsLeft - b.drawsLeft || b.matchedCount - a.matchedCount || (b.matchedCount / Math.max(1, b.totalTriggers)) - (a.matchedCount / Math.max(1, a.totalTriggers)) || b.planOccurrences - a.planOccurrences).slice(0, 80);
+  const activePlans = Array.from(activeMap.values()).sort((a, b) => ((b.allTriggersMatched && b.drawsLeft === 0) ? 1 : 0) - ((a.allTriggersMatched && a.drawsLeft === 0) ? 1 : 0) || a.drawsLeft - b.drawsLeft || b.matchedCount - a.matchedCount || (b.matchedCount / Math.max(1, b.totalTriggers)) - (a.matchedCount / Math.max(1, a.totalTriggers)) || b.realSuccessRatePercent - a.realSuccessRatePercent || b.planOccurrences - a.planOccurrences).slice(0, 80);
 
   return { schemaVersion: TWO_SUR_SCHEMA_VERSION, updatedAt: new Date().toISOString(), minPairCount, minTriggerPawnsPlayed: MIN_TRIGGER_PAWNS_PLAYED, lookback, totalDraws: n, totalPlayedPairs: playedPairs.length, totalPatterns: patterns.length, playedPairs: playedPairs.slice(0, 200), activePlans };
 }
