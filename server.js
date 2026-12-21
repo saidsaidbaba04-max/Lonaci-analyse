@@ -13,7 +13,7 @@ const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
 const GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
 
 const DATA_DIR = path.join(__dirname, 'data');
-const TWO_SUR_SCHEMA_VERSION = 8;
+const TWO_SUR_SCHEMA_VERSION = 9;
 const MIN_TRIGGER_PAWNS_PLAYED = 2;
 const SCAN_LAGS = [1, 2, 3, 4, 5, 7, 10];
 
@@ -234,6 +234,137 @@ function scanAllPatterns(chron) {
 }
 
 const drawContainsWithSource = (d, num, src) => d ? (src === 'Machine' ? cleanFiveNums(d.machine).includes(num) : cleanFiveNums(d.gagnants).includes(num)) : false;
+const getNumAtPos = (d, src, pos) => {
+  if (!d) return 0;
+  const arr = src === 'Machine' ? cleanFiveNums(d.machine) : cleanFiveNums(d.gagnants);
+  const v = arr[pos];
+  return Number.isInteger(v) && v >= 1 && v <= 90 ? v : 0;
+};
+
+function buildDisplacementPlans(chron, lookback, minHits = 2) {
+  const n = chron.length;
+  if (n < 3) return { displacementSingles: [], displacementPairs: [] };
+
+  // 1) Collect all winning 2-step displacement trajectories (lag1 > lag2 >= 1) across ENTIRE history
+  const hitCounts = new Map();
+  for (let idx = 2; idx < n; idx++) {
+    const winNums = cleanFiveNums(chron[idx].gagnants);
+    if (!winNums.length) continue;
+    const maxLag = Math.min(lookback, idx);
+    for (const num of winNums) {
+      const occs = [];
+      for (let lag = maxLag; lag >= 1; lag--) {
+        const prev = chron[idx - lag];
+        const g = cleanFiveNums(prev.gagnants);
+        const m = cleanFiveNums(prev.machine);
+        for (let p = 0; p < g.length; p++) if (g[p] === num) occs.push({ lag, src: 'Gagnant', pos: p });
+        for (let p = 0; p < m.length; p++) if (m[p] === num) occs.push({ lag, src: 'Machine', pos: p });
+      }
+      if (occs.length < 2) continue;
+      for (let a = 0; a < occs.length; a++) {
+        for (let b = a + 1; b < occs.length; b++) {
+          if (occs[a].lag <= occs[b].lag) continue;
+          const key = `${occs[a].lag}_${occs[a].src}_${occs[a].pos}__${occs[b].lag}_${occs[b].src}_${occs[b].pos}`;
+          hitCounts.set(key, (hitCounts.get(key) || 0) + 1);
+        }
+      }
+    }
+  }
+
+  // 2) Keep only trajectories that hit >= minHits AND are currently active for upcoming draw (targetIdx = n)
+  const activeSingles = [];
+  for (const [key, approxHits] of hitCounts.entries()) {
+    if (approxHits < minHits) continue;
+    const [p1, p2] = key.split('__');
+    const [lag1S, src1, pos1S] = p1.split('_');
+    const [lag2S, src2, pos2S] = p2.split('_');
+    const lag1 = Number(lag1S), pos1 = Number(pos1S), lag2 = Number(lag2S), pos2 = Number(pos2S);
+    if (n < lag1 || n < lag2) continue;
+    const x1 = getNumAtPos(chron[n - lag1], src1, pos1);
+    const x2 = getNumAtPos(chron[n - lag2], src2, pos2);
+    if (!x1 || x1 !== x2) continue;
+
+    // 3) Full historical verification (only counting 100% completed displacements!)
+    let realTriggeredCount = 0, realHits = 0;
+    const hitDates = [], missedDates = [];
+    for (let idx = lag1; idx < n; idx++) {
+      const h1 = getNumAtPos(chron[idx - lag1], src1, pos1);
+      const h2 = getNumAtPos(chron[idx - lag2], src2, pos2);
+      if (!h1 || h1 !== h2) continue;
+      realTriggeredCount++;
+      const g = cleanFiveNums(chron[idx].gagnants);
+      const rec = { num: h1, date: chron[idx].date, slot: chron[idx].slot || 0, label: chron[idx].label || 'Tirage', gagnants: g, machine: cleanFiveNums(chron[idx].machine) };
+      if (g.includes(h1)) { realHits++; hitDates.push(rec); }
+      else missedDates.push(rec);
+    }
+    if (realHits < minHits) continue;
+    hitDates.sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.slot - a.slot);
+    missedDates.sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.slot - a.slot);
+    const d1 = chron[n - lag1], d2 = chron[n - lag2];
+    activeSingles.push({
+      key,
+      num: x1,
+      lag1, src1, pos1: pos1 + 1,
+      lag2, src2, pos2: pos2 + 1,
+      formula: `J-${lag1} (pos ${pos1 + 1} ${src1}) → J-${lag2} (pos ${pos2 + 1} ${src2}) → Jour J`,
+      currentTrace: `${pad2(x1)} en pos ${pos1 + 1} (${src1}) le ${d1.date} • ${d1.label || 'Tirage'} → pos ${pos2 + 1} (${src2}) le ${d2.date} • ${d2.label || 'Tirage'} → attendu au Jour J`,
+      realHits,
+      realTriggeredCount,
+      realSuccessRatePercent: realTriggeredCount > 0 ? Math.round((realHits / realTriggeredCount) * 100) : 100,
+      hitDates: hitDates.slice(0, 15),
+      missedDates: missedDates.slice(0, 15)
+    });
+  }
+
+  activeSingles.sort((a, b) => b.realSuccessRatePercent - a.realSuccessRatePercent || b.realHits - a.realHits || a.lag1 - b.lag1);
+  const topSingles = activeSingles.slice(0, 50);
+
+  // 4) Build Two sûr (X - Y) pairs whenever two active trajectories point to two different numbers
+  const pairMap = new Map();
+  for (let i = 0; i < Math.min(topSingles.length, 25); i++) {
+    for (let j = i + 1; j < Math.min(topSingles.length, 25); j++) {
+      const a = topSingles[i], b = topSingles[j];
+      if (a.num === b.num) continue;
+      const [first, second] = a.num < b.num ? [a, b] : [b, a];
+      const pairKey = `${pad2(first.num)}-${pad2(second.num)}`;
+      if (pairMap.has(pairKey)) continue;
+
+      const maxLag = Math.max(first.lag1, second.lag1);
+      let realTriggeredCount = 0, realHits = 0;
+      const hitDates = [], missedDates = [];
+      for (let idx = maxLag; idx < n; idx++) {
+        const ax1 = getNumAtPos(chron[idx - first.lag1], first.src1, first.pos1 - 1);
+        const ax2 = getNumAtPos(chron[idx - first.lag2], first.src2, first.pos2 - 1);
+        const bx1 = getNumAtPos(chron[idx - second.lag1], second.src1, second.pos1 - 1);
+        const bx2 = getNumAtPos(chron[idx - second.lag2], second.src2, second.pos2 - 1);
+        if (!ax1 || ax1 !== ax2 || !bx1 || bx1 !== bx2 || ax1 === bx1) continue;
+        realTriggeredCount++;
+        const g = cleanFiveNums(chron[idx].gagnants);
+        const [pA, pB] = ax1 < bx1 ? [ax1, bx1] : [bx1, ax1];
+        const rec = { pair: `${pad2(pA)}-${pad2(pB)}`, date: chron[idx].date, slot: chron[idx].slot || 0, label: chron[idx].label || 'Tirage', gagnants: g, machine: cleanFiveNums(chron[idx].machine) };
+        if (g.includes(ax1) && g.includes(bx1)) { realHits++; hitDates.push(rec); }
+        else missedDates.push(rec);
+      }
+      hitDates.sort((x, y) => String(y.date).localeCompare(String(x.date)) || y.slot - x.slot);
+      missedDates.sort((x, y) => String(y.date).localeCompare(String(x.date)) || y.slot - x.slot);
+      pairMap.set(pairKey, {
+        pair: pairKey,
+        x: first,
+        y: second,
+        realHits,
+        realTriggeredCount,
+        realSuccessRatePercent: realTriggeredCount > 0 ? Math.round((realHits / realTriggeredCount) * 100) : 0,
+        combinedScore: (first.realSuccessRatePercent + second.realSuccessRatePercent) / 2 + (realHits * 15),
+        hitDates: hitDates.slice(0, 10),
+        missedDates: missedDates.slice(0, 10)
+      });
+    }
+  }
+
+  const displacementPairs = Array.from(pairMap.values()).sort((a, b) => b.realHits - a.realHits || b.combinedScore - a.combinedScore).slice(0, 30);
+  return { displacementSingles: topSingles, displacementPairs };
+}
+
 function getTriggerSetForIndex(chron, idx, lookback) {
   const out = new Set(), maxLag = Math.min(lookback, idx);
   for (let lag = 1; lag <= maxLag; lag++) {
@@ -316,7 +447,9 @@ function buildTwoSurPatternsAndPlans(chron, minPairCount = 2, lookbackInput = nu
   patterns.sort((a, b) => b.planOccurrences - a.planOccurrences || b.triggers.length - a.triggers.length || b.wilsonPercent - a.wilsonPercent);
   const activePlans = Array.from(activeMap.values()).sort((a, b) => ((b.allTriggersMatched && b.drawsLeft === 0) ? 1 : 0) - ((a.allTriggersMatched && a.drawsLeft === 0) ? 1 : 0) || a.drawsLeft - b.drawsLeft || b.matchedCount - a.matchedCount || (b.matchedCount / Math.max(1, b.totalTriggers)) - (a.matchedCount / Math.max(1, a.totalTriggers)) || b.realSuccessRatePercent - a.realSuccessRatePercent || b.planOccurrences - a.planOccurrences).slice(0, 80);
 
-  return { schemaVersion: TWO_SUR_SCHEMA_VERSION, updatedAt: new Date().toISOString(), minPairCount, minTriggerPawnsPlayed: MIN_TRIGGER_PAWNS_PLAYED, lookback, totalDraws: n, totalPlayedPairs: playedPairs.length, totalPatterns: patterns.length, playedPairs: playedPairs.slice(0, 200), activePlans };
+  const { displacementSingles, displacementPairs } = buildDisplacementPlans(chron, lookback, 2);
+
+  return { schemaVersion: TWO_SUR_SCHEMA_VERSION, updatedAt: new Date().toISOString(), minPairCount, minTriggerPawnsPlayed: MIN_TRIGGER_PAWNS_PLAYED, lookback, totalDraws: n, totalPlayedPairs: playedPairs.length, totalPatterns: patterns.length, playedPairs: playedPairs.slice(0, 200), activePlans, displacementSingles, displacementPairs };
 }
 
 async function refreshAndPersistTwoSurPatterns(game = 'lonaci', minPairCount = 2, lookback = null) {
@@ -347,7 +480,7 @@ async function callGeminiWithRetry(payload) {
 
 const AGENT_TOOLS = [
   { name: 'scan_all_patterns', description: 'Scanner complet boosté.', parameters: { type: 'OBJECT', properties: {} } },
-  { name: 'get_two_sur_active_plans', description: 'Retourne tous les plans Two sûr distincts en cours (minimum 2 pions joués).', parameters: { type: 'OBJECT', properties: {} } },
+  { name: 'get_two_sur_active_plans', description: 'Retourne tous les plans Two sûr distincts en cours (minimum 2 pions joués) et déplacements X.', parameters: { type: 'OBJECT', properties: {} } },
   { name: 'run_backtest', description: 'Backtest à l aveugle.', parameters: { type: 'OBJECT', properties: { window: { type: 'INTEGER' } } } },
   { name: 'check_reversals', description: 'Retournés AB -> BA -> AB.', parameters: { type: 'OBJECT', properties: {} } },
   { name: 'verify_pair', description: 'Fréquence d une paire dans Gagnants.', parameters: { type: 'OBJECT', properties: { pair: { type: 'ARRAY', items: { type: 'INTEGER' } }, triggers: { type: 'ARRAY', items: { type: 'INTEGER' } }, step: { type: 'INTEGER' } }, required: ['pair'] } },
@@ -362,7 +495,7 @@ const AGENT_TOOLS = [
 async function executeAgentTool(game, name, args = {}, cachedState) {
   const cfg = getGameCfg(game), chron = sortDrawsChronologically(cachedState.draws);
   if (name === 'scan_all_patterns') return scanAllPatterns(chron);
-  if (name === 'get_two_sur_active_plans') { const lb = await getSavedLookback(game), res = buildTwoSurPatternsAndPlans(chron, 2, lb, game); return { lookback: lb, totalPlayedPairs: res.totalPlayedPairs, totalPatterns: res.totalPatterns, activePlans: res.activePlans.slice(0, 15) }; }
+  if (name === 'get_two_sur_active_plans') { const lb = await getSavedLookback(game), res = buildTwoSurPatternsAndPlans(chron, 2, lb, game); return { lookback: lb, totalPlayedPairs: res.totalPlayedPairs, totalPatterns: res.totalPatterns, activePlans: res.activePlans.slice(0, 15), displacementPairs: res.displacementPairs.slice(0, 10), displacementSingles: res.displacementSingles.slice(0, 10) }; }
   if (name === 'run_backtest') return runWalkForwardBacktest(chron, Math.max(10, Math.min(40, Number(args.window) || 25)));
   if (name === 'check_reversals') return analyzeConsecutiveReversals(chron);
   if (name === 'verify_pair') return verifyPairTogether(chron, args.pair, args.triggers || [], Math.max(1, Math.min(15, Number(args.step) || 1)));
