@@ -13,7 +13,7 @@ const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
 const GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
 
 const DATA_DIR = path.join(__dirname, 'data');
-const TWO_SUR_SCHEMA_VERSION = 9;
+const TWO_SUR_SCHEMA_VERSION = 10;
 const MIN_TRIGGER_PAWNS_PLAYED = 2;
 const SCAN_LAGS = [1, 2, 3, 4, 5, 7, 10];
 
@@ -85,6 +85,10 @@ const hasMachineNumbers = d => cleanFiveNums(d && d.machine).length > 0;
 const pickPreferredDraw = (a, b) => { const aM = hasMachineNumbers(a), bM = hasMachineNumbers(b); if (bM && !aM) return b; if (aM && !bM) return a; return (b && b.createdAt ? new Date(b.createdAt).getTime() : 0) >= (a && a.createdAt ? new Date(a.createdAt).getTime() : 0) ? b : a; };
 const sortDrawsChronologically = draws => [...(draws || [])].sort((a, b) => a.date !== b.date ? String(a.date).localeCompare(String(b.date)) : Number(a.slot || 0) - Number(b.slot || 0));
 const cleanPlainText = str => String(str || '').replace(/\*\*/g, '').replace(/^#{1,6}\s*/gm, '').replace(/^-{3,}$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+const formatPotoLabel = (pos1Based, src) => {
+  const ord = pos1Based === 1 ? '1er poto' : `${pos1Based}e poto`;
+  return src === 'Machine' ? `${ord} machine` : ord;
+};
 
 function defaultState(game = 'lonaci') {
   const cfg = getGameCfg(game);
@@ -301,13 +305,16 @@ function buildDisplacementPlans(chron, lookback, minHits = 2) {
     hitDates.sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.slot - a.slot);
     missedDates.sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.slot - a.slot);
     const d1 = chron[n - lag1], d2 = chron[n - lag2];
+    const poto1 = formatPotoLabel(pos1 + 1, src1);
+    const poto2 = formatPotoLabel(pos2 + 1, src2);
     activeSingles.push({
       key,
       num: x1,
-      lag1, src1, pos1: pos1 + 1,
-      lag2, src2, pos2: pos2 + 1,
-      formula: `J-${lag1} (pos ${pos1 + 1} ${src1}) → J-${lag2} (pos ${pos2 + 1} ${src2}) → Jour J`,
-      currentTrace: `${pad2(x1)} en pos ${pos1 + 1} (${src1}) le ${d1.date} • ${d1.label || 'Tirage'} → pos ${pos2 + 1} (${src2}) le ${d2.date} • ${d2.label || 'Tirage'} → attendu au Jour J`,
+      lag1, src1, pos1: pos1 + 1, poto1,
+      lag2, src2, pos2: pos2 + 1, poto2,
+      sameSource: src1 === src2,
+      formula: `J-${lag1} ${poto1} → J-${lag2} ${poto2} → Jour J`,
+      currentTrace: `${pad2(x1)} en ${poto1} le ${d1.date} • ${d1.label || 'Tirage'} → ${poto2} le ${d2.date} • ${d2.label || 'Tirage'} → attendu au Jour J`,
       realHits,
       realTriggeredCount,
       realSuccessRatePercent: realTriggeredCount > 0 ? Math.round((realHits / realTriggeredCount) * 100) : 100,
@@ -316,13 +323,18 @@ function buildDisplacementPlans(chron, lookback, minHits = 2) {
     });
   }
 
-  activeSingles.sort((a, b) => b.realSuccessRatePercent - a.realSuccessRatePercent || b.realHits - a.realHits || a.lag1 - b.lag1);
-  const topSingles = activeSingles.slice(0, 50);
+  // Compute confluence count per target number X across ALL active trajectories
+  const confluenceByNum = new Map();
+  for (const s of activeSingles) confluenceByNum.set(s.num, (confluenceByNum.get(s.num) || 0) + 1);
+  for (const s of activeSingles) s.confluenceCount = confluenceByNum.get(s.num) || 1;
+
+  activeSingles.sort((a, b) => b.confluenceCount - a.confluenceCount || b.realSuccessRatePercent - a.realSuccessRatePercent || b.realHits - a.realHits || a.lag1 - b.lag1);
+  const topSingles = activeSingles.slice(0, 60);
 
   // 4) Build Two sûr (X - Y) pairs whenever two active trajectories point to two different numbers
   const pairMap = new Map();
-  for (let i = 0; i < Math.min(topSingles.length, 25); i++) {
-    for (let j = i + 1; j < Math.min(topSingles.length, 25); j++) {
+  for (let i = 0; i < Math.min(topSingles.length, 30); i++) {
+    for (let j = i + 1; j < Math.min(topSingles.length, 30); j++) {
       const a = topSingles[i], b = topSingles[j];
       if (a.num === b.num) continue;
       const [first, second] = a.num < b.num ? [a, b] : [b, a];
@@ -347,21 +359,27 @@ function buildDisplacementPlans(chron, lookback, minHits = 2) {
       }
       hitDates.sort((x, y) => String(y.date).localeCompare(String(x.date)) || y.slot - x.slot);
       missedDates.sort((x, y) => String(y.date).localeCompare(String(x.date)) || y.slot - x.slot);
+      const minConfluence = Math.min(first.confluenceCount || 1, second.confluenceCount || 1);
+      const totalConfluence = (first.confluenceCount || 1) + (second.confluenceCount || 1);
+      const sameRhythm = (first.lag1 === second.lag1 && first.lag2 === second.lag2) || (first.src1 === second.src1 && first.src2 === second.src2);
       pairMap.set(pairKey, {
         pair: pairKey,
         x: first,
         y: second,
+        minConfluence,
+        totalConfluence,
+        sameRhythm,
         realHits,
         realTriggeredCount,
         realSuccessRatePercent: realTriggeredCount > 0 ? Math.round((realHits / realTriggeredCount) * 100) : 0,
-        combinedScore: (first.realSuccessRatePercent + second.realSuccessRatePercent) / 2 + (realHits * 15),
+        combinedScore: (first.realSuccessRatePercent + second.realSuccessRatePercent) / 2 + (realHits * 20) + (totalConfluence * 8),
         hitDates: hitDates.slice(0, 10),
         missedDates: missedDates.slice(0, 10)
       });
     }
   }
 
-  const displacementPairs = Array.from(pairMap.values()).sort((a, b) => b.realHits - a.realHits || b.combinedScore - a.combinedScore).slice(0, 30);
+  const displacementPairs = Array.from(pairMap.values()).sort((a, b) => b.realHits - a.realHits || b.minConfluence - a.minConfluence || b.combinedScore - a.combinedScore).slice(0, 40);
   return { displacementSingles: topSingles, displacementPairs };
 }
 
