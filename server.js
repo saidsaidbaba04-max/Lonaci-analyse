@@ -1,369 +1,564 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="color-scheme" content="only dark" />
-  <meta name="supported-color-schemes" content="dark" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="LotoPro 5/90" />
-  <meta id="metaThemeColor" name="theme-color" content="#09090b" />
-  <title>LotoPro 5/90</title>
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <style>
-    :root, html, body { color-scheme: only dark; forced-color-adjust: none; -webkit-tap-highlight-color: transparent; }
-    :root, body[data-theme="lonaci"] {
-      --bg:#09090b; --card:#121215; --card-2:#19191f; --border:#2c2c35;
-      --text:#ffffff; --muted:#b4b4c0;
-      --primary:#ff7f11; --primary-text:#120800; --primary-soft:rgba(255,127,17,0.16);
-      --green:#009e60; --green-light:#34d399; --green-soft:rgba(0,158,96,0.18);
-      --amber:#ff7f11; --blue:#f8fafc; --blue-soft:rgba(255,255,255,0.10);
-      --ball-win-bg:#009e60; --ball-win-fg:#ffffff; --ball-mac-bg:#ff7f11; --ball-mac-fg:#120800;
-      --red:#ef4444;
-      --flag-stripe:linear-gradient(90deg,#ff7f11 0%,#ff7f11 33.33%,#ffffff 33.33%,#ffffff 66.66%,#009e60 66.66%,#009e60 100%);
-      --hero-border:rgba(255,127,17,0.5);
-    }
-    body[data-theme="ghana"] {
-      --bg:#09090b; --card:#131111; --card-2:#1c1818; --border:#362a2a;
-      --text:#ffffff; --muted:#c2b6b6;
-      --primary:#fcd116; --primary-text:#181300; --primary-soft:rgba(252,209,22,0.15);
-      --green:#006b3f; --green-light:#4ade80; --green-soft:rgba(0,107,63,0.24);
-      --amber:#fcd116; --blue:#ce1126; --blue-soft:rgba(206,17,38,0.16);
-      --ball-win-bg:#006b3f; --ball-win-fg:#ffffff; --ball-mac-bg:#fcd116; --ball-mac-fg:#111111;
-      --red:#ef4444;
-      --flag-stripe:linear-gradient(90deg,#ce1126 0%,#ce1126 33.33%,#fcd116 33.33%,#fcd116 66.66%,#006b3f 66.66%,#006b3f 100%);
-      --hero-border:rgba(252,209,22,0.5);
-    }
-    *{box-sizing:border-box;margin:0;padding:0;forced-color-adjust:none;}
-    html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%;touch-action:manipulation;}
-    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);padding-top:env(safe-area-inset-top);padding-bottom:calc(56px + env(safe-area-inset-bottom));padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);line-height:1.45;transition:background 0.25s ease;}
-    button,input,select,textarea{appearance:none;-webkit-appearance:none;}
-    #splashScreen{position:fixed;inset:0;z-index:9999;background:#06090e;display:none;align-items:center;justify-content:center;overflow:hidden;transition:opacity 0.55s ease,visibility 0.55s ease;}
-    #splashScreen.visible{display:flex;}
-    #splashScreen.fade-out{opacity:0;visibility:hidden;pointer-events:none;}
-    .splash-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 22%;opacity:0;transform:scale(1.0);animation:splashZoomIn 3s ease-out forwards;}
-    @keyframes splashZoomIn{0%{opacity:0.15;transform:scale(1.0);filter:brightness(0.75);}28%{opacity:1;transform:scale(1.04);filter:brightness(1.0);}75%{opacity:1;transform:scale(1.08);filter:brightness(1.08);}100%{opacity:0.92;transform:scale(1.11);filter:brightness(1.0);}}
-    .splash-halo{position:absolute;width:340px;height:340px;border-radius:50%;background:radial-gradient(circle,rgba(255,127,17,0.35) 0%,rgba(0,158,96,0.25) 48%,transparent 75%);filter:blur(28px);animation:haloPulse 1.5s ease-in-out infinite alternate;pointer-events:none;}
-    @keyframes haloPulse{from{transform:scale(0.92);opacity:0.6;}to{transform:scale(1.16);opacity:1;}}
-    .splash-overlay{position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,9,14,0.25) 0%,rgba(6,9,14,0.35) 48%,rgba(6,9,14,0.95) 86%,#06090e 100%);}
-    .splash-content{position:relative;z-index:2;margin-top:auto;width:100%;max-width:420px;padding:0 26px calc(52px + env(safe-area-inset-bottom));text-align:center;}
-    .splash-title{font-size:32px;font-weight:900;letter-spacing:-0.5px;display:flex;align-items:center;justify-content:center;gap:10px;}
-    .splash-badge{font-size:15px;font-weight:900;padding:4px 11px;border-radius:999px;background:linear-gradient(135deg,#009e60,#10b981);color:#ffffff;}
-    .splash-bar-wrap{width:100%;height:6px;border-radius:999px;background:rgba(255,255,255,0.14);overflow:hidden;margin:18px 0 10px;}
-    .splash-bar-fill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#ff7f11,#fcd116,#009e60);animation:splashFill 2.85s cubic-bezier(0.25,0.6,0.35,1) forwards;}
-    @keyframes splashFill{0%{width:0%;}100%{width:100%;}}
-    .splash-sub{font-size:13px;color:#d1d5db;letter-spacing:0.2px;}
-    #gameSelectorScreen{display:none;max-width:520px;margin:0 auto;padding:18px 14px 40px;}
-    #gameSelectorScreen.visible{display:block;}
-    .selector-hero{position:relative;border-radius:22px;overflow:hidden;height:220px;border:1px solid rgba(255,255,255,0.16);margin-bottom:18px;background:#0d0d10;box-shadow:0 16px 36px rgba(0,0,0,0.55);}
-    .selector-hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 22%;}
-    .selector-hero-overlay{position:absolute;inset:0;background:linear-gradient(180deg,rgba(9,9,11,0.08) 0%,rgba(9,9,11,0.68) 65%,rgba(9,9,11,0.96) 100%);}
-    .selector-hero-text{position:absolute;left:16px;right:16px;bottom:14px;z-index:2;}
-    .selector-title{font-size:26px;font-weight:900;letter-spacing:-0.4px;}
-    .selector-sub{font-size:13px;color:#d4d4d8;margin-top:2px;}
-    .game-choice-card{position:relative;width:100%;text-align:left;background:#121216;border-radius:20px;padding:18px 18px 16px;margin-bottom:14px;cursor:pointer;color:#ffffff;border:1.5px solid #2e2e36;overflow:hidden;transition:transform 0.12s ease,border-color 0.2s ease;}
-    .game-choice-card:active{transform:scale(0.985);}
-    .game-choice-card.lonaci{border-color:rgba(255,127,17,0.85);background:linear-gradient(135deg,rgba(255,127,17,0.18),rgba(0,158,96,0.14) 65%,#111114);}
-    .game-choice-card.ghana{border-color:rgba(252,209,22,0.85);background:linear-gradient(135deg,rgba(206,17,38,0.20),rgba(252,209,22,0.14) 55%,rgba(0,107,63,0.18));}
-    .choice-stripe{position:absolute;top:0;left:0;right:0;height:5px;}
-    .choice-stripe.ci{background-color:#ff7f11;background-image:linear-gradient(90deg,#ff7f11 0%,#ff7f11 33.33%,#ffffff 33.33%,#ffffff 66.66%,#009e60 66.66%,#009e60 100%);}
-    .choice-stripe.gh{background-color:#fcd116;background-image:linear-gradient(90deg,#ce1126 0%,#ce1126 33.33%,#fcd116 33.33%,#fcd116 66.66%,#006b3f 66.66%,#006b3f 100%);}
-    .choice-top{display:flex;justify-content:space-between;align-items:center;gap:10px;}
-    .choice-name{font-size:20px;font-weight:900;letter-spacing:-0.2px;color:#ffffff;}
-    .choice-flag-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;font-size:11.5px;font-weight:800;background:rgba(0,0,0,0.55);color:#ffffff;border:1px solid rgba(255,255,255,0.22);}
-    .mini-flag{display:inline-block;width:18px;height:12px;border-radius:3px;overflow:hidden;border:1px solid rgba(255,255,255,0.3);}
-    .mini-flag.ci{background-color:#ff7f11;background-image:linear-gradient(90deg,#ff7f11 0%,#ff7f11 33.33%,#ffffff 33.33%,#ffffff 66.66%,#009e60 66.66%,#009e60 100%);}
-    .mini-flag.gh{background-color:#fcd116;background-image:linear-gradient(180deg,#ce1126 0%,#ce1126 33.33%,#fcd116 33.33%,#fcd116 66.66%,#006b3f 66.66%,#006b3f 100%);}
-    .choice-desc{margin-top:8px;font-size:13px;color:#e4e4e7;}
-    .choice-action{margin-top:12px;display:inline-block;font-size:12.5px;font-weight:900;padding:7px 14px;border-radius:999px;}
-    .game-choice-card.lonaci .choice-action{background-color:#ff7f11;color:#120800;}
-    .game-choice-card.ghana .choice-action{background-color:#fcd116;color:#141000;}
-    #appShell{display:none;}
-    #appShell.visible{display:block;}
-    .wrap{max-width:960px;width:100%;margin:0 auto;padding:14px;}
-    .top-header{position:relative;border-radius:22px;border:1.5px solid var(--hero-border);padding:150px 16px 16px;margin-bottom:14px;overflow:hidden;background:#0c0c0f;box-shadow:0 12px 32px rgba(0,0,0,0.5);}
-    .top-header::before{content:"";position:absolute;top:0;left:0;right:0;height:5px;background-color:var(--primary);background-image:var(--flag-stripe);z-index:3;}
-    .switch-game-btn{position:absolute;top:14px;right:14px;z-index:3;background:rgba(9,9,11,0.78);color:#ffffff;border:1px solid rgba(255,255,255,0.28);border-radius:999px;padding:6px 12px;font-size:12px;font-weight:800;cursor:pointer;backdrop-filter:blur(8px);}
-    .hero-bg-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 22%;z-index:0;pointer-events:none;}
-    .hero-bg-overlay{position:absolute;inset:0;background:linear-gradient(180deg,rgba(9,9,11,0.14) 0%,rgba(9,9,11,0.72) 58%,rgba(9,9,11,0.96) 100%);z-index:1;pointer-events:none;}
-    .hero-content{position:relative;z-index:2;}
-    .card,.alert-card,.prono-banner,.gemini-card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:16px;margin-bottom:14px;max-width:100%;overflow-wrap:anywhere;word-break:break-word;}
-    .alert-card{background:linear-gradient(135deg,var(--primary-soft),var(--green-soft));border-color:var(--primary);}
-    .gemini-card{background:linear-gradient(135deg,var(--blue-soft),var(--green-soft));border-color:var(--blue);}
-    .prono-banner{background:linear-gradient(135deg,var(--green-soft),var(--primary-soft));border-color:var(--green);}
-    .sec-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;cursor:pointer;}
-    .sec-head-title{flex:1;min-width:0;}
-    .sec-head .card-title{margin-bottom:0;}
-    .toggle-sec-btn{flex-shrink:0;background:var(--card-2);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:6px 11px;font-size:12px;font-weight:800;cursor:pointer;}
-    .sec-body{margin-top:12px;}
-    .sec-body.collapsed{display:none;}
-    .admin-toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
-    .brand-row{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;}
-    .brand-left{display:flex;flex-direction:column;align-items:flex-start;gap:6px;}
-    .badge-590{display:inline-block;background-color:var(--primary);color:var(--primary-text);font-weight:900;font-size:12.5px;padding:4px 10px;border-radius:999px;letter-spacing:0.3px;}
-    .brand-title{font-size:24px;font-weight:900;letter-spacing:-0.3px;line-height:1.1;color:#ffffff;}
-    .brand-sub{font-size:13px;color:#e5e7eb;}
-    .muted{font-size:13px;color:var(--muted);}
-    .status-pill{font-size:11.5px;font-weight:800;padding:5px 10px;border-radius:999px;background:var(--green-soft);color:var(--green-light);border:1px solid var(--green);backdrop-filter:blur(6px);}
-    .mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
-    .sub-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 10px;}
-    .two-sur-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 12px;}
-    .mode-btn,.sub-tab{padding:13px 10px;border-radius:13px;border:1px solid rgba(255,255,255,0.16);background:rgba(24,24,30,0.92);color:var(--text);font-size:14px;font-weight:800;cursor:pointer;backdrop-filter:blur(8px);}
-    .mode-btn.visitor.active{background-color:var(--green);color:#ffffff;border-color:var(--green);}
-    .mode-btn.admin.active{background-color:var(--primary);color:var(--primary-text);border-color:var(--primary);}
-    .sub-tab.active{background-color:var(--primary);color:var(--primary-text);border-color:var(--primary);}
-    .sub-tab.active-green{background-color:var(--green);color:#ffffff;border-color:var(--green);}
-    .kicker{font-size:11px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:var(--primary);margin-bottom:4px;}
-    .kicker.blue{color:var(--green-light);}
-    .card-title{font-size:17px;font-weight:800;margin-bottom:10px;color:#ffffff;}
-    .prono-line,.draw-sheet,.history-item,.insight-box,.draft-row{background:var(--card-2);border:1px solid var(--border);border-radius:12px;padding:11px 12px;margin-top:8px;max-width:100%;overflow-wrap:anywhere;word-break:break-word;}
-    .draft-row{background:rgba(9,9,11,0.72);}
-    .plan-tag{display:inline-block;font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--primary-soft);color:var(--primary);border:1px solid var(--primary);margin-left:6px;vertical-align:middle;}
-    .src-tag{display:inline-block;font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:999px;margin-left:4px;vertical-align:middle;}
-    .src-tag.gagnant{background:var(--green-soft);color:var(--green-light);border:1px solid var(--green);}
-    .src-tag.machine{background:var(--primary-soft);color:var(--primary);border:1px solid var(--primary);}
-    .alert-banner-jj{background:var(--green-soft);border:1px solid var(--green-light);border-radius:12px;padding:10px 12px;margin-bottom:10px;color:#dcfce7;font-size:13px;font-weight:800;}
-    .batch-date-bar,.lookback-bar{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;border-radius:12px;padding:10px 12px;}
-    .batch-date-bar{background:var(--primary-soft);border:1px solid var(--primary);margin-top:10px;}
-    .lookback-bar{background:var(--card-2);border:1px solid var(--border);margin-bottom:10px;}
-    .batch-date-bar>div,.lookback-bar>div{flex:1 1 180px;}
-    .prono-value{font-size:17px;font-weight:900;color:var(--primary);letter-spacing:0.4px;}
-    .draw-row-balls{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:6px;}
-    .draw-row-label{font-size:12.5px;font-weight:700;color:var(--muted);min-width:72px;}
-    .balls-inline{display:flex;flex-wrap:wrap;gap:6px;}
-    .ball-win,.ball-mac{width:31px;height:31px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:12.5px;}
-    .ball-win{background-color:var(--ball-win-bg);color:var(--ball-win-fg);box-shadow:0 2px 8px rgba(0,0,0,0.35);}
-    .ball-mac{background-color:var(--ball-mac-bg);color:var(--ball-mac-fg);box-shadow:0 2px 8px rgba(0,0,0,0.35);}
-    .day-heading{font-size:14px;font-weight:800;margin:14px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--border);color:#ffffff;}
-    .balls{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;}
-    .ball{width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;background:var(--green-soft);color:#ffffff;border:1px solid var(--green);}
-    .ranked-ball-item{display:inline-flex;align-items:center;gap:6px;background:rgba(9,9,11,0.72);border:1px solid var(--border);border-radius:999px;padding:4px 11px 4px 4px;font-size:13px;font-weight:800;}
-    .ranked-count{color:var(--primary);}
-    .history-head,.draft-row-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;}
-    .chat-box{max-height:400px;overflow-y:auto;-webkit-overflow-scrolling:touch;background:rgba(9,9,11,0.8);border:1px solid var(--border);border-radius:12px;padding:10px;margin-top:10px;display:flex;flex-direction:column;gap:10px;}
-    .chat-msg{padding:10px 12px;border-radius:12px;font-size:13.5px;max-width:92%;word-break:break-word;overflow-wrap:anywhere;}
-    .chat-msg.user{align-self:flex-end;background:var(--primary-soft);border:1px solid var(--primary);}
-    .chat-msg.model{align-self:flex-start;background:var(--card-2);border:1px solid var(--border);}
-    .chat-msg-role{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;color:var(--muted);margin-bottom:4px;}
-    .chat-thumb{max-width:140px;max-height:110px;border-radius:8px;border:1px solid var(--border);margin-top:6px;display:block;}
-    label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin:8px 0 4px;}
-    input,select,textarea{width:100%;max-width:100%;background:var(--card-2);color:var(--text);border:1px solid var(--border);border-radius:11px;padding:10px 12px;font-size:16px !important;}
-    textarea{min-height:70px;resize:vertical;}
-    .btn{background-color:var(--green);color:#ffffff;border:none;border-radius:11px;padding:10px 15px;font-size:13px;font-weight:800;cursor:pointer;margin-top:10px;}
-    .btn:disabled{opacity:0.6;cursor:not-allowed;}
-    .btn.amber,.btn.blue{background-color:var(--primary);color:var(--primary-text);}
-    .btn.danger{background-color:var(--red);color:#ffffff;padding:6px 10px;font-size:12px;margin-top:0;}
-    .btn.ghost{background-color:var(--card-2);color:var(--text);border:1px solid var(--border);}
-    .grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;}
-    .grid-3{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;}
-    .grid-4{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;}
-    .view-section{display:none;}
-    .view-section.active{display:block;}
-    .toast{position:fixed;top:calc(14px + env(safe-area-inset-top));right:14px;z-index:10000;background:var(--card-2);color:var(--text);border:1px solid var(--primary);padding:10px 14px;border-radius:11px;font-size:13px;max-width:calc(100% - 28px);display:none;}
-    @media(max-width:480px){.wrap{padding:12px 10px;}.top-header{padding:145px 14px 14px;}.sub-tabs,.grid-2,.grid-3,.grid-4{grid-template-columns:1fr;}.two-sur-tabs{grid-template-columns:1fr 1fr;}.toast{left:12px;right:12px;}}
-  </style>
-</head>
-<body data-theme="lonaci">
-  <div id="splashScreen">
-    <img class="splash-bg" src="5D4A8470-F85E-4E0C-AAFC-DF72F235139A.jpeg" alt="LotoPro 5/90" onerror="this.style.display='none';" />
-    <div class="splash-halo"></div><div class="splash-overlay"></div>
-    <div class="splash-content">
-      <div class="splash-title"><span>LotoPro</span><span class="splash-badge">5/90</span></div>
-      <div class="splash-bar-wrap"><div class="splash-bar-fill"></div></div>
-      <div class="splash-sub">Chargement des tirages…</div>
-    </div>
-  </div>
-  <div id="gameSelectorScreen">
-    <div class="selector-hero">
-      <img src="5D4A8470-F85E-4E0C-AAFC-DF72F235139A.jpeg" alt="LotoPro 5/90" onerror="this.style.display='none';" />
-      <div class="selector-hero-overlay"></div>
-      <div class="selector-hero-text"><div class="selector-title">LotoPro 5/90</div><div class="selector-sub">Choisis ton jeu — deux bases 100 % séparées</div></div>
-    </div>
-    <button type="button" class="game-choice-card lonaci" onclick="selectGame('lonaci')"><span class="choice-stripe ci"></span><div class="choice-top"><div class="choice-name">Loto Lonaci</div><span class="choice-flag-pill"><span class="mini-flag ci"></span> Côte d'Ivoire</span></div><div class="choice-desc">Thème orange, blanc, vert &amp; noir • Tes tirages, Two sûr &amp; agent IA Lonaci</div><span class="choice-action">Entrer dans Lonaci →</span></button>
-    <button type="button" class="game-choice-card ghana" onclick="selectGame('ghana')"><span class="choice-stripe gh"></span><div class="choice-top"><div class="choice-name">Loto Ghana</div><span class="choice-flag-pill"><span class="mini-flag gh"></span> Ghana</span></div><div class="choice-desc">Thème rouge, jaune/or, vert &amp; noir • 1 tirage par jour, Two sûr &amp; agent IA Ghana</div><span class="choice-action">Entrer dans Ghana →</span></button>
-  </div>
-  <div id="appShell">
-    <div class="wrap">
-      <div class="top-header">
-        <button type="button" class="switch-game-btn" onclick="openGameSelector()">Changer de jeu</button>
-        <img class="hero-bg-img" src="5D4A8470-F85E-4E0C-AAFC-DF72F235139A.jpeg" alt="LotoPro 5/90" onerror="this.style.display='none';" />
-        <div class="hero-bg-overlay"></div>
-        <div class="hero-content">
-          <div class="brand-row">
-            <div class="brand-left"><div id="activeGameBadge" class="badge-590">Côte d'Ivoire • 5/90</div><div><div id="activeGameTitle" class="brand-title">Loto Lonaci 5/90</div><div id="headerSummary" class="brand-sub">Chargement...</div></div></div>
-            <span class="status-pill">Gagnants &amp; Machine</span>
-          </div>
-          <div class="mode-switch"><button id="btnModeVisitor" class="mode-btn visitor active" onclick="openVisitorView()">Visiteur</button><button id="btnModeAdmin" class="mode-btn admin" onclick="openAdminView()">Admin</button></div>
-        </div>
-      </div>
-      <main id="viewVisitor" class="view-section active">
-        <div class="prono-banner">
-          <div class="kicker">PRONOSTIC DU JOUR</div>
-          <div id="visitorPronoTitle" class="card-title" style="margin-bottom:4px;">Pronostic du jour</div>
-          <div id="visitorPronoDate" class="muted"></div>
-          <div class="prono-line"><div class="muted" style="font-weight:700;">Two sur</div><div id="visitorTwoSur" class="prono-value">—</div></div>
-          <div class="prono-line"><div class="muted" style="font-weight:700;">Perm</div><div id="visitorPerm" class="prono-value">—</div></div>
-          <div id="visitorPronoNoteBox" class="prono-line" style="display:none;"><div class="muted" style="font-weight:700;">Note</div><div id="visitorPronoNote"></div></div>
-        </div>
-        <div class="card">
-          <div class="kicker">RÉSULTATS TIRAGES</div><div class="card-title">Résultats des tirages</div>
-          <div class="grid-2">
-            <div><label for="visitorDateSelect">Sélectionner une date</label><select id="visitorDateSelect" onchange="onVisitorDateChange()"><option value="recent2">2 derniers jours récents</option><option value="all">Tous les jours disponibles</option></select></div>
-            <div><label for="visitorSearch">Filtrer par jeu ou numéro</label><input id="visitorSearch" type="text" placeholder="ex. National Weekly, Cash ou 29..." oninput="renderVisitorHistory()" /></div>
-          </div>
-          <div id="visitorHistoryList"></div>
-          <div id="visitorMoreWrap" style="margin-top:10px;display:none;"><button class="btn ghost" onclick="expandOlderDays()">Voir les jours plus anciens</button></div>
-        </div>
-      </main>
-      <main id="viewAdmin" class="view-section">
-        <div id="pinGateCard" class="card" style="border-color:var(--primary);"><div class="kicker">ACCÈS ADMINISTRATEUR</div><div class="card-title">Entrez votre code PIN Admin</div><input id="adminPinInput" type="password" placeholder="Code PIN" /><button class="btn amber" onclick="verifyAdminPin()">Débloquer l'espace Admin</button></div>
-        <div id="adminWorkspace" style="display:none;">
-          <div class="admin-toolbar"><div style="display:flex;gap:8px;flex-wrap:wrap;"><button type="button" class="btn ghost" style="margin-top:0;" onclick="setAllSections(true)">Tout déplier</button><button type="button" class="btn ghost" style="margin-top:0;" onclick="setAllSections(false)">Tout plier</button></div><button type="button" class="btn ghost" style="margin-top:0;" onclick="lockAdminView()">Verrouiller PIN</button></div>
-          <div class="alert-card"><div class="sec-head" onclick="toggleSection('secLocal')"><div class="sec-head-title"><div class="kicker">CALCUL LOCAL — NUMÉROS CHAUDS &amp; SUIVANTS (GAGNANTS)</div><div class="card-title">Chauds du moment &amp; Top 5 suivants</div></div><button type="button" class="toggle-sec-btn" id="btn_secLocal">Déplier</button></div><div class="sec-body collapsed" id="secLocal"><div id="autoPatternAlertBody" class="muted">Analyse en cours...</div></div></div>
-          <div class="gemini-card"><div class="sec-head" onclick="toggleSection('secAgent')"><div class="sec-head-title"><div class="kicker blue">AGENT IA GEMINI — RÉSULTATS &amp; % HISTORIQUES</div><div class="card-title">Dernière proposition de l'agent</div></div><button type="button" class="toggle-sec-btn" id="btn_secAgent">Plier</button></div><div class="sec-body" id="secAgent"><div id="agentSingleResultBox" class="insight-box" style="margin-top:0;"><div class="muted">Aucune analyse pour l'instant. Ajoute un nouveau tirage ou clique sur vérifier.</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;"><button id="btnActivateGemini" class="btn blue" style="margin-top:0;" onclick="activateGeminiAnalysis()">Lancer une vérification</button><button type="button" class="btn ghost" style="margin-top:0;" onclick="refreshAutoAgentReport()">Actualiser</button></div></div></div>
-          <div class="card" style="border-color:var(--green);">
-            <div class="sec-head" onclick="toggleSection('secTwoSur')"><div class="sec-head-title"><div id="twoSurKicker" class="kicker">SUIVI TWO SÛR (PLANS MULTIPLES • MIN 2 PIONS JOUÉS • GAGNANTS &amp; MACHINE)</div><div class="card-title">Two sûr déjà joués &amp; plans à venir</div></div><button type="button" class="toggle-sec-btn" id="btn_secTwoSur">Plier</button></div>
-            <div class="sec-body" id="secTwoSur">
-              <div class="lookback-bar"><div><label for="twoSurLookbackSelect" style="margin-top:0;">Recul d'analyse des plans</label><select id="twoSurLookbackSelect" onchange="onLookbackChange()"></select></div><button type="button" class="btn" style="margin-top:0;" onclick="refreshTwoSurPlans(true)">Recalculer</button></div>
-              <div class="two-sur-tabs"><button id="tabTwoSurPlayed" type="button" class="sub-tab active-green" onclick="switchTwoSurTab('played')">Déjà joués <span id="countTwoSurPlayed"></span></button><button id="tabTwoSurUpcoming" type="button" class="sub-tab" onclick="switchTwoSurTab('upcoming')">À venir <span id="countTwoSurUpcoming"></span></button></div>
-              <div id="twoSurAlertBanner" class="alert-banner-jj" style="display:none;"></div>
-              <div id="panelTwoSurPlayed"><div id="twoSurPlayedList" class="muted">Chargement des Two sûr déjà joués...</div></div>
-              <div id="panelTwoSurUpcoming" style="display:none;"><div id="twoSurPlansList" class="muted">Chargement des plans en cours...</div></div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;"><button type="button" class="btn ghost" style="margin-top:0;" onclick="enableTwoSurNotifications()">Activer les alertes</button></div>
-            </div>
-          </div>
-          <div class="gemini-card"><div class="sec-head" onclick="toggleSection('secChat')"><div class="sec-head-title"><div class="kicker blue">DISCUTER AVEC L'AGENT IA — SCHÉMAS &amp; IMAGES</div><div class="card-title">Montre tes schémas à l'agent</div></div><button type="button" class="toggle-sec-btn" id="btn_secChat">Déplier</button></div><div class="sec-body collapsed" id="secChat"><div id="geminiChatMessages" class="chat-box" style="margin-top:0;"><div class="muted">Explique un schéma ou joins une image ci-dessous.</div></div><label for="geminiChatFile">Joindre une image / capture (optionnel)</label><input id="geminiChatFile" type="file" accept="image/*" onchange="onGeminiChatFileChange()" /><div id="geminiChatFilePreview" style="display:none;margin-top:8px;"><img id="geminiChatThumb" class="chat-thumb" alt="Aperçu" /><button type="button" class="btn danger" style="margin-top:6px;" onclick="clearGeminiChatImage()">Retirer l'image</button></div><label for="geminiChatInput">Ton message / schéma à analyser</label><textarea id="geminiChatInput" placeholder="Ex : Vérifie si quand 18 sort, le 79 revient au tirage suivant."></textarea><div style="display:flex;gap:8px;flex-wrap:wrap;"><button id="btnSendGeminiChat" class="btn blue" onclick="sendGeminiChat()">Envoyer à l'agent</button><button type="button" class="btn ghost" onclick="clearGeminiChat()">Nouvelle discussion</button></div></div></div>
-          <div class="card" style="border-color:var(--primary);"><div class="sec-head" onclick="toggleSection('secFollower')"><div class="sec-head-title"><div class="kicker">SUIVI PAR NUMÉRO (GAGNANTS)</div><div class="card-title">Quels numéros sortent le plus après un numéro ?</div></div><button type="button" class="toggle-sec-btn" id="btn_secFollower">Déplier</button></div><div class="sec-body collapsed" id="secFollower"><label for="searchNumInput" style="margin-top:0;">Tape un numéro (1 à 90, ex. 10)</label><input id="searchNumInput" type="number" min="1" max="90" placeholder="ex. 10" oninput="runNumberFollowerSearch()" /><div id="numberFollowerResults"></div></div></div>
-          <div class="card" style="border-color:var(--green);"><div class="sec-head" onclick="toggleSection('secProno')"><div class="sec-head-title"><div class="kicker">PUBLICATION VISITEUR</div><div class="card-title">Publier le pronostic du jour</div></div><button type="button" class="toggle-sec-btn" id="btn_secProno">Déplier</button></div><div class="sec-body collapsed" id="secProno"><label for="pronoTitle" style="margin-top:0;">Titre du pronostic</label><input id="pronoTitle" type="text" placeholder="ex. Pronostic Yann jeux 10h" /><div class="grid-2"><div><label for="pronoDate">Date</label><input id="pronoDate" type="date" /></div><div><label for="pronoSlotLabel">Jeu / Créneau</label><input id="pronoSlotLabel" type="text" placeholder="ex. Jeu 10h" /></div></div><div class="grid-2"><div><label for="pronoTwoSur">Two sur</label><input id="pronoTwoSur" type="text" placeholder="ex. 10-40" /></div><div><label for="pronoPerm">Perm</label><input id="pronoPerm" type="text" placeholder="ex. 10-40-20-50" /></div></div><label for="pronoNote">Note (optionnel)</label><textarea id="pronoNote"></textarea><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn" onclick="publishDailyProno()">Valider et afficher côté Visiteur</button><button class="btn amber" onclick="applyAnticipationToProno()">Appliquer les numéros chauds (local)</button></div></div></div>
-          <div class="card" style="border-color:var(--primary);"><div class="sec-head" onclick="toggleSection('secUpdate')"><div class="sec-head-title"><div class="kicker">MISE À JOUR DES RÉSULTATS</div><div class="card-title">Copier-coller, Image ou Manuel</div></div><button type="button" class="toggle-sec-btn" id="btn_secUpdate">Déplier</button></div><div class="sec-body collapsed" id="secUpdate"><div class="sub-tabs" style="margin-top:0;"><button id="tabUpdatePaste" class="sub-tab active" onclick="switchUpdateTab('paste')">Option Copier-Coller</button><button id="tabUpdateImage" class="sub-tab" onclick="switchUpdateTab('image')">Option Image</button><button id="tabUpdateManual" class="sub-tab" onclick="switchUpdateTab('manual')">Option Manuel</button></div><div id="panelUpdatePaste"><label for="pasteDefaultDate">Date par défaut (si une ligne n'a pas de date)</label><input id="pasteDefaultDate" type="date" /><label for="pasteSourceIndex">Numéro de bloc / image</label><select id="pasteSourceIndex"><option value="1">Bloc / Image 1</option><option value="2">Bloc / Image 2 (suite de l'image 1)</option><option value="3">Bloc / Image 3 (suite de l'image 2)</option><option value="4">Bloc / Image 4 (suite de l'image 3)</option></select><label for="pasteRawText">Collez ici les tirages (jeux, gagnants, machines)</label><textarea id="pasteRawText" style="min-height:140px;" placeholder="Jeudi 17/12 — Digital Reveil 7h&#10;Gagnants : 30 - 43 - 59 - 86 - 70&#10;Machine : 38 - 62 - 89 - 76 - 50"></textarea><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn blue" onclick="parsePastedTextToDraft()">Analyser le copier-coller &amp; préparer l'aperçu</button><button class="btn ghost" onclick="document.getElementById('pasteRawText').value=''">Vider le texte</button></div><div id="pasteStatus" class="muted" style="margin-top:8px;"></div><div id="pastePreview"></div></div><div id="panelUpdateImage" style="display:none;"><label for="updateImgFiles">Captures de la liste qui défile</label><input id="updateImgFiles" type="file" accept="image/*" multiple /><label for="updateImgDate">Date par défaut</label><input id="updateImgDate" type="date" /><button class="btn blue" onclick="validateAndUpdateFromImage()">Extraire &amp; préparer l'aperçu modifiable</button><div id="updateImgStatus" class="muted" style="margin-top:8px;"></div><div id="updateImgPreview"></div></div><div id="panelUpdateManual" style="display:none;"><div class="grid-2"><div><label for="drawDate">Date</label><input id="drawDate" type="date" /></div><div><label for="drawLabel">Nom du tirage</label><input id="drawLabel" type="text" placeholder="ex. Digital 23h" /></div></div><div class="grid-2"><div><label for="drawGagnants">5 Gagnants</label><input id="drawGagnants" type="text" placeholder="ex. 29 - 31 - 86 - 27 - 30" /></div><div><label for="drawMachine">5 Machines (optionnel)</label><input id="drawMachine" type="text" placeholder="ex. 76 - 87 - 38 - 6 - 79" /></div></div><button class="btn" onclick="addAdminDraw()">Valider &amp; écraser si même date/résultat</button></div></div></div>
-          <div class="card" style="border-color:var(--primary);"><div class="sec-head" onclick="toggleSection('secBackup')"><div class="sec-head-title"><div class="kicker">SAUVEGARDE &amp; RESTAURATION</div><div class="card-title">Exporter ou restaurer tous tes résultats</div></div><button type="button" class="toggle-sec-btn" id="btn_secBackup">Déplier</button></div><div class="sec-body collapsed" id="secBackup"><div class="muted">Garde une copie de tes tirages pour ce jeu afin de tout remettre en 1 clic.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;"><button type="button" class="btn amber" style="margin-top:0;" onclick="exportDrawsJson()">Télécharger (.json)</button><button type="button" class="btn ghost" style="margin-top:0;" onclick="copyDrawsAsText()">Copier en texte</button></div><label for="importBackupFile" style="margin-top:12px;">Restaurer depuis un fichier .json</label><input id="importBackupFile" type="file" accept=".json,application/json" onchange="importDrawsJson(event)" /><div id="backupStatus" class="muted" style="margin-top:8px;"></div></div></div>
-          <div class="card"><div class="sec-head" onclick="toggleSection('secHistory')"><div class="sec-head-title"><div class="kicker">BASE DES RÉSULTATS</div><div class="card-title">Gérer ou supprimer des tirages</div></div><button type="button" class="toggle-sec-btn" id="btn_secHistory">Déplier</button></div><div class="sec-body collapsed" id="secHistory"><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;"><button id="btnDedupeDraws" type="button" class="btn amber" style="margin-top:0;" onclick="dedupeDrawsNow()">Supprimer les doublons en base</button></div><div id="dedupeStatus" class="muted" style="margin-bottom:8px;"></div><div id="adminDrawsList"></div></div></div>
-        </div>
-      </main>
-    </div>
-  </div>
-  <div id="toast" class="toast"></div>
+try { require('dotenv').config(); } catch (_) {}
+const express = require('express');
+const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
+const mongoose = require('mongoose');
 
-  <script>
-    const EMPTY_MACHINE=[0,0,0,0,0], ADMIN_SECTION_IDS=['secLocal','secAgent','secTwoSur','secChat','secFollower','secProno','secUpdate','secBackup','secHistory'];
-    const GAME_META={
-      lonaci:{key:'lonaci',title:'Loto Lonaci 5/90',badge:"Côte d'Ivoire • 5/90",defaultPronoTitle:'Pronostic Yann jeux 10h',cacheKey:'lotopro_full_cache_lonaci',defaultLookback:30,lookbackOptions:[{v:10,label:'10 tirages (~1 jour)'},{v:20,label:'20 tirages (~2 jours)'},{v:30,label:'30 tirages (~3 jours — défaut)'},{v:50,label:'50 tirages (~5 jours)'},{v:70,label:'70 tirages (~7 jours)'},{v:100,label:'100 tirages (~10 jours)'}],pastePlaceholder:"Jeudi 17/12 — Digital Reveil 7h\nGagnants : 30 - 43 - 59 - 86 - 70\nMachine : 38 - 62 - 89 - 76 - 50"},
-      ghana:{key:'ghana',title:'Loto Ghana 5/90',badge:'Ghana • 5/90',defaultPronoTitle:'Pronostic Ghana 5/90',cacheKey:'lotopro_full_cache_ghana',defaultLookback:10,lookbackOptions:[{v:3,label:'3 jours avant'},{v:5,label:'5 jours avant'},{v:7,label:'7 jours avant'},{v:10,label:'10 jours avant (défaut)'},{v:14,label:'14 jours avant'},{v:20,label:'20 jours avant'},{v:30,label:'30 jours avant'}],pastePlaceholder:"**19/12/2026 — 19H NATIONAL WEEKLY**\nGagnants : 81 – 20 – 49 – 27 – 87\nMachines : 48 – 09 – 76 – 44 – 24\n\n**18/12/2026 — 19H FRIDAY BONANZA**\nGagnants : 05 – 71 – 77 – 30 – 81\nMachines : 13 – 40 – 63 – 69 – 49"}
-    };
-    const state={activeGame:'lonaci',draws:[],dailyProno:{title:'Pronostic Yann jeux 10h',date:new Date().toISOString().slice(0,10),slotLabel:'Jeu 10h',twoSur:'',perm:'',note:''},lastAgentReport:null,twoSurData:null,activeTwoSurTab:'played',lookback:30,pin:localStorage.getItem('lotopro_admin_pin')||'',isAdmin:false,visitorDaysLimit:2,anticipatedNumbers:[],geminiChatHistory:[],geminiChatImage:null,pendingDraftDraws:[],batchDate:new Date().toISOString().slice(0,10),activeDraftTarget:'paste'};
-    const MONTHS_FR={janvier:'01',fevrier:'02','février':'02',mars:'03',avril:'04',mai:'05',juin:'06',juillet:'07',aout:'08','août':'08',septembre:'09',octobre:'10',novembre:'11',decembre:'12','décembre':'12'};
-    const currentMeta=()=>state.activeGame==='ghana'?GAME_META.ghana:GAME_META.lonaci, isGhana=()=>state.activeGame==='ghana';
-    const apiUrl=p=>`${p}${p.includes('?')?'&':'?'}game=${encodeURIComponent(state.activeGame)}`;
-    const escapeHtml=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-    const lookbackStorageKey=g=>`lotopro_lookback_${g}`;
-    function getSavedLookback(game){const meta=game==='ghana'?GAME_META.ghana:GAME_META.lonaci,saved=Number(localStorage.getItem(lookbackStorageKey(game)));return meta.lookbackOptions.some(o=>o.v===saved)?saved:meta.defaultLookback;}
-    function populateLookbackSelect(){const sel=document.getElementById('twoSurLookbackSelect');if(!sel)return;const meta=currentMeta();sel.innerHTML=meta.lookbackOptions.map(o=>`<option value="${o.v}">${escapeHtml(o.label)}</option>`).join('');state.lookback=getSavedLookback(state.activeGame);sel.value=String(state.lookback);const kicker=document.getElementById('twoSurKicker');if(kicker)kicker.textContent=`SUIVI TWO SÛR (PLANS MULTIPLES • RECUL J-${state.lookback} → J-1 • MIN 2 PIONS JOUÉS)`;}
-    async function onLookbackChange(){const sel=document.getElementById('twoSurLookbackSelect');if(!sel)return;const val=Number(sel.value)||currentMeta().defaultLookback;state.lookback=val;localStorage.setItem(lookbackStorageKey(state.activeGame),String(val));const kicker=document.getElementById('twoSurKicker');if(kicker)kicker.textContent=`SUIVI TWO SÛR (PLANS MULTIPLES • RECUL J-${val} → J-1 • MIN 2 PIONS JOUÉS)`;await refreshTwoSurPlans(true);}
-    function showToast(msg,isError=false){const el=document.getElementById('toast');el.textContent=msg;el.style.borderColor=isError?'var(--red)':'var(--primary)';el.style.display='block';clearTimeout(window._toastT);window._toastT=setTimeout(()=>{el.style.display='none';},3400);}
-    function openGameSelector(){document.getElementById('appShell').classList.remove('visible');document.getElementById('gameSelectorScreen').classList.add('visible');document.body.setAttribute('data-theme','lonaci');window.scrollTo({top:0,behavior:'auto'});}
-    async function selectGame(gameKey){const target=gameKey==='ghana'?'ghana':'lonaci';state.activeGame=target;const meta=currentMeta();document.body.setAttribute('data-theme',target);document.getElementById('activeGameBadge').textContent=meta.badge;document.getElementById('activeGameTitle').textContent=meta.title;document.getElementById('headerSummary').textContent='Chargement...';document.getElementById('pasteRawText').placeholder=meta.pastePlaceholder;state.draws=[];state.lastAgentReport=null;state.twoSurData=null;state.anticipatedNumbers=[];state.geminiChatHistory=[];state.pendingDraftDraws=[];state.visitorDaysLimit=target==='ghana'?7:2;state.dailyProno={title:meta.defaultPronoTitle,date:new Date().toISOString().slice(0,10),slotLabel:target==='ghana'?'Tirage 19h':'Jeu 10h',twoSur:'',perm:'',note:''};populateLookbackSelect();document.getElementById('pastePreview').innerHTML='';document.getElementById('updateImgPreview').innerHTML='';document.getElementById('dedupeStatus').textContent='';renderGeminiChatMessages();document.getElementById('gameSelectorScreen').classList.remove('visible');document.getElementById('appShell').classList.add('visible');openVisitorView();window.scrollTo({top:0,behavior:'auto'});await loadAllData();}
-    function runStartupSequence(){const splash=document.getElementById('splashScreen'),selector=document.getElementById('gameSelectorScreen');if(sessionStorage.getItem('lotopro_splash_done')==='1'){selector.classList.add('visible');return;}sessionStorage.setItem('lotopro_splash_done','1');splash.classList.add('visible');setTimeout(()=>{selector.classList.add('visible');splash.classList.add('fade-out');setTimeout(()=>{splash.classList.remove('visible');splash.style.display='none';},600);},3000);}
-    function toggleSection(id){const b=document.getElementById(id),btn=document.getElementById('btn_'+id);if(!b)return;const c=b.classList.toggle('collapsed');if(btn)btn.textContent=c?'Déplier':'Plier';}
-    function setAllSections(open){ADMIN_SECTION_IDS.forEach(id=>{const b=document.getElementById(id),btn=document.getElementById('btn_'+id);if(!b)return;b.classList.toggle('collapsed',!open);if(btn)btn.textContent=open?'Plier':'Déplier';});}
-    const renderBallBadges=(nums,cls)=>`<div class="balls-inline">${normalizeMachineArray(nums).map(n=>`<span class="${cls}">${String(n).padStart(2,'0')}</span>`).join('')}</div>`;
-    function showSingleAgentResult(label,text,isErr=false){const box=document.getElementById('agentSingleResultBox');if(!box)return;box.innerHTML=isErr?`<div style="color:var(--red);font-weight:700;">${escapeHtml(text)}</div>`:`<div class="kicker blue">${escapeHtml(label)}</div><div style="margin-top:6px;font-size:15.5px;font-weight:800;line-height:1.6;">${escapeHtml(text||'').replace(/\n/g,'<br>')}</div>`;}
-    function renderAutoAgentReport(){const r=state.lastAgentReport;if(!r)return showSingleAgentResult('DERNIÈRE ANALYSE',"Aucune analyse pour l'instant. Ajoute un tirage ou clique sur vérifier.");if(r.error)return showSingleAgentResult('ERREUR',r.error,true);showSingleAgentResult(r.triggeredBy||'DERNIÈRE ANALYSE',r.reply||'');}
-    async function refreshAutoAgentReport(){if(!state.isAdmin)return showToast('Débloquez le PIN Admin d’abord.',true);try{const res=await fetch(apiUrl('/api/agent-report'),{headers:adminHeaders()}),d=await res.json().catch(()=>({}));if(res.ok&&d.ok){state.lastAgentReport=d.lastAgentReport;renderAutoAgentReport();showToast('Résultat actualisé.');}}catch(e){showToast('Erreur réseau : '+e.message,true);}}
-    function enableTwoSurNotifications(){if(!('Notification' in window))return showToast('Notifications non disponibles.',true);Notification.requestPermission().then(p=>showToast(p==='granted'?'Alertes activées !':'Alertes refusées.',p!=='granted'));}
-    function switchTwoSurTab(tab){state.activeTwoSurTab=tab==='upcoming'?'upcoming':'played';document.getElementById('tabTwoSurPlayed').classList.toggle('active-green',state.activeTwoSurTab==='played');document.getElementById('tabTwoSurUpcoming').classList.toggle('active',state.activeTwoSurTab==='upcoming');document.getElementById('panelTwoSurPlayed').style.display=state.activeTwoSurTab==='played'?'block':'none';document.getElementById('panelTwoSurUpcoming').style.display=state.activeTwoSurTab==='upcoming'?'block':'none';}
-    function toggleBlock(id){const el=document.getElementById(id);if(el)el.style.display=el.style.display==='none'?'block':'none';}
-    function renderDrawDatesList(dates){if(!Array.isArray(dates)||!dates.length)return'<div class="muted" style="margin-top:6px;">Aucune date enregistrée.</div>';return dates.map(d=>{const hasMac=Array.isArray(d.machine)&&d.machine.some(n=>Number(n)>0);return`<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--border);font-size:12.5px;"><div style="font-weight:800;">${escapeHtml(d.date)} — ${escapeHtml(d.label||'Tirage')}</div><div style="color:var(--green-light);font-weight:700;">Gagnants : ${formatNumsDash(d.gagnants)}</div>${hasMac?`<div style="color:var(--primary);font-weight:700;">Machines : ${formatNumsDash(d.machine)}</div>`:''}</div>`;}).join('');}
-    function renderTwoSurPlayed(payload){const box=document.getElementById('twoSurPlayedList'),countEl=document.getElementById('countTwoSurPlayed'),pairs=(payload&&Array.isArray(payload.playedPairs))?payload.playedPairs:[];if(countEl)countEl.textContent=`(${pairs.length})`;if(!box)return;if(!pairs.length){box.innerHTML='<div class="muted">Aucun Two sûr sorti 2 fois ou plus dans la base.</div>';return;}box.innerHTML=pairs.map((it,i)=>`<div class="insight-box" style="margin-top:8px;border-color:var(--green);cursor:pointer;" onclick="toggleBlock('playedDetails_${i}')"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;"><strong style="font-size:15px;">Two sûr : ${escapeHtml(it.pair)}</strong><span style="font-size:12px;font-weight:800;color:var(--green-light);">Sorti ${it.count} fois</span></div><div class="muted" style="margin-top:3px;">Dernière sortie : ${escapeHtml(it.lastDate)} (${escapeHtml(it.lastLabel||'Tirage')}) • toucher pour voir les dates</div><div id="playedDetails_${i}" style="display:none;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);">${renderDrawDatesList(it.dates)}</div></div>`).join('');}
-    function renderTwoSurPlans(payload){
-      const box=document.getElementById('twoSurPlansList'),countEl=document.getElementById('countTwoSurUpcoming'),banner=document.getElementById('twoSurAlertBanner');
-      const rawPlans=(payload&&Array.isArray(payload.activePlans))?payload.activePlans:[];
-      const plans=rawPlans.filter(p=>Number(p.totalTriggers)>=2&&Number(p.matchedCount)>=2);
-      const lb=Number(payload&&payload.lookback)||state.lookback||currentMeta().defaultLookback;
-      if(countEl)countEl.textContent=`(${plans.length})`;
-      if(!box)return;
-      const alerts=plans.filter(p=>p.allTriggersMatched&&p.drawsLeft===0);
-      if(banner){if(alerts.length){banner.style.display='block';banner.textContent=`ALERTE JOUR J (avant résultat) : ${alerts.map(p=>`${p.pair} (${p.planLabel||'Plan'})`).join(', ')} — tous les pions déclencheurs ont joué !`;}else{banner.style.display='none';banner.textContent='';}}
-      if(!plans.length){box.innerHTML=`<div class="muted">Aucun plan Two sûr actif (min 2 pions joués sur recul J-${lb}).</div>`;return;}
-      box.innerHTML=plans.map((p,i)=>{
-        let badge=`Dans ${p.drawsLeft} tirages`,color='var(--muted)';
-        if(p.allTriggersMatched&&p.drawsLeft===0){badge='ALERTE JOUR J — À JOUER';color='var(--green-light)';}
-        else if(p.drawsLeft===0){badge='JOUR J';color='var(--green-light)';}
-        else if(p.drawsLeft===1){badge='VEILLE / J-1';color='var(--primary)';}
-        const planTag=p.planLabel?`<span class="plan-tag">${escapeHtml(p.planLabel)}</span>`:'';
-        const tr=Array.isArray(p.triggersStatus)&&p.triggersStatus.length?p.triggersStatus.map(t=>`<div style="margin-top:5px;font-size:12.5px;"><strong>J-${t.lag} : ${String(t.num).padStart(2,'0')}</strong> <span class="src-tag ${t.source==='Machine'?'machine':'gagnant'}">${escapeHtml(t.source)}</span> <span class="muted">(${t.count}/${t.total})</span> — ${t.status==='joue'?`<span style="color:var(--green-light);font-weight:800;">✓ Joué</span> (${escapeHtml(t.drawDate)} • ${escapeHtml(t.drawLabel||'')})`:`<span style="color:var(--primary);font-weight:700;">○ En attente</span>`}</div>`).join(''):'<div class="muted">Aucun pion.</div>';
-        const pDates=Array.isArray(p.planDates)&&p.planDates.length?p.planDates:p.dates;
-        const missedDates=Array.isArray(p.realMissedDates)?p.realMissedDates:[];
-        const pOcc=Number(p.planOccurrences||p.repeatCount||(Array.isArray(pDates)?pDates.length:0));
-        const trigPct=Number.isFinite(Number(p.triggerProgressPercent))?Number(p.triggerProgressPercent):Math.round((Number(p.matchedCount||0)/Math.max(1,Number(p.totalTriggers||1)))*100);
-        const realHits=Number.isFinite(Number(p.realHits))?Number(p.realHits):pOcc;
-        const realTot=Number.isFinite(Number(p.realTriggeredCount))?Number(p.realTriggeredCount):realHits;
-        const realPct=Number.isFinite(Number(p.realSuccessRatePercent))?Number(p.realSuccessRatePercent):(realTot>0?Math.round((realHits/realTot)*100):100);
-        const missedBlock=missedDates.length?`<div style="font-size:12px;color:var(--red);font-weight:800;margin-top:10px;">Déclenchés mais ratés (${missedDates.length}) — 100 % des pions avaient joué :</div>${renderDrawDatesList(missedDates)}`:'';
-        return`<div class="insight-box" style="margin-top:8px;border-color:${color};cursor:pointer;" onclick="toggleBlock('planDetails_${i}')"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;"><strong style="font-size:15px;">Two sûr : ${escapeHtml(p.pair)}${planTag}</strong><span style="font-size:11.5px;font-weight:800;color:${color};">${badge}</span></div><div class="muted" style="margin-top:4px;">Pions joués : <strong style="color:var(--green-light);">${p.matchedCount}/${p.totalTriggers} (${trigPct} %)</strong> • Plan répété <strong>${pOcc} fois</strong> (sur ${p.pairOccurrences} sorties = ${p.ratePercent} %)</div><div class="muted" style="margin-top:2px;">Réussite réelle : <strong style="color:${realPct>=67?'var(--green-light)':'var(--primary)'};">${realHits}/${realTot} (${realPct} %)</strong> • toucher pour voir le détail</div><div id="planDetails_${i}" style="display:none;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);"><div style="font-size:12px;color:var(--primary);font-weight:800;">Pions déclencheurs en ordre (J-${lb} → J-1) :</div>${tr}<div style="font-size:12px;color:var(--green-light);font-weight:800;margin-top:10px;">Dates de ce plan (${pOcc}) :</div>${renderDrawDatesList(pDates)}${missedBlock}</div></div>`;
-      }).join('');
+const app = express();
+const PORT = process.env.PORT || 3000;
+const ADMIN_PIN = (process.env.ADMIN_PIN || '1234').trim();
+const MONGODB_URI = (process.env.MONGODB_URI || '').trim();
+const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
+const GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
+
+const DATA_DIR = path.join(__dirname, 'data');
+const TWO_SUR_SCHEMA_VERSION = 8;
+const MIN_TRIGGER_PAWNS_PLAYED = 2;
+const SCAN_LAGS = [1, 2, 3, 4, 5, 7, 10];
+
+app.use(express.json({ limit: '15mb' }));
+app.use(express.static(path.join(__dirname, 'public')));
+
+const drawSchema = new mongoose.Schema({
+  id: { type: String, required: true, unique: true, index: true },
+  date: { type: String, required: true, index: true },
+  slot: { type: Number, default: 1 },
+  label: { type: String, required: true },
+  gagnants: { type: [Number], required: true },
+  machine: { type: [Number], default: [] },
+  createdAt: { type: Date, default: Date.now }
+}, { _id: false });
+
+const schemaRuleSchema = new mongoose.Schema({
+  id: { type: String, required: true, unique: true, index: true },
+  title: { type: String, required: true },
+  triggers: { type: [Number], default: [] },
+  targets: { type: [Number], default: [] },
+  createdAt: { type: Date, default: Date.now }
+}, { _id: false });
+
+const settingSchema = new mongoose.Schema({
+  key: { type: String, required: true, unique: true, index: true },
+  value: { type: mongoose.Schema.Types.Mixed, default: {} },
+  updatedAt: { type: Date, default: Date.now }
+}, { _id: false });
+
+const GAMES = {
+  lonaci: {
+    key: 'lonaci', label: "Loto Lonaci (Côte d'Ivoire)", defaultPronoTitle: 'Pronostic Yann jeux 10h',
+    DrawModel: mongoose.models.Draw || mongoose.model('Draw', drawSchema, 'draws'),
+    SchemaModel: mongoose.models.SchemaRule || mongoose.model('SchemaRule', schemaRuleSchema, 'schemas'),
+    SettingModel: mongoose.models.Setting || mongoose.model('Setting', settingSchema, 'settings'),
+    dbFile: path.join(DATA_DIR, 'lotopro_db.json'),
+    twoSurFile: path.join(DATA_DIR, 'two_sur_patterns.json')
+  },
+  ghana: {
+    key: 'ghana', label: 'Loto Ghana', defaultPronoTitle: 'Pronostic Ghana 5/90',
+    DrawModel: mongoose.models.DrawGhana || mongoose.model('DrawGhana', drawSchema, 'draws_ghana'),
+    SchemaModel: mongoose.models.SchemaRuleGhana || mongoose.model('SchemaRuleGhana', schemaRuleSchema, 'schemas_ghana'),
+    SettingModel: mongoose.models.SettingGhana || mongoose.model('SettingGhana', settingSchema, 'settings_ghana'),
+    dbFile: path.join(DATA_DIR, 'lotopro_ghana_db.json'),
+    twoSurFile: path.join(DATA_DIR, 'two_sur_patterns_ghana.json')
+  }
+};
+
+const resolveGame = req => String((req.query && req.query.game) || (req.body && req.body.game) || (req.headers && req.headers['x-game']) || 'lonaci').trim().toLowerCase() === 'ghana' ? 'ghana' : 'lonaci';
+const getGameCfg = game => game === 'ghana' ? GAMES.ghana : GAMES.lonaci;
+const defaultLookbackFor = game => game === 'ghana' ? 10 : 30;
+const sanitizeLookback = (val, game = 'lonaci') => {
+  const max = game === 'ghana' ? 30 : 100, def = defaultLookbackFor(game), n = Math.round(Number(val));
+  return Number.isFinite(n) ? Math.max(2, Math.min(max, n)) : def;
+};
+
+let dbMode = 'local-json', lastDbError = null;
+const todayISO = () => new Date().toISOString().slice(0, 10);
+const normalizeDateStr = (d, fb = todayISO()) => { const s = String(d || '').trim(); if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s; const f = String(fb || '').trim(); return /^\d{4}-\d{2}-\d{2}$/.test(f) ? f : todayISO(); };
+const cleanFiveNums = arr => { if (!Array.isArray(arr)) return []; const out = []; for (const item of arr) { const n = Number(item); if (Number.isInteger(n) && n >= 1 && n <= 90 && !out.includes(n)) out.push(n); if (out.length === 5) break; } return out; };
+const cleanNumList = (arr, maxLen = 8) => { if (!Array.isArray(arr)) return []; const out = []; for (const item of arr) { const n = Number(item); if (Number.isInteger(n) && n >= 1 && n <= 90 && !out.includes(n)) out.push(n); if (out.length >= maxLen) break; } return out; };
+const pad2 = n => String(n).padStart(2, '0');
+const normalizeLabelKey = l => String(l || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const reverseNumber = n => { const s = pad2(n), r = parseInt(s[1] + s[0], 10); return (!Number.isInteger(r) || r < 1 || r > 90 || r === n) ? null : r; };
+const wilsonScorePercent = (hits, total, z = 1.64) => { if (!total || total <= 0 || hits <= 0) return 0; const p = hits / total, z2 = z * z, d = 1 + z2 / total, c = p + z2 / (2 * total), m = z * Math.sqrt((p * (1 - p) + z2 / (4 * total)) / total); return Math.max(0, Math.round(((c - m) / d) * 1000) / 10); };
+const drawUniqueKey = (d, game = 'lonaci', fb = todayISO()) => { const dt = normalizeDateStr(d.date, fb); return game === 'ghana' ? dt : `${dt}__${cleanFiveNums(d.gagnants).slice().sort((a, b) => a - b).join('-')}`; };
+const hasMachineNumbers = d => cleanFiveNums(d && d.machine).length > 0;
+const pickPreferredDraw = (a, b) => { const aM = hasMachineNumbers(a), bM = hasMachineNumbers(b); if (bM && !aM) return b; if (aM && !bM) return a; return (b && b.createdAt ? new Date(b.createdAt).getTime() : 0) >= (a && a.createdAt ? new Date(a.createdAt).getTime() : 0) ? b : a; };
+const sortDrawsChronologically = draws => [...(draws || [])].sort((a, b) => a.date !== b.date ? String(a.date).localeCompare(String(b.date)) : Number(a.slot || 0) - Number(b.slot || 0));
+const cleanPlainText = str => String(str || '').replace(/\*\*/g, '').replace(/^#{1,6}\s*/gm, '').replace(/^-{3,}$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+
+function defaultState(game = 'lonaci') {
+  const cfg = getGameCfg(game);
+  return { draws: [], schemas: [], dailyProno: { title: cfg.defaultPronoTitle, date: todayISO(), slotLabel: game === 'ghana' ? 'Tirage 19h' : 'Jeu 10h', twoSur: '', perm: '', note: '' }, lastAgentReport: null };
+}
+function ensureLocalDb(game = 'lonaci') { const cfg = getGameCfg(game); if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true }); if (!fs.existsSync(cfg.dbFile)) fs.writeFileSync(cfg.dbFile, JSON.stringify(defaultState(game), null, 2), 'utf8'); }
+function readLocalDb(game = 'lonaci') {
+  const cfg = getGameCfg(game); ensureLocalDb(game);
+  try {
+    const raw = JSON.parse(fs.readFileSync(cfg.dbFile, 'utf8')), def = defaultState(game);
+    return { draws: Array.isArray(raw.draws) ? raw.draws : [], schemas: Array.isArray(raw.schemas) ? raw.schemas : [], dailyProno: raw.dailyProno && typeof raw.dailyProno === 'object' ? { ...def.dailyProno, ...raw.dailyProno } : def.dailyProno, lastAgentReport: raw.lastAgentReport || null };
+  } catch (_) { const def = defaultState(game); fs.writeFileSync(cfg.dbFile, JSON.stringify(def, null, 2), 'utf8'); return def; }
+}
+function writeLocalDb(game, data) { const cfg = getGameCfg(game); ensureLocalDb(game); fs.writeFileSync(cfg.dbFile, JSON.stringify(data, null, 2), 'utf8'); }
+
+async function saveSetting(game, key, value) {
+  const cfg = getGameCfg(game);
+  if (dbMode === 'mongodb') await cfg.SettingModel.findOneAndUpdate({ key }, { $set: { value, updatedAt: new Date() } }, { upsert: true, new: true });
+  else { const local = readLocalDb(game); local[key] = value; writeLocalDb(game, local); }
+}
+
+async function getFullState(game = 'lonaci') {
+  const cfg = getGameCfg(game);
+  if (dbMode === 'mongodb') {
+    const [draws, schemas, pronoDoc, reportDoc] = await Promise.all([
+      cfg.DrawModel.find({}).lean(), cfg.SchemaModel.find({}).lean(),
+      cfg.SettingModel.findOne({ key: 'dailyProno' }).lean(), cfg.SettingModel.findOne({ key: 'lastAgentReport' }).lean()
+    ]);
+    const def = defaultState(game);
+    return { draws, schemas, dailyProno: pronoDoc && pronoDoc.value ? { ...def.dailyProno, ...pronoDoc.value } : def.dailyProno, lastAgentReport: reportDoc && reportDoc.value ? reportDoc.value : null };
+  }
+  return readLocalDb(game);
+}
+
+async function getSavedLookback(game = 'lonaci') {
+  const cfg = getGameCfg(game);
+  try {
+    if (dbMode === 'mongodb') {
+      const doc = await cfg.SettingModel.findOne({ key: 'twoSurPatterns' }).lean();
+      if (doc && doc.value && doc.value.lookback) return sanitizeLookback(doc.value.lookback, game);
+    } else if (fs.existsSync(cfg.twoSurFile)) {
+      const raw = JSON.parse(fs.readFileSync(cfg.twoSurFile, 'utf8'));
+      if (raw && raw.lookback) return sanitizeLookback(raw.lookback, game);
     }
-    async function refreshTwoSurPlans(force=false){if(!state.isAdmin)return;const lb=state.lookback||getSavedLookback(state.activeGame);try{const url=force?apiUrl('/api/two-sur-patterns/refresh'):apiUrl(`/api/two-sur-patterns?lookback=${encodeURIComponent(lb)}`),res=await fetch(url,{method:force?'POST':'GET',headers:adminHeaders(),body:force?JSON.stringify({game:state.activeGame,lookback:lb}):undefined}),d=await res.json().catch(()=>({}));if(res.ok&&d.ok){state.twoSurData=d;if(d.lookback){state.lookback=Number(d.lookback);const sel=document.getElementById('twoSurLookbackSelect');if(sel&&Array.from(sel.options).some(o=>Number(o.value)===state.lookback))sel.value=String(state.lookback);const kicker=document.getElementById('twoSurKicker');if(kicker)kicker.textContent=`SUIVI TWO SÛR (PLANS MULTIPLES • RECUL J-${state.lookback} → J-1 • MIN 2 PIONS JOUÉS)`;}renderTwoSurPlayed(d);renderTwoSurPlans(d);if(force)showToast(`Two sûr recalculé (recul J-${state.lookback}).`);}}catch(_){}}
-    function exportDrawsJson(){const draws=getLatestFirstDraws(state.draws);if(!draws.length)return showToast('Aucun tirage à exporter.',true);const blob=new Blob([JSON.stringify({game:state.activeGame,exportedAt:new Date().toISOString(),draws},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`lotopro_${state.activeGame}_sauvegarde_${new Date().toISOString().slice(0,10)}.json`;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);showToast(`${draws.length} tirage(s) exporté(s) !`);}
-    async function copyDrawsAsText(){const draws=getLatestFirstDraws(state.draws);if(!draws.length)return showToast('Aucun tirage à copier.',true);const txt=draws.map(d=>`${d.date} — ${d.label}\nGagnants : ${formatNumsDash(d.gagnants)}\nMachines : ${formatNumsDash(d.machine)}`).join('\n\n');try{await navigator.clipboard.writeText(txt);showToast(`${draws.length} tirage(s) copié(s) !`);}catch(_){document.getElementById('pasteRawText').value=txt;switchUpdateTab('paste');showToast('Texte placé dans Copier-Coller.');}}
-    async function importDrawsJson(e){if(!state.isAdmin)return showToast('Débloquez le PIN Admin.',true);const file=e.target.files&&e.target.files[0],st=document.getElementById('backupStatus');if(!file)return;try{const raw=JSON.parse(await file.text()),list=Array.isArray(raw)?raw:(Array.isArray(raw.draws)?raw.draws:[]);if(!list.length){st.textContent='Fichier invalide ou vide.';return;}const res=await fetch(apiUrl('/api/draws'),{method:'POST',headers:adminHeaders(),body:JSON.stringify({game:state.activeGame,draws:list})}),d=await res.json().catch(()=>({}));if(!res.ok||!d.ok){st.textContent=d.error||'Erreur lors de la restauration.';return;}st.textContent=`Restauration terminée : ${d.addedCount||0} ajouté(s), ${d.replacedCount||0} remplacé(s).`;await loadAllData();showToast('Sauvegarde restaurée !');}catch(err){st.textContent='Erreur : '+err.message;}finally{e.target.value='';}}
-    async function dedupeDrawsNow(){if(!state.isAdmin)return showToast('Débloquez le PIN Admin.',true);const btn=document.getElementById('btnDedupeDraws'),st=document.getElementById('dedupeStatus');btn.disabled=true;btn.textContent='Nettoyage...';try{const res=await fetch(apiUrl('/api/draws/dedupe'),{method:'POST',headers:adminHeaders(),body:JSON.stringify({game:state.activeGame})}),d=await res.json().catch(()=>({}));if(!res.ok||!d.ok){st.textContent=d.error||'Erreur lors du nettoyage.';return showToast(d.error||'Erreur.',true);}state.draws=dedupePreserveOrder(d.draws||state.draws);localStorage.setItem(currentMeta().cacheKey,JSON.stringify({draws:state.draws,dailyProno:state.dailyProno}));document.getElementById('headerSummary').textContent=`${state.draws.length} tirages enregistrés`;const msg=d.removedCount>0?`${d.removedCount} doublon(s) supprimé(s). Il reste ${state.draws.length} tirage(s) unique(s).`:`Aucun doublon trouvé (${state.draws.length} tirage(s) unique(s)).`;st.textContent=msg;populateVisitorDateSelect();renderVisitorHistory();runAutoPatternEngine();runNumberFollowerSearch();renderAdminDraws();await refreshTwoSurPlans(false);showToast(msg);}catch(e){st.textContent='Erreur réseau : '+e.message;showToast('Erreur réseau.',true);}finally{btn.disabled=false;btn.textContent='Supprimer les doublons en base';}}
-    function normalizeMachineArray(m){if(!Array.isArray(m)||m.length<5)return[...EMPTY_MACHINE];return m.slice(0,5).map(n=>{const v=Number(n);return Number.isFinite(v)&&v>=0&&v<=90?v:0;});}
-    function normalizeDrawRecord(d,fb=''){return{id:d.id||d._id||fb||('draw_'+Date.now()+'_'+Math.random().toString(36).slice(2,7)),date:String(d.date||'').trim(),slot:Number(d.slot||0),label:String(d.label||'').trim(),gagnants:(d.gagnants||[]).slice(0,5).map(Number),machine:normalizeMachineArray(d.machine),createdAt:d.createdAt||''};}
-    const drawLogicalKey=d=>{const dt=String(d.date||'').trim();if(isGhana())return dt;return`${dt}__${(d.gagnants||[]).slice(0,5).map(Number).sort((a,b)=>a-b).join('-')}`;};
-    function dedupePreserveOrder(list){const map=new Map();for(const raw of(list||[])){const norm=normalizeDrawRecord(raw);if(!norm.date||norm.gagnants.length!==5)continue;const k=drawLogicalKey(norm),ex=map.get(k);if(!ex){map.set(k,norm);continue;}const exHasMac=(ex.machine||[]).some(n=>n>0),normHasMac=(norm.machine||[]).some(n=>n>0);if(normHasMac&&!exHasMac)map.set(k,{...norm,id:ex.id});else if(!normHasMac&&exHasMac)map.set(k,{...norm,id:ex.id,machine:ex.machine});else map.set(k,{...norm,id:ex.id});}return Array.from(map.values());}
-    function getChronologicalDraws(list){return dedupePreserveOrder(list).map((d,idx)=>({d,idx})).sort((a,b)=>{if(a.d.date!==b.d.date)return String(a.d.date).localeCompare(String(b.d.date));const sa=Number(a.d.slot||0),sb=Number(b.d.slot||0);return(sa>0&&sb>0&&sa!==sb)?sa-sb:a.idx-b.idx;}).map(x=>x.d);}
-    function getLatestFirstDraws(list){const chron=getChronologicalDraws(list),byDate=new Map();for(const d of chron){if(!byDate.has(d.date))byDate.set(d.date,[]);byDate.get(d.date).push(d);}const out=[];for(const dt of Array.from(byDate.keys()).sort((a,b)=>String(b).localeCompare(String(a))))out.push(...[...byDate.get(dt)].reverse());return out;}
-    const formatNumsDash=nums=>normalizeMachineArray(nums).map(n=>String(n).padStart(2,'0')).join(' - ');
-    function formatFrenchDayHeading(iso){const p=String(iso||'').split('-').map(Number);if(p.length===3&&!p.some(isNaN)){const dt=new Date(p[0],p[1]-1,p[2]),days=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];return`${days[dt.getDay()]||''} ${String(p[2]).padStart(2,'0')}/${String(p[1]).padStart(2,'0')} (${iso})`;}return iso;}
-    const parseNums=s=>(String(s||'').match(/\b(0?[1-9]|[1-8][0-9]|90)\b/g)||[]).map(Number);
-    function parseMachineFive(s){const raw=(String(s||'').match(/\b(0?\d|[1-8][0-9]|90)\b/g)||[]).map(Number).filter(n=>n>=0&&n<=90);return raw.length>=5?raw.slice(0,5):[...EMPTY_MACHINE];}
-    function isValidDateParts(y,m,d){const Y=Number(y),M=Number(m),D=Number(d);if(Y<2000||Y>2100||M<1||M>12||D<1||D>31)return false;const dt=new Date(Date.UTC(Y,M-1,D));return dt.getUTCFullYear()===Y&&(dt.getUTCMonth()+1)===M&&dt.getUTCDate()===D;}
-    function resolveYearForMonthDay(m,fb){const b=/^\d{4}-\d{2}-\d{2}$/.test(String(fb||''))?String(fb):new Date().toISOString().slice(0,10),y=Number(b.slice(0,4))||new Date().getFullYear(),bm=Number(b.slice(5,7))||(new Date().getMonth()+1);return String(bm===1&&m===12?y-1:y);}
-    const sanitizeDateOcr=s=>String(s||'').replace(/[oO]/g,'0').replace(/[lIi|]/g,'1').replace(/[sS]/g,'5').replace(/[zZ]/g,'2');
-    function extractDateFromText(text,fb){const raw=String(text||'').replace(/\*/g,'').trim(),cleaned=sanitizeDateOcr(raw),base=/^\d{4}-\d{2}-\d{2}$/.test(String(fb||''))?String(fb):new Date().toISOString().slice(0,10);for(const z of[cleaned,raw]){const iso=z.match(/\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b/);if(iso&&isValidDateParts(iso[1],iso[2],iso[3]))return`${iso[1]}-${String(iso[2]).padStart(2,'0')}-${String(iso[3]).padStart(2,'0')}`;const dmy=z.match(/\b(\d{1,2})\s*[/-]\s*(\d{1,2})\s*[/-]\s*(20\d{2})\b/);if(dmy&&isValidDateParts(dmy[3],dmy[2],dmy[1]))return`${dmy[3]}-${String(dmy[2]).padStart(2,'0')}-${String(dmy[1]).padStart(2,'0')}`;const fm=z.toLowerCase().match(/(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)?\s*(\d{1,2})\s+(janvier|fevrier|février|mars|avril|mai|juin|juillet|aout|août|septembre|octobre|novembre|decembre|décembre)(?:\s+(20\d{2}))?/);if(fm){const ms=MONTHS_FR[fm[2]],yr=fm[3]||resolveYearForMonthDay(Number(ms),base);if(ms&&isValidDateParts(yr,ms,fm[1]))return`${yr}-${ms}-${String(fm[1]).padStart(2,'0')}`;}const dm=z.match(/(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)?\s*(\d{1,2})\s*[/-]\s*(\d{1,2})(?!\s*[/-]\s*20\d{2})/i);if(dm){const yr=resolveYearForMonthDay(Number(dm[2]),base);if(isValidDateParts(yr,dm[2],dm[1]))return`${yr}-${String(dm[2]).padStart(2,'0')}-${String(dm[1]).padStart(2,'0')}`;}}return null;}
-    function extractGameLabelFromLine(line,lineDate){const c=String(line||'').replace(/\*/g,'').trim();if(!c)return'';const lw=c.toLowerCase();if(lw.includes('gagnant')||lw.includes('machine'))return'';const ds=c.match(/^.+?(?:—|–|\s-\s|\|)\s*(.+)$/);if(ds&&ds[1]&&ds[1].trim().length>=2)return ds[1].trim().slice(0,45);if(!lineDate&&parseNums(c).length<5&&!/^\d+$/.test(c)&&!/^(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+\d{1,2}\/\d{1,2}\s*$/i.test(c))return c.slice(0,45);return'';}
-    function getLinesBottomToTop(ocrData){const rl=Array.isArray(ocrData&&ocrData.lines)?ocrData.lines:[];if(rl.length)return[...rl].sort((a,b)=>((b.bbox&&b.bbox.y0)||0)-((a.bbox&&a.bbox.y0)||0)).map(l=>String(l.text||'').trim()).filter(Boolean);return String((ocrData&&ocrData.text)||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean).reverse();}
-    function buildDrawEntriesFromLines(linesList,detectedDate){const entries=[];let cur=null,activeDate=detectedDate;const fin=()=>{if(cur&&Array.isArray(cur.gagnants)&&cur.gagnants.length===5)entries.push({date:cur.date||activeDate,label:cur.label||'Tirage',gagnants:cur.gagnants.slice(0,5),machine:normalizeMachineArray(cur.machine)});cur=null;};for(const raw of linesList){const line=String(raw||'').replace(/\*/g,'').trim();if(!line)continue;const lw=line.toLowerCase(),ld=extractDateFromText(line,activeDate),lbl=extractGameLabelFromLine(line,ld);if(ld&&!lw.includes('gagnant')&&!lw.includes('machine')){fin();activeDate=ld;cur={date:activeDate,machine:[...EMPTY_MACHINE],gagnants:null,label:lbl||''};continue;}if(lbl){if(cur&&cur.gagnants&&cur.gagnants.length===5)fin();if(!cur)cur={date:activeDate,machine:[...EMPTY_MACHINE],gagnants:null,label:lbl};else if(!cur.label)cur.label=lbl;continue;}if(lw.includes('machine')){const mn=parseMachineFive(line);if(mn.every(n=>n===0))continue;if(cur&&cur.gagnants&&(!cur.machine||cur.machine.every(n=>n===0)))cur.machine=mn;else{fin();cur={date:activeDate,machine:mn,gagnants:null,label:''};}continue;}if(lw.includes('gagnant')){const gn=parseNums(line);if(gn.length<5)continue;if(cur&&cur.gagnants&&cur.gagnants.length===5){fin();cur={date:activeDate,machine:[...EMPTY_MACHINE],gagnants:gn.slice(0,5),label:''};}else{if(!cur)cur={date:activeDate,machine:[...EMPTY_MACHINE],gagnants:null,label:''};cur.gagnants=gn.slice(0,5);if(!cur.date)cur.date=activeDate;}continue;}const bn=parseNums(line);if(bn.length>=5){if(cur&&cur.gagnants&&cur.gagnants.length===5)fin();if(!cur)cur={date:activeDate,machine:[...EMPTY_MACHINE],gagnants:null,label:''};cur.gagnants=bn.slice(0,5);if(!cur.date)cur.date=activeDate;if(bn.length>=10)cur.machine=bn.slice(5,10);const lp=line.replace(/[\d\s–-]+/g,'').trim();if(lp&&!cur.label)cur.label=lp.slice(0,45);}}fin();return entries;}
-    const parseOcrLinesBottomUp=(o,d)=>buildDrawEntriesFromLines(getLinesBottomToTop(o),d);
-    const adminHeaders=()=>{const h={'Content-Type':'application/json','x-game':state.activeGame};if(state.pin)h['x-admin-pin']=state.pin;return h;};
-    function switchUpdateTab(m){document.getElementById('tabUpdatePaste').classList.toggle('active',m==='paste');document.getElementById('tabUpdateImage').classList.toggle('active',m==='image');document.getElementById('tabUpdateManual').classList.toggle('active',m==='manual');document.getElementById('panelUpdatePaste').style.display=m==='paste'?'block':'none';document.getElementById('panelUpdateImage').style.display=m==='image'?'block':'none';document.getElementById('panelUpdateManual').style.display=m==='manual'?'block':'none';}
-    const getDraftPreviewContainer=()=>document.getElementById(state.activeDraftTarget==='image'?'updateImgPreview':'pastePreview');
-    function openVisitorView(){document.getElementById('btnModeVisitor').classList.add('active');document.getElementById('btnModeAdmin').classList.remove('active');document.getElementById('viewVisitor').classList.add('active');document.getElementById('viewAdmin').classList.remove('active');renderVisitorView();}
-    function openAdminView(){document.getElementById('btnModeAdmin').classList.add('active');document.getElementById('btnModeVisitor').classList.remove('active');document.getElementById('viewAdmin').classList.add('active');document.getElementById('viewVisitor').classList.remove('active');syncAdminGateUI();populateLookbackSelect();runAutoPatternEngine();runNumberFollowerSearch();renderAutoAgentReport();refreshTwoSurPlans(false);}
-    function syncAdminGateUI(){document.getElementById('pinGateCard').style.display=state.isAdmin?'none':'block';document.getElementById('adminWorkspace').style.display=state.isAdmin?'block':'none';}
-    async function verifyAdminPin(){const pin=document.getElementById('adminPinInput').value.trim();if(!pin)return showToast('Entrez votre code PIN.',true);try{const res=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin})});if(!res.ok)return showToast('Code PIN incorrect.',true);state.pin=pin;state.isAdmin=true;localStorage.setItem('lotopro_admin_pin',pin);document.getElementById('adminPinInput').value='';syncAdminGateUI();populateLookbackSelect();runAutoPatternEngine();runNumberFollowerSearch();renderAutoAgentReport();renderAdminDraws();refreshTwoSurPlans(false);showToast('Espace Admin débloqué.');}catch(_){showToast('Erreur PIN.',true);}}
-    function lockAdminView(){state.pin='';state.isAdmin=false;localStorage.removeItem('lotopro_admin_pin');syncAdminGateUI();}
-    function renderRankedBalls(entries){if(!entries||!entries.length)return'<span class="muted">Pas encore assez de données.</span>';return`<div class="balls">${entries.map(([n,c])=>`<span class="ranked-ball-item"><span class="ball">${String(n).padStart(2,'0')}</span><span class="ranked-count">${c}x</span></span>`).join('')}</div>`;}
-    async function activateGeminiAnalysis(){if(!state.isAdmin)return showToast('Débloquez le PIN Admin.',true);const btn=document.getElementById('btnActivateGemini');btn.disabled=true;btn.textContent='Vérification...';showSingleAgentResult('EN COURS','Analyse de la base...');try{const res=await fetch(apiUrl('/api/ai-predict'),{method:'POST',headers:adminHeaders(),body:JSON.stringify({game:state.activeGame})}),d=await res.json().catch(()=>({}));if(!res.ok||!d.ok)return showSingleAgentResult('ERREUR',d.error||'Erreur.',true);showSingleAgentResult(d.lastDrawLabel||'RÉSULTAT AGENT IA',d.reply||'');showToast('Analyse mise à jour.');}catch(e){showSingleAgentResult('ERREUR','Erreur réseau : '+e.message,true);}finally{btn.disabled=false;btn.textContent='Lancer une vérification';}}
-    function onGeminiChatFileChange(){const f=document.getElementById('geminiChatFile')?.files?.[0];if(!f){clearGeminiChatImage();return;}const r=new FileReader();r.onload=()=>{const du=String(r.result||''),i=du.indexOf(',');state.geminiChatImage={dataUrl:du,base64:i>=0?du.slice(i+1):'',mimeType:f.type||'image/jpeg'};document.getElementById('geminiChatThumb').src=du;document.getElementById('geminiChatFilePreview').style.display='block';};r.readAsDataURL(f);}
-    function clearGeminiChatImage(){state.geminiChatImage=null;const i=document.getElementById('geminiChatFile');if(i)i.value='';document.getElementById('geminiChatFilePreview').style.display='none';document.getElementById('geminiChatThumb').src='';}
-    function clearGeminiChat(){state.geminiChatHistory=[];clearGeminiChatImage();renderGeminiChatMessages();}
-    function renderGeminiChatMessages(){const box=document.getElementById('geminiChatMessages');if(!box)return;if(!state.geminiChatHistory.length){box.innerHTML='<div class="muted">Explique un schéma ou joins une image ci-dessous.</div>';return;}box.innerHTML=state.geminiChatHistory.map(m=>`<div class="chat-msg ${m.role==='user'?'user':'model'}"><div class="chat-msg-role">${m.role==='user'?'Toi':'Agent IA'}</div><div>${escapeHtml(m.text||'').replace(/\n/g,'<br>')}</div>${m.imageDataUrl?`<img class="chat-thumb" src="${m.imageDataUrl}" alt="Image" />`:''}${(m.role==='model'&&Array.isArray(m.savedSchemas)&&m.savedSchemas.length)?`<div style="margin-top:6px;font-size:12px;color:var(--green-light);font-weight:700;">Schéma enregistré : ${m.savedSchemas.map(s=>escapeHtml(s.title)).join(', ')}</div>`:''}</div>`).join('');box.scrollTop=box.scrollHeight;}
-    async function sendGeminiChat(){if(!state.isAdmin)return showToast('Débloquez le PIN Admin.',true);const inp=document.getElementById('geminiChatInput'),btn=document.getElementById('btnSendGeminiChat'),txt=(inp.value||'').trim(),img=state.geminiChatImage;if(!txt&&!img)return showToast('Écris un message ou joins une image.',true);state.geminiChatHistory.push({role:'user',text:txt||'Analyse cette image.',imageDataUrl:img?img.dataUrl:null});renderGeminiChatMessages();inp.value='';btn.disabled=true;btn.textContent='Vérification...';const msgs=state.geminiChatHistory.map(m=>({role:m.role,text:m.text})),b64=img?img.base64:null,mt=img?img.mimeType:null;clearGeminiChatImage();try{const res=await fetch(apiUrl('/api/ai-chat'),{method:'POST',headers:adminHeaders(),body:JSON.stringify({game:state.activeGame,messages:msgs,imageBase64:b64,mimeType:mt})}),d=await res.json().catch(()=>({}));state.geminiChatHistory.push((!res.ok||!d.ok)?{role:'model',text:`Erreur : ${d.error||'Indisponible'}`}:{role:'model',text:d.response?.reply||'Analyse terminée.',savedSchemas:d.response?.savedSchemas||[]});}catch(e){state.geminiChatHistory.push({role:'model',text:`Erreur réseau : ${e.message}`});}finally{btn.disabled=false;btn.textContent="Envoyer à l'agent";renderGeminiChatMessages();}}
-    function runAutoPatternEngine(){const b=document.getElementById('autoPatternAlertBody');if(!b)return;const chron=getChronologicalDraws(state.draws);if(chron.length<2){b.textContent='Ajoutez au moins 2 tirages.';return;}const hot=new Map(),cur=chron[chron.length-1],curSet=new Set((cur.gagnants||[]).slice(0,5)),last5=new Set(chron.slice(-5).flatMap(d=>(d.gagnants||[]).slice(0,5)));for(const n of last5)for(let i=0;i<chron.length-1;i++)if((chron[i].gagnants||[]).includes(n))for(const nx of((i+2<chron.length)?chron[i+2]:chron[i+1]).gagnants.slice(0,5))if(nx>=1&&nx<=90)hot.set(nx,(hot.get(nx)||0)+1);const nxt=new Map();for(let i=0;i<chron.length-1;i++)if((chron[i].gagnants||[]).some(x=>curSet.has(x)))for(const nx of(chron[i+1].gagnants||[]).slice(0,5))if(nx>=1&&nx<=90)nxt.set(nx,(nxt.get(nx)||0)+1);const tH=Array.from(hot.entries()).sort((a,c)=>c[1]-a[1]||a[0]-c[0]).slice(0,5),tN=Array.from(nxt.entries()).sort((a,c)=>c[1]-a[1]||a[0]-c[0]).slice(0,5);state.anticipatedNumbers=tN.length?tN.map(([n])=>n):tH.map(([n])=>n);b.innerHTML=`<div class="kicker">NUMÉROS CHAUDS (5 DERNIERS GAGNANTS)</div>${renderRankedBalls(tH)}<div class="kicker" style="margin-top:12px;">TOP 5 SUIVANTS (${formatNumsDash(cur.gagnants)})</div>${renderRankedBalls(tN)}`;}
-    function runNumberFollowerSearch(){const b=document.getElementById('numberFollowerResults'),raw=document.getElementById('searchNumInput')?.value||'';if(!b)return;if(!raw.trim()){b.innerHTML='';return;}const num=Number(raw);if(!Number.isInteger(num)||num<1||num>90){b.innerHTML='<div class="muted">Entre 1 et 90.</div>';return;}const chron=getChronologicalDraws(state.draws),c=new Map();let occ=0;for(let i=0;i<chron.length-1;i++)if((chron[i].gagnants||[]).includes(num)){occ++;for(const nx of((i+2<chron.length)?chron[i+2]:chron[i+1]).gagnants.slice(0,5))if(nx>=1&&nx<=90)c.set(nx,(c.get(nx)||0)+1);}const top=Array.from(c.entries()).sort((a,x)=>x[1]-a[1]||a[0]-x[0]).slice(0,5);b.innerHTML=`<div class="insight-box"><div class="kicker">QUAND ${String(num).padStart(2,'0')} SORT (${occ} FOIS) — TOP 5</div>${renderRankedBalls(top)}</div>`;}
-    function applyAnticipationToProno(){const n=state.anticipatedNumbers||[];if(n.length<2)return showToast('Pas assez de numéros.',true);document.getElementById('pronoTwoSur').value=n.slice(0,2).join('-');document.getElementById('pronoPerm').value=n.slice(0,4).join('-');showToast('Chiffres appliqués.');}
-    async function loadAllData(){const meta=currentMeta(),reqGame=state.activeGame,cached=JSON.parse(localStorage.getItem(meta.cacheKey)||'{}');try{const res=await fetch(apiUrl('/api/data'),{headers:{'x-game':reqGame}});if(res.ok){const d=await res.json();if(state.activeGame!==reqGame)return;const sd=dedupePreserveOrder(d.draws||[]),cd=dedupePreserveOrder(cached.draws||[]);state.draws=sd.length?sd:cd;if(d.dailyProno)state.dailyProno={...state.dailyProno,...d.dailyProno};state.lastAgentReport=d.lastAgentReport||null;localStorage.setItem(meta.cacheKey,JSON.stringify({draws:state.draws,dailyProno:state.dailyProno}));}}catch(_){state.draws=dedupePreserveOrder(cached.draws||[]);if(cached.dailyProno)state.dailyProno={...state.dailyProno,...cached.dailyProno};}if(state.pin){try{const chk=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:state.pin})});state.isAdmin=chk.ok;if(!chk.ok){state.pin='';localStorage.removeItem('lotopro_admin_pin');}}catch(_){}}document.getElementById('headerSummary').textContent=`${state.draws.length} tirages enregistrés`;populateVisitorDateSelect();populateLookbackSelect();fillPronoFormFromState();renderVisitorView();runAutoPatternEngine();runNumberFollowerSearch();renderAutoAgentReport();renderAdminDraws();syncAdminGateUI();if(state.isAdmin)refreshTwoSurPlans(false);}
-    function populateVisitorDateSelect(){const sel=document.getElementById('visitorDateSelect');if(!sel)return;const pv=sel.value||'recent2',dates=[...new Set(state.draws.map(d=>d.date))].sort((a,b)=>String(b).localeCompare(String(a)));sel.innerHTML=`<option value="recent2">${isGhana()?'7 derniers jours récents':'2 derniers jours récents'}</option><option value="all">Tous les jours disponibles</option>${dates.map(dt=>`<option value="${dt}">${formatFrenchDayHeading(dt)}</option>`).join('')}`;sel.value=Array.from(sel.options).some(o=>o.value===pv)?pv:'recent2';}
-    function onVisitorDateChange(){const v=document.getElementById('visitorDateSelect').value;if(v==='all')state.visitorDaysLimit=Infinity;else if(v==='recent2')state.visitorDaysLimit=isGhana()?7:2;renderVisitorHistory();}
-    function expandOlderDays(){state.visitorDaysLimit+=isGhana()?7:3;renderVisitorHistory();}
-    function renderVisitorView(){const p=state.dailyProno||{};document.getElementById('visitorPronoTitle').textContent=[p.title,p.slotLabel].filter(Boolean).join(' • ')||'Pronostic du jour';document.getElementById('visitorPronoDate').textContent=p.date?`Date : ${p.date}`:'';document.getElementById('visitorTwoSur').textContent=p.twoSur||'—';document.getElementById('visitorPerm').textContent=p.perm||'—';document.getElementById('visitorPronoNoteBox').style.display=p.note?'block':'none';if(p.note)document.getElementById('visitorPronoNote').textContent=p.note;renderVisitorHistory();}
-    function renderVisitorHistory(){const sv=document.getElementById('visitorDateSelect').value,q=(document.getElementById('visitorSearch').value||'').trim().toLowerCase(),el=document.getElementById('visitorHistoryList'),mw=document.getElementById('visitorMoreWrap'),draws=getLatestFirstDraws(state.draws),allD=[...new Set(draws.map(d=>d.date))];let allowed=allD;if(q)allowed=(sv&&sv!=='recent2'&&sv!=='all')?[sv]:allD;else if(sv&&sv!=='recent2'&&sv!=='all')allowed=[sv];else if(sv!=='all')allowed=allD.slice(0,state.visitorDaysLimit);const filt=draws.filter(d=>allowed.includes(d.date)&&(!q||`${d.date} ${d.label||''} ${(d.gagnants||[]).join(' ')} ${formatNumsDash(d.machine)}`.toLowerCase().includes(q)));if(!filt.length){el.innerHTML='<div class="muted" style="margin-top:12px;">Aucun résultat pour le moment.</div>';mw.style.display='none';return;}const grp=new Map();for(const d of filt){if(!grp.has(d.date))grp.set(d.date,[]);grp.get(d.date).push(d);}el.innerHTML=Array.from(grp.entries()).map(([dt,arr])=>`<div class="day-heading">${formatFrenchDayHeading(dt)}</div>${arr.map(d=>`<div class="draw-sheet"><div style="font-weight:800;margin-bottom:6px;">${escapeHtml(d.label||`Créneau #${d.slot}`)}</div><div class="draw-row-balls"><span class="draw-row-label">Gagnants</span>${renderBallBadges(d.gagnants,'ball-win')}</div><div class="draw-row-balls"><span class="draw-row-label">Machines</span>${renderBallBadges(d.machine,'ball-mac')}</div></div>`).join('')}`).join('');mw.style.display=(!q&&sv==='recent2'&&allD.length>allowed.length)?'block':'none';}
-    function fillPronoFormFromState(){const p=state.dailyProno||{};document.getElementById('pronoTitle').value=p.title||currentMeta().defaultPronoTitle;document.getElementById('pronoDate').value=p.date||new Date().toISOString().slice(0,10);document.getElementById('pronoSlotLabel').value=p.slotLabel||(isGhana()?'Tirage 19h':'Jeu 10h');document.getElementById('pronoTwoSur').value=p.twoSur||'';document.getElementById('pronoPerm').value=p.perm||'';document.getElementById('pronoNote').value=p.note||'';}
-    async function publishDailyProno(){if(!state.isAdmin)return showToast('Débloquez le PIN Admin.',true);const payload={title:document.getElementById('pronoTitle').value.trim()||currentMeta().defaultPronoTitle,date:document.getElementById('pronoDate').value||new Date().toISOString().slice(0,10),slotLabel:document.getElementById('pronoSlotLabel').value.trim()||(isGhana()?'Tirage 19h':'Jeu 10h'),twoSur:document.getElementById('pronoTwoSur').value.trim(),perm:document.getElementById('pronoPerm').value.trim(),note:document.getElementById('pronoNote').value.trim(),updatedAt:new Date().toISOString()};state.dailyProno=payload;localStorage.setItem(currentMeta().cacheKey,JSON.stringify({draws:state.draws,dailyProno:state.dailyProno}));try{await fetch(apiUrl('/api/prono'),{method:'POST',headers:adminHeaders(),body:JSON.stringify({game:state.activeGame,dailyProno:payload})});}catch(_){}renderVisitorView();showToast('Pronostic publié !');}
-    function parsePastedTextToDraft(){if(!state.isAdmin)return showToast('Débloquez le PIN Admin.',true);const raw=document.getElementById('pasteRawText').value||'',defDate=document.getElementById('pasteDefaultDate').value||new Date().toISOString().slice(0,10),srcIdx=Number(document.getElementById('pasteSourceIndex').value||1),st=document.getElementById('pasteStatus');if(!raw.trim())return showToast('Collez d’abord les tirages.',true);state.activeDraftTarget='paste';document.getElementById('updateImgPreview').innerHTML='';const parsed=buildDrawEntriesFromLines(raw.split(/\r?\n/),defDate);if(!parsed.length){st.textContent='Aucun tirage complet (5 gagnants) détecté.';document.getElementById('pastePreview').innerHTML='';return;}const gh=isGhana(),firstDate=(parsed[0]&&parsed[0].date)||defDate;state.batchDate=firstDate;const map=new Map();let idx=1;for(const it of parsed){const c={date:gh?(it.date||defDate):firstDate,sourceImageIndex:srcIdx,label:it.label||`Tirage #${idx}`,gagnants:it.gagnants.slice(0,5),machine:normalizeMachineArray(it.machine)};map.set(drawLogicalKey(c),{tempId:`draft_${Date.now()}_${idx}`,orderIndex:idx++,...c});}const list=Array.from(map.values());if(gh){list.sort((a,b)=>String(b.date).localeCompare(String(a.date)));list.forEach((r,i)=>{r.orderIndex=i+1;});}state.pendingDraftDraws=list;st.textContent=gh?`${list.length} tirage(s) détecté(s) jour par jour (plus récent au plus ancien).`:`${list.length} tirage(s) extrait(s) pour ${firstDate}.`;renderEditableDraftPreview();}
-    function syncDraftInputsToState(){const gh=isGhana(),bi=document.getElementById('batchCommonDateInput');if(bi&&/^\d{4}-\d{2}-\d{2}$/.test(bi.value.trim()))state.batchDate=bi.value.trim();const map=new Map();for(const it of state.pendingDraftDraws)map.set(it.tempId,{...it,date:gh?it.date:state.batchDate});for(const el of document.querySelectorAll('[data-draft-id]')){const r=map.get(el.getAttribute('data-draft-id'));if(!r)continue;const f=el.getAttribute('data-field');if(f==='date'&&/^\d{4}-\d{2}-\d{2}$/.test(el.value.trim()))r.date=el.value.trim();else if(f==='label')r.label=el.value.trim()||`Tirage #${r.orderIndex}`;else if(f==='gagnants')r.gagnants=parseNums(el.value).slice(0,5);else if(f==='machine')r.machine=parseMachineFive(el.value);}state.pendingDraftDraws=Array.from(map.values());}
-    function applyCommonDateToBatch(){const bi=document.getElementById('batchCommonDateInput');if(!bi||!/^\d{4}-\d{2}-\d{2}$/.test(bi.value.trim()))return showToast('Date invalide.',true);state.batchDate=bi.value.trim();syncDraftInputsToState();state.pendingDraftDraws=state.pendingDraftDraws.map(i=>({...i,date:state.batchDate}));renderEditableDraftPreview();showToast('Date appliquée.');}
-    function removeDraftRow(id){syncDraftInputsToState();state.pendingDraftDraws=state.pendingDraftDraws.filter(i=>i.tempId!==id);renderEditableDraftPreview();}
-    function renderEditableDraftPreview(){const prev=getDraftPreviewContainer(),items=state.pendingDraftDraws||[];if(!items.length){prev.innerHTML='';return;}const gh=isGhana(),topBar=gh?`<div class="kicker">APERÇU GHANA (${items.length} JOURS — PLUS RÉCENT AU PLUS ANCIEN)</div><div class="muted" style="margin-bottom:6px;">Si une date existe déjà, le nouveau tirage écrasera l'ancien.</div>`:`<div class="kicker">APERÇU MODIFIABLE (${items.length} TIRAGES)</div><div class="batch-date-bar"><div><label for="batchCommonDateInput" style="margin-top:0;">Date unique</label><input id="batchCommonDateInput" type="date" value="${escapeHtml(state.batchDate)}" /></div><button type="button" class="btn blue" style="margin-top:0;" onclick="applyCommonDateToBatch()">Appliquer à tous</button></div>`;prev.innerHTML=`<div class="insight-box">${topBar}${items.map(d=>`<div class="draft-row"><div class="draft-row-top"><span class="muted" style="font-weight:700;">#${d.orderIndex} • ${escapeHtml(gh?formatFrenchDayHeading(d.date):`Image ${d.sourceImageIndex||1}`)}</span><button type="button" class="btn danger" onclick="removeDraftRow('${d.tempId}')">Supprimer</button></div><div class="${gh?'grid-4':'grid-3'}">${gh?`<div><label>Date</label><input type="date" data-draft-id="${d.tempId}" data-field="date" value="${escapeHtml(d.date||'')}" /></div>`:''}<div><label>Jeu</label><input type="text" data-draft-id="${d.tempId}" data-field="label" value="${escapeHtml(d.label||'')}" /></div><div><label>5 Gagnants</label><input type="text" data-draft-id="${d.tempId}" data-field="gagnants" value="${formatNumsDash(d.gagnants)}" /></div><div><label>5 Machines</label><input type="text" data-draft-id="${d.tempId}" data-field="machine" value="${formatNumsDash(d.machine)}" /></div></div></div>`).join('')}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;"><button class="btn" onclick="confirmSaveDraftDraws()">Confirmer et enregistrer</button><button class="btn ghost" onclick="cancelDraftDraws()">Annuler</button></div></div>`;}
-    function cancelDraftDraws(){state.pendingDraftDraws=[];getDraftPreviewContainer().innerHTML='';}
-    async function confirmSaveDraftDraws(){if(!state.isAdmin)return showToast('Débloquez le PIN Admin.',true);syncDraftInputsToState();const gh=isGhana(),ord=[...state.pendingDraftDraws].filter(r=>r.gagnants&&r.gagnants.length===5&&/^\d{4}-\d{2}-\d{2}$/.test(String(r.date||'')));if(!ord.length)return showToast('Chaque tirage doit avoir une date et 5 Gagnants.',true);if(gh)ord.sort((a,b)=>String(a.date).localeCompare(String(b.date)));else ord.sort((a,b)=>b.orderIndex-a.orderIndex);const sc=new Map();for(const d of state.draws)sc.set(String(d.date||''),Math.max(sc.get(String(d.date||''))||0,Number(d.slot)||0));const prep=ord.map((r,i)=>{const dt=gh?r.date:state.batchDate,sl=gh?1:((sc.get(dt)||0)+1);sc.set(dt,sl);return normalizeDrawRecord({id:`draw_${Date.now()}_${i+1}`,date:dt,slot:sl,label:r.label,gagnants:r.gagnants,machine:normalizeMachineArray(r.machine)});});let st=0,rd={};try{const res=await fetch(apiUrl('/api/draws'),{method:'POST',headers:adminHeaders(),body:JSON.stringify({game:state.activeGame,draws:prep})});st=res.status;rd=await res.json().catch(()=>({}));}catch(_){rd={offline:true};}state.draws=Array.isArray(rd.draws)?dedupePreserveOrder(rd.draws):dedupePreserveOrder([...state.draws,...prep]);localStorage.setItem(currentMeta().cacheKey,JSON.stringify({draws:state.draws,dailyProno:state.dailyProno}));state.pendingDraftDraws=[];document.getElementById('headerSummary').textContent=`${state.draws.length} tirages enregistrés`;const disp=[...prep].sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.slot-a.slot),added=rd.addedCount??prep.length,replaced=rd.replacedCount??0;getDraftPreviewContainer().innerHTML=`<div class="insight-box"><div class="kicker">ENREGISTRÉ (${added} ajouté(s), ${replaced} remplacé(s) — ${state.activeGame.toUpperCase()} • HTTP ${st})</div>${disp.map(d=>`<div style="margin-top:6px;padding-bottom:6px;border-bottom:1px solid var(--border);"><strong>${escapeHtml(d.date)} — ${escapeHtml(d.label)}</strong><div style="font-size:13px;color:var(--green-light);font-weight:700;">Gagnants : ${formatNumsDash(d.gagnants)}</div><div style="font-size:13px;color:var(--primary);font-weight:700;">Machines : ${formatNumsDash(d.machine)}</div></div>`).join('')}</div>`;const msg=`${added} ajouté(s), ${replaced} remplacé(s).`;document.getElementById(state.activeDraftTarget==='image'?'updateImgStatus':'pasteStatus').textContent=msg;populateVisitorDateSelect();renderVisitorHistory();runAutoPatternEngine();runNumberFollowerSearch();renderAdminDraws();await refreshTwoSurPlans(false);showToast(msg);}
-    async function validateAndUpdateFromImage(){if(!state.isAdmin)return showToast('Débloquez le PIN Admin.',true);const files=Array.from(document.getElementById('updateImgFiles').files||[]),cd=document.getElementById('updateImgDate').value||new Date().toISOString().slice(0,10);if(!files.length)return showToast('Choisissez une image.',true);const gh=isGhana();state.activeDraftTarget='image';state.batchDate=cd;document.getElementById('pastePreview').innerHTML='';document.getElementById('updateImgPreview').innerHTML='';const st=document.getElementById('updateImgStatus'),bundles=[];for(let i=0;i<files.length;i++){st.textContent=`Lecture ${i+1}/${files.length}...`;const out=await Tesseract.recognize(files[i],'fra');bundles.push({i:i+1,draws:parseOcrLinesBottomUp(out.data||{},cd)});}const map=new Map();let idx=1;for(const b of bundles)for(const it of b.draws){const c={date:gh?(it.date||cd):cd,sourceImageIndex:b.i,label:it.label||`Tirage #${idx}`,gagnants:it.gagnants.slice(0,5),machine:normalizeMachineArray(it.machine)};map.set(drawLogicalKey(c),{tempId:`draft_${Date.now()}_${idx}`,orderIndex:idx++,...c});}const list=Array.from(map.values());if(!list.length){st.textContent='Aucun tirage détecté.';return;}if(gh){list.sort((a,b)=>String(b.date).localeCompare(String(a.date)));list.forEach((r,i)=>{r.orderIndex=i+1;});}state.pendingDraftDraws=list;st.textContent=`${list.length} tirage(s) préparé(s).`;renderEditableDraftPreview();}
-    async function addAdminDraw(){if(!state.isAdmin)return showToast('Débloquez le PIN Admin.',true);const date=document.getElementById('drawDate').value,label=document.getElementById('drawLabel').value.trim(),gag=parseNums(document.getElementById('drawGagnants').value).slice(0,5),mac=parseMachineFive(document.getElementById('drawMachine').value);if(!date||!label||gag.length!==5)return showToast('Indiquez date, jeu et 5 Gagnants.',true);const maxS=state.draws.filter(d=>d.date===date).reduce((m,d)=>Math.max(m,Number(d.slot||0)),0),nd=normalizeDrawRecord({id:'draw_'+Date.now(),date,slot:isGhana()?1:(maxS+1),label,gagnants:gag,machine:mac});let rd={};try{const res=await fetch(apiUrl('/api/draws'),{method:'POST',headers:adminHeaders(),body:JSON.stringify({game:state.activeGame,draws:[nd]})});rd=await res.json().catch(()=>({}));}catch(_){}state.draws=Array.isArray(rd.draws)?dedupePreserveOrder(rd.draws):dedupePreserveOrder([...state.draws,nd]);localStorage.setItem(currentMeta().cacheKey,JSON.stringify({draws:state.draws,dailyProno:state.dailyProno}));document.getElementById('drawGagnants').value='';document.getElementById('drawMachine').value='';document.getElementById('headerSummary').textContent=`${state.draws.length} tirages enregistrés`;populateVisitorDateSelect();renderVisitorHistory();runAutoPatternEngine();runNumberFollowerSearch();renderAdminDraws();await refreshTwoSurPlans(false);showToast(rd.replacedCount?'Tirage existant remplacé !':'Résultat enregistré !');}
-    async function deleteAdminDraw(id){if(!state.isAdmin)return showToast('Débloquez le PIN Admin.',true);try{await fetch(apiUrl('/api/draws/'+encodeURIComponent(id)),{method:'DELETE',headers:adminHeaders()});}catch(_){}state.draws=dedupePreserveOrder(state.draws.filter(d=>String(d.id)!==String(id)));localStorage.setItem(currentMeta().cacheKey,JSON.stringify({draws:state.draws,dailyProno:state.dailyProno}));document.getElementById('headerSummary').textContent=`${state.draws.length} tirages enregistrés`;populateVisitorDateSelect();renderVisitorHistory();runAutoPatternEngine();runNumberFollowerSearch();renderAdminDraws();await refreshTwoSurPlans(false);showToast('Tirage supprimé.');}
-    function renderAdminDraws(){const el=document.getElementById('adminDrawsList'),clean=getLatestFirstDraws(state.draws);if(!clean.length){el.innerHTML='<div class="muted">Aucun tirage enregistré.</div>';return;}el.innerHTML=clean.map(d=>`<div class="history-item"><div class="history-head"><div><strong>${escapeHtml(d.date)} — ${escapeHtml(d.label||'')}</strong><div style="margin-top:4px;font-size:13px;color:var(--green-light);font-weight:700;">Gagnants : ${formatNumsDash(d.gagnants)}</div><div style="margin-top:2px;font-size:13px;color:var(--primary);font-weight:700;">Machines : ${formatNumsDash(d.machine)}</div></div><button class="btn danger" onclick="deleteAdminDraw('${d.id}')">Supprimer</button></div></div>`).join('');}
-    const todayStr=new Date().toISOString().slice(0,10);['pronoDate','drawDate','updateImgDate','pasteDefaultDate'].forEach(id=>{document.getElementById(id).value=todayStr;});populateLookbackSelect();runStartupSequence();
-  </script>
-</body>
-</html>
+  } catch (_) {}
+  return defaultLookbackFor(game);
+}
+
+async function cleanupDuplicateDraws(game = 'lonaci') {
+  const cfg = getGameCfg(game), full = await getFullState(game), totalBefore = full.draws.length, groups = new Map();
+  for (const d of full.draws) { const k = drawUniqueKey(d, game); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(d); }
+  const kept = [], idsToDelete = [];
+  for (const arr of groups.values()) {
+    if (arr.length === 1) { kept.push(arr[0]); continue; }
+    let best = arr[0]; for (let i = 1; i < arr.length; i++) best = pickPreferredDraw(best, arr[i]);
+    kept.push(best); for (const item of arr) if (String(item.id) !== String(best.id)) idsToDelete.push(item.id);
+  }
+  if (idsToDelete.length > 0) {
+    if (dbMode === 'mongodb') await cfg.DrawModel.deleteMany({ id: { $in: idsToDelete } });
+    else { full.draws = kept; writeLocalDb(game, full); }
+    await refreshAndPersistTwoSurPatterns(game, 2, null).catch(() => {});
+  }
+  return { removedCount: idsToDelete.length, totalBefore, totalAfter: kept.length, draws: kept };
+}
+
+async function initDatabase() {
+  if (!MONGODB_URI) { dbMode = 'local-json'; ensureLocalDb('lonaci'); ensureLocalDb('ghana'); }
+  else {
+    try { await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 12000, socketTimeoutMS: 20000 }); dbMode = 'mongodb'; lastDbError = null; console.log('Connecté à MongoDB Atlas (Lonaci & Ghana séparés)'); }
+    catch (err) { dbMode = 'local-json'; lastDbError = err.message || String(err); console.error('Erreur MongoDB Atlas, bascule JSON :', lastDbError); ensureLocalDb('lonaci'); ensureLocalDb('ghana'); }
+  }
+  for (const g of ['lonaci', 'ghana']) { try { await cleanupDuplicateDraws(g); } catch (_) {} }
+}
+
+const requireAdminPin = (req, res, next) => (String(req.headers['x-admin-pin'] || '').trim() === ADMIN_PIN) ? next() : res.status(401).json({ ok: false, error: 'PIN Admin invalide ou manquant.' });
+
+const WEIGHT_PROFILES = {
+  balanced: { name: 'equilibre', lag: 1.0, sameGame: 1.15, reversal: 1.2, gap: 0.45, pairAfterLast: 0.45, pairGlobal: 0.25 },
+  pairsFirst: { name: 'paires', lag: 0.9, sameGame: 1.1, reversal: 1.0, gap: 0.35, pairAfterLast: 0.8, pairGlobal: 0.45 },
+  reversalsFirst: { name: 'retournes', lag: 1.05, sameGame: 1.0, reversal: 2.1, gap: 0.5, pairAfterLast: 0.4, pairGlobal: 0.2 }
+};
+
+function computeFollowersData(chron, num, step = 1, topK = 10) {
+  const counts = new Map(); let occurrences = 0;
+  for (let i = 0; i < chron.length - step; i++) if ((chron[i].gagnants || []).includes(num)) { occurrences++; for (const nxt of (chron[i + step].gagnants || []).slice(0, 5)) counts.set(nxt, (counts.get(nxt) || 0) + 1); }
+  return { number: num, step, occurrences, topFollowers: Array.from(counts.entries()).map(([n, count]) => ({ num: n, count, ratePercent: occurrences > 0 ? Math.round((count / occurrences) * 100) : 0, wilsonPercent: wilsonScorePercent(count, occurrences) })).sort((a, b) => b.wilsonPercent - a.wilsonPercent || b.count - a.count || a.num - b.num).slice(0, topK) };
+}
+function computeSameGameFollowers(chron, key, triggers, topK = 6) {
+  if (!key) return { gameKey: '', occurrences: 0, topFollowers: [] };
+  const sameDraws = chron.filter(d => normalizeLabelKey(d.label) === key), counts = new Map(); let occurrences = 0;
+  for (let i = 0; i < sameDraws.length - 1; i++) { if (!triggers.some(t => (sameDraws[i].gagnants || []).slice(0, 5).includes(t))) continue; occurrences++; for (const nxt of (sameDraws[i + 1].gagnants || []).slice(0, 5)) counts.set(nxt, (counts.get(nxt) || 0) + 1); }
+  return { gameKey: key, sampleSize: sameDraws.length, occurrences, topFollowers: Array.from(counts.entries()).map(([num, count]) => ({ num, count, ratePercent: occurrences > 0 ? Math.round((count / occurrences) * 100) : 0, wilsonPercent: wilsonScorePercent(count, occurrences) })).sort((a, b) => b.wilsonPercent - a.wilsonPercent || b.count - a.count).slice(0, topK) };
+}
+function computeGapStats(chron) {
+  const lastSeen = new Int32Array(91).fill(-1), totalGaps = new Float64Array(91), gapCounts = new Int32Array(91), n = chron.length;
+  for (let i = 0; i < n; i++) for (const num of (chron[i].gagnants || []).slice(0, 5)) { if (num < 1 || num > 90) continue; if (lastSeen[num] !== -1) { totalGaps[num] += (i - lastSeen[num]); gapCounts[num]++; } lastSeen[num] = i; }
+  const stats = {}; for (let num = 1; num <= 90; num++) { const cg = lastSeen[num] === -1 ? n : (n - 1 - lastSeen[num]), ag = gapCounts[num] > 0 ? totalGaps[num] / gapCounts[num] : 18; stats[num] = { currentGap: cg, avgGap: Math.round(ag * 10) / 10, ratio: ag > 0 ? Math.round((cg / ag) * 100) / 100 : 1 }; } return stats;
+}
+function analyzeConsecutiveReversals(chron) {
+  const n = chron.length; let totalMirrorChains = 0, totalReturned3rd = 0; const byNumber = {}, activeSignals = [];
+  for (let i = 0; i < n - 2; i++) { const d1 = (chron[i].gagnants || []).slice(0, 5), d2 = (chron[i + 1].gagnants || []).slice(0, 5), d3 = (chron[i + 2].gagnants || []).slice(0, 5); for (const num of d1) { const rev = reverseNumber(num); if (rev && d2.includes(rev)) { totalMirrorChains++; const ret = d3.includes(num); if (ret) totalReturned3rd++; byNumber[num] = byNumber[num] || { total: 0, hits: 0 }; byNumber[num].total++; if (ret) byNumber[num].hits++; } } }
+  const globalReturnRate = totalMirrorChains > 0 ? Math.round((totalReturned3rd / totalMirrorChains) * 100) : 0, globalWilson = wilsonScorePercent(totalReturned3rd, totalMirrorChains);
+  if (n >= 2) { const prev = (chron[n - 2].gagnants || []).slice(0, 5), last = (chron[n - 1].gagnants || []).slice(0, 5); for (const num of prev) { const rev = reverseNumber(num); if (rev && last.includes(rev)) { const stat = byNumber[num] || { total: 0, hits: 0 }; activeSignals.push({ sequence: `${pad2(num)} -> ${pad2(rev)}`, anticipated: num, numberHits: stat.hits, numberTotal: stat.total, ratePercent: stat.total > 0 ? Math.round((stat.hits / stat.total) * 100) : globalReturnRate, wilsonPercent: stat.total >= 2 ? wilsonScorePercent(stat.hits, stat.total) : globalWilson }); } } }
+  return { totalMirrorChains, totalReturned3rd, globalReturnRatePercent: globalReturnRate, globalWilsonPercent: globalWilson, activeSignals };
+}
+function verifyPairTogether(chron, pair, triggers = [], step = 1) {
+  const cp = cleanNumList(pair, 2); if (cp.length !== 2) return { error: 'Il faut exactement 2 numéros.' };
+  const [a, b] = cp, ct = cleanNumList(triggers, 8); let total = 0, bothHits = 0, anyHits = 0;
+  if (!ct.length) { total = chron.length; for (const d of chron) { const g = (d.gagnants || []).slice(0, 5), hA = g.includes(a), hB = g.includes(b); if (hA && hB) bothHits++; if (hA || hB) anyHits++; } }
+  else for (let i = 0; i < chron.length - step; i++) { if (!ct.some(t => (chron[i].gagnants || []).slice(0, 5).includes(t))) continue; total++; const gN = (chron[i + step].gagnants || []).slice(0, 5), hA = gN.includes(a), hB = gN.includes(b); if (hA && hB) bothHits++; if (hA || hB) anyHits++; }
+  return { pair: [a, b], triggers: ct, step, total, bothHits, bothRatePercent: total > 0 ? Math.round((bothHits / total) * 100) : 0, bothWilsonPercent: wilsonScorePercent(bothHits, total), anyHits, anyRatePercent: total > 0 ? Math.round((anyHits / total) * 100) : 0 };
+}
+function scoreCandidatesWithProfile(chron, profile) {
+  const totalDraws = chron.length, lastDraw = chron[totalDraws - 1], lastNums = new Set((lastDraw.gagnants || []).slice(0, 5)), scores = new Map(), signalCounts = new Map();
+  const addScore = (n, w) => { if (n < 1 || n > 90 || !Number.isFinite(w) || w <= 0) return; scores.set(n, (scores.get(n) || 0) + w); signalCounts.set(n, (signalCounts.get(n) || 0) + 1); };
+  const lagWeights = { 1: 1.4, 2: 1.15, 3: 1.1, 4: 0.95, 5: 1.0, 7: 0.85, 10: 1.0 };
+  for (const lag of SCAN_LAGS) { if (totalDraws <= lag) continue; const lw = (lagWeights[lag] || 0.9) * profile.lag; for (const t of (chron[totalDraws - lag].gagnants || []).slice(0, 5)) { const s = computeFollowersData(chron, t, lag, 6); if (s.occurrences < 2) continue; for (const f of s.topFollowers) if (f.count >= 2) addScore(f.num, (f.wilsonPercent / 100) * Math.min(f.count, 6) * lw); } }
+  const sameGame = computeSameGameFollowers(chron, normalizeLabelKey(lastDraw.label), [...lastNums], 6); if (sameGame.occurrences >= 2) for (const f of sameGame.topFollowers) if (f.count >= 2) addScore(f.num, (f.wilsonPercent / 100) * Math.min(f.count, 5) * profile.sameGame);
+  const reversals = analyzeConsecutiveReversals(chron); for (const sig of reversals.activeSignals) addScore(sig.anticipated, (0.9 + sig.wilsonPercent / 100) * profile.reversal);
+  const gapStats = computeGapStats(chron); for (let num = 1; num <= 90; num++) { const gs = gapStats[num]; if (gs.ratio >= 1.1 && gs.ratio <= 2.6) addScore(num, Math.min(gs.ratio - 0.8, 1.5) * profile.gap); }
+  const rankedAll = Array.from(scores.entries()).map(([num, score]) => ({ num, score: Math.round(score * 100) / 100, signals: signalCounts.get(num) || 0, gap: gapStats[num] ? gapStats[num].currentGap : 0, gapRatio: gapStats[num] ? gapStats[num].ratio : 1, isRepeatFromLast: lastNums.has(num) })).sort((a, b) => b.score - a.score || b.signals - a.signals);
+  const rankedNew = rankedAll.filter(x => !x.isRepeatFromLast), topPool = (rankedNew.length >= 6 ? rankedNew : rankedAll).slice(0, 8), topRepeat = rankedAll.find(x => x.isRepeatFromLast) || null, pairCandidates = [];
+  for (let i = 0; i < topPool.length; i++) for (let j = i + 1; j < topPool.length; j++) {
+    const a = topPool[i].num, b = topPool[j].num, gp = verifyPairTogether(chron, [a, b], [], 1), ap = verifyPairTogether(chron, [a, b], [...lastNums], 1);
+    pairCandidates.push({ pair: [a, b], globalBothHits: gp.bothHits, globalTotal: gp.total, globalBothRatePercent: gp.bothRatePercent, afterLastBothHits: ap.bothHits, afterLastTotal: ap.total, afterLastBothRatePercent: ap.bothRatePercent, afterLastWilsonPercent: ap.bothWilsonPercent, afterLastAnyRatePercent: ap.anyRatePercent, score: Math.round(((topPool[i].score + topPool[j].score) * 0.45 + ap.bothWilsonPercent * profile.pairAfterLast + gp.bothWilsonPercent * profile.pairGlobal + ap.anyRatePercent * 0.08) * 100) / 100 });
+  }
+  pairCandidates.sort((a, b) => b.score - a.score || b.afterLastWilsonPercent - a.afterLastWilsonPercent);
+  const bestPair = pairCandidates[0] || null, bestPerm = topPool.slice(0, 4).map(x => x.num); let permTotal = 0, permHits2Plus = 0, permHitsAny = 0;
+  for (let i = 0; i < chron.length - 1; i++) { if (!(chron[i].gagnants || []).slice(0, 5).some(t => lastNums.has(t))) continue; permTotal++; const c = bestPerm.filter(t => (chron[i + 1].gagnants || []).slice(0, 5).includes(t)).length; if (c >= 1) permHitsAny++; if (c >= 2) permHits2Plus++; }
+  return { lastDraw: { date: lastDraw.date, label: lastDraw.label, gagnants: lastDraw.gagnants }, sameGame, reversals, rankedNew: rankedNew.slice(0, 8), strongRepeatFromLast: topRepeat && topRepeat.score >= ((rankedNew[0] && rankedNew[0].score) || 0) * 0.85 ? topRepeat : null, bestPair, topPairs: pairCandidates.slice(0, 5), bestPerm, permHits2Plus, permTotal, perm2PlusRatePercent: permTotal > 0 ? Math.round((permHits2Plus / permTotal) * 100) : 0, perm2PlusWilsonPercent: wilsonScorePercent(permHits2Plus, permTotal), permAnyRatePercent: permTotal > 0 ? Math.round((permHitsAny / permTotal) * 100) : 0 };
+}
+function runWalkForwardBacktest(chron, maxWindow = 25) {
+  const n = chron.length; if (n < 18) return { testedDraws: 0, bestProfileKey: 'balanced', bestProfileName: 'equilibre', note: 'Pas assez de tirages (min 18).' };
+  const w = Math.min(maxWindow, n - 12), sIdx = n - w, results = {};
+  for (const [k, p] of Object.entries(WEIGHT_PROFILES)) {
+    let t2 = 0, t1 = 0, p2 = 0, p1 = 0;
+    for (let t = sIdx; t < n; t++) { const act = (chron[t].gagnants || []).slice(0, 5), pr = scoreCandidatesWithProfile(chron.slice(0, t), p); if (pr.bestPair) { const h = pr.bestPair.pair.filter(x => act.includes(x)).length; if (h >= 2) t2++; if (h >= 1) t1++; } const hp = (pr.bestPerm || []).filter(x => act.includes(x)).length; if (hp >= 2) p2++; if (hp >= 1) p1++; }
+    results[k] = { profileKey: k, profileName: p.name, testedDraws: w, twoSurExact2: t2, twoSurExact2RatePercent: Math.round((t2 / w) * 100), twoSurAtLeast1: t1, perm2Plus: p2, perm2PlusRatePercent: Math.round((p2 / w) * 100), permAtLeast1: p1, totalScore: Math.round((t2 * 5 + p2 * 3 + t1 * 0.5 + p1 * 0.25) * 100) / 100 };
+  }
+  const best = Object.values(results).sort((a, b) => b.totalScore - a.totalScore)[0];
+  return { testedDraws: w, bestProfileKey: best.profileKey, bestProfileName: best.profileName, bestSummary: best, allProfiles: results };
+}
+function scanAllPatterns(chron) {
+  if (chron.length < 2) return { error: 'Pas assez de tirages dans la base.' };
+  const bt = runWalkForwardBacktest(chron, 25), prof = WEIGHT_PROFILES[bt.bestProfileKey] || WEIGHT_PROFILES.balanced;
+  return { totalDraws: chron.length, activeProfile: prof.name, backtest: { testedDraws: bt.testedDraws, bestProfileName: bt.bestProfileName, twoSurExact2: bt.bestSummary ? bt.bestSummary.twoSurExact2 : 0, twoSurExact2RatePercent: bt.bestSummary ? bt.bestSummary.twoSurExact2RatePercent : 0, perm2Plus: bt.bestSummary ? bt.bestSummary.perm2Plus : 0, perm2PlusRatePercent: bt.bestSummary ? bt.bestSummary.perm2PlusRatePercent : 0 }, ...scoreCandidatesWithProfile(chron, prof) };
+}
+
+const drawContainsWithSource = (d, num, src) => d ? (src === 'Machine' ? cleanFiveNums(d.machine).includes(num) : cleanFiveNums(d.gagnants).includes(num)) : false;
+function getTriggerSetForIndex(chron, idx, lookback) {
+  const out = new Set(), maxLag = Math.min(lookback, idx);
+  for (let lag = 1; lag <= maxLag; lag++) {
+    const prev = chron[idx - lag];
+    for (const num of new Set(cleanFiveNums(prev.gagnants))) out.add(`${lag}__${num}__Gagnant`);
+    for (const num of new Set(cleanFiveNums(prev.machine))) out.add(`${lag}__${num}__Machine`);
+  }
+  return out;
+}
+
+function buildTwoSurPatternsAndPlans(chron, minPairCount = 2, lookbackInput = null, game = 'lonaci') {
+  const lookback = sanitizeLookback(lookbackInput, game), n = chron.length, pairIndices = new Map();
+  for (let i = 0; i < n; i++) {
+    const g = [...new Set(cleanFiveNums(chron[i].gagnants))].sort((a, b) => a - b);
+    for (let a = 0; a < g.length; a++) for (let b = a + 1; b < g.length; b++) { const k = `${pad2(g[a])}-${pad2(g[b])}`; if (!pairIndices.has(k)) pairIndices.set(k, []); pairIndices.get(k).push(i); }
+  }
+  const playedPairs = [], patterns = [], activeMap = new Map();
+
+  for (const [pairKey, idxs] of pairIndices.entries()) {
+    if (idxs.length < minPairCount) continue;
+    const [pairA, pairB] = pairKey.split('-').map(Number);
+    const allPairDates = idxs.map(idx => ({ date: chron[idx].date, slot: chron[idx].slot || 0, label: chron[idx].label || 'Tirage', gagnants: cleanFiveNums(chron[idx].gagnants), machine: cleanFiveNums(chron[idx].machine) })).sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.slot - a.slot);
+    playedPairs.push({ pair: pairKey, count: idxs.length, lastDate: allPairDates[0] ? allPairDates[0].date : '', lastLabel: allPairDates[0] ? allPairDates[0].label : '', dates: allPairDates });
+
+    const validIdxs = idxs.filter(idx => idx >= 1).slice(-20);
+    if (validIdxs.length < minPairCount) continue;
+    const triggerSets = validIdxs.map(idx => getTriggerSetForIndex(chron, idx, lookback));
+    const pairPlanMap = new Map();
+
+    for (let a = 0; a < validIdxs.length; a++) for (let b = a + 1; b < validIdxs.length; b++) {
+      const sharedKeys = [];
+      for (const k of triggerSets[a]) if (triggerSets[b].has(k)) sharedKeys.push(k);
+      if (sharedKeys.length < MIN_TRIGGER_PAWNS_PLAYED) continue;
+      const triggers = sharedKeys.map(k => { const [lag, num, source] = k.split('__'); return { lag: Number(lag), num: Number(num), source }; }).sort((x, y) => y.lag - x.lag || (x.source === 'Gagnant' ? -1 : 1) || x.num - y.num).slice(0, 8);
+      const sig = triggers.map(t => `${t.lag}_${t.num}_${t.source}`).join('|');
+      if (pairPlanMap.has(sig)) continue;
+      const matchIdxs = [];
+      for (let c = 0; c < validIdxs.length; c++) if (triggers.every(t => triggerSets[c].has(`${t.lag}__${t.num}__${t.source}`))) matchIdxs.push(validIdxs[c]);
+      if (matchIdxs.length < 2) continue;
+      const planDates = matchIdxs.map(idx => ({ date: chron[idx].date, slot: chron[idx].slot || 0, label: chron[idx].label || 'Tirage', gagnants: cleanFiveNums(chron[idx].gagnants), machine: cleanFiveNums(chron[idx].machine) })).sort((x, y) => String(y.date).localeCompare(String(x.date)) || y.slot - x.slot);
+      pairPlanMap.set(sig, { sig, triggers: triggers.map(t => ({ ...t, count: matchIdxs.length, total: matchIdxs.length, ratePercent: 100 })), matchIdxs, planDates, ratePercent: Math.round((matchIdxs.length / validIdxs.length) * 100), wilsonPercent: wilsonScorePercent(matchIdxs.length, validIdxs.length) });
+    }
+
+    const pairPlans = Array.from(pairPlanMap.values()).sort((a, b) => b.matchIdxs.length - a.matchIdxs.length || b.triggers.length - a.triggers.length || String(b.planDates[0]?.date || '').localeCompare(String(a.planDates[0]?.date || '')));
+    pairPlans.forEach((plan, pIdx) => {
+      const planNumber = pIdx + 1, planLabel = `Plan #${planNumber}`;
+      const maxLag = Math.max(...plan.triggers.map(t => t.lag));
+      let realTriggeredCount = 0, realHits = 0;
+      const realMissedDates = [];
+      for (let idx = maxLag; idx < n; idx++) {
+        if (plan.triggers.every(t => drawContainsWithSource(chron[idx - t.lag], t.num, t.source))) {
+          realTriggeredCount++;
+          const g = cleanFiveNums(chron[idx].gagnants);
+          if (g.includes(pairA) && g.includes(pairB)) realHits++;
+          else realMissedDates.push({ date: chron[idx].date, slot: chron[idx].slot || 0, label: chron[idx].label || 'Tirage', gagnants: g, machine: cleanFiveNums(chron[idx].machine) });
+        }
+      }
+      realMissedDates.sort((x, y) => String(y.date).localeCompare(String(x.date)) || y.slot - x.slot);
+      const realSuccessRatePercent = realTriggeredCount > 0 ? Math.round((realHits / realTriggeredCount) * 100) : 100;
+      patterns.push({ id: `pat_${pairKey}_p${planNumber}`, pair: pairKey, planLabel, pairOccurrences: idxs.length, planOccurrences: plan.matchIdxs.length, ratePercent: plan.ratePercent, wilsonPercent: plan.wilsonPercent, realHits, realTriggeredCount, realSuccessRatePercent, realMissedDates, triggers: plan.triggers, planDates: plan.planDates, dates: allPairDates });
+      for (let targetIdx = n; targetIdx <= n + maxLag - 1; targetIdx++) {
+        let matchedCount = 0, missedCount = 0, waitingCount = 0;
+        const triggerChecks = plan.triggers.map(t => {
+          const checkIdx = targetIdx - t.lag;
+          if (checkIdx < 0) { missedCount++; return { ...t, status: 'rate', drawDate: null, drawLabel: null }; }
+          if (checkIdx < n) { const d = chron[checkIdx]; if (drawContainsWithSource(d, t.num, t.source)) { matchedCount++; return { ...t, status: 'joue', drawDate: d.date, drawLabel: d.label }; } missedCount++; return { ...t, status: 'rate', drawDate: d.date, drawLabel: d.label }; }
+          waitingCount++; return { ...t, status: 'attente', drawsUntilTrigger: checkIdx - n, drawDate: null, drawLabel: null };
+        });
+        if (missedCount > 0 || matchedCount < MIN_TRIGGER_PAWNS_PLAYED) continue;
+        const drawsLeft = targetIdx - n, allTriggersMatched = matchedCount === plan.triggers.length && waitingCount === 0;
+        const triggerProgressPercent = Math.round((matchedCount / Math.max(1, plan.triggers.length)) * 100);
+        const status = allTriggersMatched && drawsLeft === 0 ? 'alerte_jour_j' : drawsLeft === 0 ? 'jour_j' : drawsLeft === 1 ? 'veille' : 'en_cours';
+        const activeKey = `${pairKey}__${plan.sig}__${targetIdx}`;
+        if (!activeMap.has(activeKey)) activeMap.set(activeKey, { pair: pairKey, planNumber, planLabel, pairTotalPlans: pairPlans.length, pairOccurrences: idxs.length, planOccurrences: plan.matchIdxs.length, realHits, realTriggeredCount, realSuccessRatePercent, realMissedDates, lookback, drawsLeft, status, allTriggersMatched, matchedCount, waitingCount, totalTriggers: plan.triggers.length, triggerProgressPercent, ratePercent: plan.ratePercent, wilsonPercent: plan.wilsonPercent, triggersStatus: triggerChecks, planDates: plan.planDates, dates: allPairDates });
+      }
+    });
+  }
+
+  playedPairs.sort((a, b) => b.count - a.count || String(b.lastDate).localeCompare(String(a.lastDate)));
+  patterns.sort((a, b) => b.planOccurrences - a.planOccurrences || b.triggers.length - a.triggers.length || b.wilsonPercent - a.wilsonPercent);
+  const activePlans = Array.from(activeMap.values()).sort((a, b) => ((b.allTriggersMatched && b.drawsLeft === 0) ? 1 : 0) - ((a.allTriggersMatched && a.drawsLeft === 0) ? 1 : 0) || a.drawsLeft - b.drawsLeft || b.matchedCount - a.matchedCount || (b.matchedCount / Math.max(1, b.totalTriggers)) - (a.matchedCount / Math.max(1, a.totalTriggers)) || b.realSuccessRatePercent - a.realSuccessRatePercent || b.planOccurrences - a.planOccurrences).slice(0, 80);
+
+  return { schemaVersion: TWO_SUR_SCHEMA_VERSION, updatedAt: new Date().toISOString(), minPairCount, minTriggerPawnsPlayed: MIN_TRIGGER_PAWNS_PLAYED, lookback, totalDraws: n, totalPlayedPairs: playedPairs.length, totalPatterns: patterns.length, playedPairs: playedPairs.slice(0, 200), activePlans };
+}
+
+async function refreshAndPersistTwoSurPatterns(game = 'lonaci', minPairCount = 2, lookback = null) {
+  const cfg = getGameCfg(game), full = await getFullState(game), chron = sortDrawsChronologically(full.draws);
+  const safeLookback = sanitizeLookback(lookback !== null ? lookback : await getSavedLookback(game), game);
+  const payload = buildTwoSurPatternsAndPlans(chron, minPairCount, safeLookback, game);
+  ensureLocalDb(game);
+  fs.writeFileSync(cfg.twoSurFile, JSON.stringify(payload, null, 2), 'utf8');
+  await saveSetting(game, 'twoSurPatterns', payload);
+  return payload;
+}
+
+async function callGeminiWithRetry(payload) {
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(22000) });
+      const json = await response.json().catch(() => ({}));
+      if (response.ok) return json;
+      const msg = (json.error && json.error.message) || `Erreur API Gemini (${response.status})`;
+      if ((response.status === 429 || response.status === 503) && attempt === 0) { await new Promise(r => setTimeout(r, 1200)); lastErr = new Error(msg); continue; }
+      throw new Error(msg);
+    } catch (err) { lastErr = err; if (attempt === 0 && (err.name === 'TimeoutError' || err.name === 'AbortError')) continue; throw err; }
+  }
+  throw lastErr || new Error('Échec de connexion à Gemini.');
+}
+
+const AGENT_TOOLS = [
+  { name: 'scan_all_patterns', description: 'Scanner complet boosté.', parameters: { type: 'OBJECT', properties: {} } },
+  { name: 'get_two_sur_active_plans', description: 'Retourne tous les plans Two sûr distincts en cours (minimum 2 pions joués).', parameters: { type: 'OBJECT', properties: {} } },
+  { name: 'run_backtest', description: 'Backtest à l aveugle.', parameters: { type: 'OBJECT', properties: { window: { type: 'INTEGER' } } } },
+  { name: 'check_reversals', description: 'Retournés AB -> BA -> AB.', parameters: { type: 'OBJECT', properties: {} } },
+  { name: 'verify_pair', description: 'Fréquence d une paire dans Gagnants.', parameters: { type: 'OBJECT', properties: { pair: { type: 'ARRAY', items: { type: 'INTEGER' } }, triggers: { type: 'ARRAY', items: { type: 'INTEGER' } }, step: { type: 'INTEGER' } }, required: ['pair'] } },
+  { name: 'get_recent_draws', description: 'Tirages récents.', parameters: { type: 'OBJECT', properties: { limit: { type: 'INTEGER' } } } },
+  { name: 'search_draws', description: 'Recherche de tirages.', parameters: { type: 'OBJECT', properties: { number: { type: 'INTEGER' }, label: { type: 'STRING' }, date: { type: 'STRING' }, limit: { type: 'INTEGER' } } } },
+  { name: 'analyze_followers', description: 'Numéros suiveurs.', parameters: { type: 'OBJECT', properties: { number: { type: 'INTEGER' }, step: { type: 'INTEGER' } }, required: ['number'] } },
+  { name: 'verify_schema', description: 'Teste un schéma.', parameters: { type: 'OBJECT', properties: { triggers: { type: 'ARRAY', items: { type: 'INTEGER' } }, targets: { type: 'ARRAY', items: { type: 'INTEGER' } }, step: { type: 'INTEGER' }, matchAllTriggers: { type: 'BOOLEAN' } }, required: ['triggers', 'targets'] } },
+  { name: 'list_schemas', description: 'Liste des schémas.', parameters: { type: 'OBJECT', properties: {} } },
+  { name: 'save_schema', description: 'Enregistre un schéma.', parameters: { type: 'OBJECT', properties: { title: { type: 'STRING' }, triggers: { type: 'ARRAY', items: { type: 'INTEGER' } }, targets: { type: 'ARRAY', items: { type: 'INTEGER' } } }, required: ['title', 'triggers', 'targets'] } }
+];
+
+async function executeAgentTool(game, name, args = {}, cachedState) {
+  const cfg = getGameCfg(game), chron = sortDrawsChronologically(cachedState.draws);
+  if (name === 'scan_all_patterns') return scanAllPatterns(chron);
+  if (name === 'get_two_sur_active_plans') { const lb = await getSavedLookback(game), res = buildTwoSurPatternsAndPlans(chron, 2, lb, game); return { lookback: lb, totalPlayedPairs: res.totalPlayedPairs, totalPatterns: res.totalPatterns, activePlans: res.activePlans.slice(0, 15) }; }
+  if (name === 'run_backtest') return runWalkForwardBacktest(chron, Math.max(10, Math.min(40, Number(args.window) || 25)));
+  if (name === 'check_reversals') return analyzeConsecutiveReversals(chron);
+  if (name === 'verify_pair') return verifyPairTogether(chron, args.pair, args.triggers || [], Math.max(1, Math.min(15, Number(args.step) || 1)));
+  if (name === 'get_recent_draws') { const lim = Math.max(1, Math.min(30, Number(args.limit) || 10)); return { totalDraws: chron.length, draws: chron.slice(-lim).map(d => ({ date: d.date, slot: d.slot, label: d.label, gagnants: d.gagnants, machine: d.machine })) }; }
+  if (name === 'search_draws') {
+    const tn = Number(args.number), lq = String(args.label || '').trim().toLowerCase(), dq = String(args.date || '').trim(), lim = Math.max(1, Math.min(25, Number(args.limit) || 15));
+    const m = chron.filter(d => (!Number.isInteger(tn) || tn < 1 || tn > 90 || (d.gagnants || []).includes(tn)) && (!lq || String(d.label || '').toLowerCase().includes(lq)) && (!dq || d.date === dq));
+    return { totalFound: m.length, draws: m.slice(-lim).map(d => ({ date: d.date, slot: d.slot, label: d.label, gagnants: d.gagnants, machine: d.machine })) };
+  }
+  if (name === 'analyze_followers') return computeFollowersData(chron, Number(args.number), Math.max(1, Math.min(15, Number(args.step) || 1)), 10);
+  if (name === 'verify_schema') {
+    const tr = cleanNumList(args.triggers, 8), ta = cleanNumList(args.targets, 8), step = Math.max(1, Math.min(15, Number(args.step) || 1)), all = Boolean(args.matchAllTriggers);
+    let md = 0, hc = 0, h2 = 0; const ex = [];
+    for (let i = 0; i < chron.length - step; i++) {
+      const gA = (chron[i].gagnants || []).slice(0, 5);
+      if (all ? (tr.length > 0 && tr.every(t => gA.includes(t))) : tr.some(t => gA.includes(t))) { md++; const gN = (chron[i + step].gagnants || []).slice(0, 5), hits = ta.filter(t => gN.includes(t)); if (hits.length >= 1) hc++; if (hits.length >= 2) h2++; if (ex.length < 5) ex.push({ triggerDraw: `${chron[i].date} ${chron[i].label} [${gA.join('-')}]`, nextDraw: `${chron[i + step].date} ${chron[i + step].label} [${gN.join('-')}]`, hits }); }
+    }
+    return { totalDrawsInDb: chron.length, triggers: tr, targets: ta, step, matchAllTriggers: all, matchedDraws: md, hitCount: hc, hitRatePercent: md > 0 ? Math.round((hc / md) * 100) : 0, wilsonAnyPercent: wilsonScorePercent(hc, md), hit2PlusCount: h2, hit2PlusRatePercent: md > 0 ? Math.round((h2 / md) * 100) : 0, wilson2PlusPercent: wilsonScorePercent(h2, md), examples: ex };
+  }
+  if (name === 'list_schemas') return { schemas: (cachedState.schemas || []).slice(0, 30) };
+  if (name === 'save_schema') {
+    const title = String(args.title || '').trim().slice(0, 100); if (!title) return { saved: false, error: 'Titre manquant.' };
+    const item = { id: `sch_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`, title, triggers: cleanNumList(args.triggers, 8), targets: cleanNumList(args.targets, 8), createdAt: new Date().toISOString() };
+    if (dbMode === 'mongodb') { const ex = await cfg.SchemaModel.findOne({ title: item.title }).lean(); if (!ex) { await cfg.SchemaModel.create(item); cachedState.schemas.unshift(item); } else return { saved: false, alreadyExists: true, schema: ex }; }
+    else { const local = readLocalDb(game); if (local.schemas.some(s => s.title === item.title)) return { saved: false, alreadyExists: true, title: item.title }; local.schemas.unshift(item); writeLocalDb(game, local); cachedState.schemas.unshift(item); }
+    return { saved: true, schema: item };
+  }
+  return { error: `Outil inconnu : ${name}` };
+}
+
+async function runGeminiAgentLoop({ game = 'lonaci', contents, systemText, maxSteps = 3, preloadedState = null }) {
+  if (!GEMINI_API_KEY) throw new Error('GEMINI_API_KEY non configurée.');
+  const cachedState = preloadedState || (await getFullState(game)), workingContents = [...contents], toolsUsed = [], savedSchemas = [];
+  for (let step = 0; step < maxSteps; step++) {
+    const json = await callGeminiWithRetry({ systemInstruction: { parts: [{ text: systemText }] }, contents: workingContents, tools: [{ functionDeclarations: AGENT_TOOLS }] });
+    const c = ((json.candidates || [])[0] || {}).content;
+    if (!c || !Array.isArray(c.parts)) return { reply: 'Aucune réponse reçue.', toolsUsed, savedSchemas };
+    const fcs = c.parts.filter(p => p.functionCall);
+    if (!fcs.length) return { reply: cleanPlainText(c.parts.filter(p => typeof p.text === 'string').map(p => p.text).join('\n').trim() || 'Analyse terminée.'), toolsUsed, savedSchemas };
+    workingContents.push(c);
+    const parts = [];
+    for (const p of fcs) { const fc = p.functionCall; toolsUsed.push(fc.name); const r = await executeAgentTool(game, fc.name, fc.args || {}, cachedState); if (fc.name === 'save_schema' && r && r.saved && r.schema) savedSchemas.push(r.schema); parts.push({ functionResponse: { name: fc.name, response: { result: r } } }); }
+    workingContents.push({ role: 'user', parts });
+  }
+  return { reply: 'Analyse incomplète, réessaie dans un instant.', toolsUsed, savedSchemas };
+}
+
+async function runAutoAgentAfterNewDraws(game, newDraws) {
+  if (!GEMINI_API_KEY || !Array.isArray(newDraws) || !newDraws.length) return;
+  const cfg = getGameCfg(game);
+  try {
+    const latest = newDraws[newDraws.length - 1];
+    const systemText = `Tu es un agent d'analyse ${cfg.label} 5/90 connecté uniquement à la base ${game.toUpperCase()} (${dbMode}). Appelle obligatoirement scan_all_patterns(). Réponds UNIQUEMENT :\nTwo sûr : XX - YY (ZZ % historique)\nPerm : AA - BB - CC - DD (WW % historique)\nBacktest (N tirages) : Two sûr X/N • Perm Y/N`;
+    const result = await runGeminiAgentLoop({ game, contents: [{ role: 'user', parts: [{ text: `Nouveau tirage : ${latest.date} ${latest.label} [${(latest.gagnants || []).join('-')}]. Lance scan_all_patterns.` }] }], systemText, maxSteps: 3 });
+    await saveSetting(game, 'lastAgentReport', { triggeredBy: `${latest.date} — ${latest.label} (${(latest.gagnants || []).join('-')})`, reply: result.reply, toolsUsed: Array.from(new Set(result.toolsUsed)), dbMode, createdAt: new Date().toISOString() });
+  } catch (err) { await saveSetting(game, 'lastAgentReport', { triggeredBy: 'Dernier ajout', error: err.message, createdAt: new Date().toISOString() }).catch(() => {}); }
+}
+
+app.get('/api/health', (req, res) => { res.json({ ok: true, dbMode, games: ['lonaci', 'ghana'], aiConfigured: Boolean(GEMINI_API_KEY), geminiModel: GEMINI_MODEL, lastDbError }); });
+app.post('/api/auth', (req, res) => { const pin = String((req.body && req.body.pin) || '').trim(); return (!pin || pin !== ADMIN_PIN) ? res.status(401).json({ ok: false, error: 'Code PIN incorrect.' }) : res.json({ ok: true }); });
+app.get('/api/data', async (req, res) => { try { const game = resolveGame(req), d = await getFullState(game); res.json({ ok: true, game, dbMode, aiConfigured: Boolean(GEMINI_API_KEY), draws: d.draws, schemas: d.schemas, dailyProno: d.dailyProno, lastAgentReport: d.lastAgentReport }); } catch (err) { res.status(500).json({ ok: false, error: err.message }); } });
+app.get('/api/agent-report', requireAdminPin, async (req, res) => { try { const game = resolveGame(req), d = await getFullState(game); res.json({ ok: true, game, lastAgentReport: d.lastAgentReport || null }); } catch (err) { res.status(500).json({ ok: false, error: err.message }); } });
+
+app.get('/api/two-sur-patterns', requireAdminPin, async (req, res) => {
+  try {
+    const game = resolveGame(req), cfg = getGameCfg(game), minPairCount = Number(req.query.minCount) === 3 ? 3 : 2;
+    const requestedLookback = req.query.lookback !== undefined ? sanitizeLookback(req.query.lookback, game) : null;
+    let payload = null;
+    if (dbMode === 'mongodb') { const doc = await cfg.SettingModel.findOne({ key: 'twoSurPatterns' }).lean(); payload = doc && doc.value ? doc.value : null; }
+    else if (fs.existsSync(cfg.twoSurFile)) payload = JSON.parse(fs.readFileSync(cfg.twoSurFile, 'utf8'));
+    const targetLookback = requestedLookback !== null ? requestedLookback : ((payload && payload.lookback) ? sanitizeLookback(payload.lookback, game) : defaultLookbackFor(game));
+    if (!payload || payload.schemaVersion !== TWO_SUR_SCHEMA_VERSION || !Array.isArray(payload.playedPairs) || payload.minPairCount !== minPairCount || payload.minTriggerPawnsPlayed !== MIN_TRIGGER_PAWNS_PLAYED || sanitizeLookback(payload.lookback, game) !== targetLookback) {
+      payload = await refreshAndPersistTwoSurPatterns(game, minPairCount, targetLookback);
+    }
+    res.json({ ok: true, game, ...payload });
+  } catch (err) { res.status(500).json({ ok: false, error: err.message }); }
+});
+
+app.post('/api/two-sur-patterns/refresh', requireAdminPin, async (req, res) => {
+  try {
+    const game = resolveGame(req), minPairCount = Number(req.body && req.body.minCount) === 3 ? 3 : 2;
+    const lookback = (req.body && req.body.lookback !== undefined) ? sanitizeLookback(req.body.lookback, game) : null;
+    const payload = await refreshAndPersistTwoSurPatterns(game, minPairCount, lookback);
+    res.json({ ok: true, game, ...payload });
+  } catch (err) { res.status(500).json({ ok: false, error: err.message }); }
+});
+
+app.post('/api/prono', requireAdminPin, async (req, res) => {
+  try {
+    const game = resolveGame(req), cfg = getGameCfg(game), inc = (req.body && req.body.dailyProno) || {};
+    const prono = { title: String(inc.title || cfg.defaultPronoTitle).trim(), date: normalizeDateStr(inc.date), slotLabel: String(inc.slotLabel || (game === 'ghana' ? 'Tirage 19h' : 'Jeu 10h')).trim(), twoSur: String(inc.twoSur || '').trim(), perm: String(inc.perm || '').trim(), note: String(inc.note || '').trim(), updatedAt: new Date().toISOString() };
+    await saveSetting(game, 'dailyProno', prono); res.json({ ok: true, game, dailyProno: prono });
+  } catch (err) { res.status(500).json({ ok: false, error: err.message }); }
+});
+
+app.post('/api/draws/dedupe', requireAdminPin, async (req, res) => {
+  try { const game = resolveGame(req); res.json({ ok: true, game, ...(await cleanupDuplicateDraws(game)) }); }
+  catch (err) { res.status(500).json({ ok: false, error: err.message }); }
+});
+
+app.post('/api/draws', requireAdminPin, async (req, res) => {
+  try {
+    const game = resolveGame(req), cfg = getGameCfg(game), body = req.body || {}, rawList = Array.isArray(body.draws) ? body.draws : [body];
+    const current = await getFullState(game), existingByKey = new Map();
+    for (const d of current.draws) { const k = drawUniqueKey(d, game); if (!existingByKey.has(k)) existingByKey.set(k, []); existingByKey.get(k).push(d); }
+    let batchDate = null; for (const raw of rawList) if (raw && /^\d{4}-\d{2}-\d{2}$/.test(String(raw.date || '').trim())) { batchDate = String(raw.date).trim(); break; }
+    const addedItems = [], replacedItems = [], touched = [];
+    for (const raw of rawList) {
+      const gagnants = cleanFiveNums(raw.gagnants); if (gagnants.length !== 5) continue;
+      const machine = cleanFiveNums(raw.machine), date = normalizeDateStr(raw.date, batchDate || todayISO()), key = drawUniqueKey({ date, gagnants }, game, date), matches = existingByKey.get(key) || [];
+      if (matches.length > 0) {
+        const keep = matches[0], extraIds = matches.slice(1).map(x => x.id);
+        const upd = { id: keep.id, date, slot: game === 'ghana' ? 1 : (Number(raw.slot) > 0 ? Number(raw.slot) : Number(keep.slot || 1)), label: String(raw.label || keep.label || 'Tirage').trim().slice(0, 80), gagnants, machine: machine.length === 5 ? machine : cleanFiveNums(keep.machine), createdAt: new Date().toISOString() };
+        if (dbMode === 'mongodb') { await cfg.DrawModel.findOneAndUpdate({ id: keep.id }, { $set: upd }, { upsert: true }); if (extraIds.length > 0) await cfg.DrawModel.deleteMany({ id: { $in: extraIds } }); }
+        else { current.draws = current.draws.filter(d => !extraIds.includes(d.id)); const idx = current.draws.findIndex(d => String(d.id) === String(keep.id)); if (idx >= 0) current.draws[idx] = upd; else current.draws.push(upd); }
+        existingByKey.set(key, [upd]); replacedItems.push(upd); touched.push(upd);
+      } else {
+        const sdc = current.draws.filter(d => d.date === date).length + addedItems.filter(d => d.date === date).length;
+        const item = { id: raw.id || `draw_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`, date, slot: game === 'ghana' ? 1 : (Number(raw.slot) > 0 ? Number(raw.slot) : sdc + 1), label: String(raw.label || `Tirage #${sdc + 1}`).trim().slice(0, 80), gagnants, machine, createdAt: new Date().toISOString() };
+        existingByKey.set(key, [item]); addedItems.push(item); touched.push(item);
+      }
+    }
+    if (dbMode === 'mongodb') { if (addedItems.length > 0) await cfg.DrawModel.insertMany(addedItems, { ordered: false }).catch(() => {}); }
+    else if (addedItems.length > 0 || replacedItems.length > 0) { current.draws.push(...addedItems); writeLocalDb(game, current); }
+    if (addedItems.length > 0 || replacedItems.length > 0) { await refreshAndPersistTwoSurPatterns(game, 2, null).catch(() => {}); if (GEMINI_API_KEY) runAutoAgentAfterNewDraws(game, touched).catch(() => {}); }
+    const updated = await getFullState(game);
+    res.json({ ok: true, game, dbMode, addedCount: addedItems.length, replacedCount: replacedItems.length, duplicatesSkipped: 0, agentTriggered: touched.length > 0 && Boolean(GEMINI_API_KEY), draws: updated.draws });
+  } catch (err) { res.status(500).json({ ok: false, error: err.message }); }
+});
+
+app.delete('/api/draws/:id', requireAdminPin, async (req, res) => {
+  try {
+    const game = resolveGame(req), cfg = getGameCfg(game), id = String(req.params.id || '').trim(); if (!id) return res.status(400).json({ ok: false, error: 'ID manquant.' });
+    if (dbMode === 'mongodb') await cfg.DrawModel.deleteOne({ id }); else { const local = readLocalDb(game); local.draws = local.draws.filter(d => d.id !== id); writeLocalDb(game, local); }
+    await refreshAndPersistTwoSurPatterns(game, 2, null).catch(() => {});
+    const updated = await getFullState(game); res.json({ ok: true, game, draws: updated.draws });
+  } catch (err) { res.status(500).json({ ok: false, error: err.message }); }
+});
+
+app.post('/api/schemas', requireAdminPin, async (req, res) => {
+  try {
+    const game = resolveGame(req), cfg = getGameCfg(game), raw = (req.body && req.body.schema) || req.body || {}, title = String(raw.title || '').trim(); if (!title) return res.status(400).json({ ok: false, error: 'Titre manquant.' });
+    const item = { id: raw.id || `sch_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`, title: title.slice(0, 100), triggers: cleanNumList(raw.triggers, 8), targets: cleanNumList(raw.targets, 8), createdAt: new Date().toISOString() };
+    if (dbMode === 'mongodb') { const ex = await cfg.SchemaModel.findOne({ title: item.title }).lean(); if (!ex) await cfg.SchemaModel.create(item); }
+    else { const local = readLocalDb(game); if (!local.schemas.some(s => s.title === item.title)) { local.schemas.unshift(item); writeLocalDb(game, local); } }
+    const updated = await getFullState(game); res.json({ ok: true, game, schemas: updated.schemas });
+  } catch (err) { res.status(500).json({ ok: false, error: err.message }); }
+});
+
+app.post('/api/ai-chat', requireAdminPin, async (req, res) => {
+  try {
+    if (!GEMINI_API_KEY) return res.status(400).json({ ok: false, error: 'GEMINI_API_KEY non configurée.' });
+    const game = resolveGame(req), cfg = getGameCfg(game), { messages, imageBase64, mimeType } = req.body || {}, safe = Array.isArray(messages) ? messages.slice(-10) : [];
+    if (!safe.length && !imageBase64) return res.status(400).json({ ok: false, error: 'Écris un message ou joins une image.' });
+    const ps = await getFullState(game), chron = sortDrawsChronologically(ps.draws), ld = chron[chron.length - 1] || null;
+    const systemText = `Tu es un agent IA d'analyse ${cfg.label} 5/90 (${chron.length} tirages). Dernier tirage : ${ld ? `${ld.date} — ${ld.label} [${(ld.gagnants || []).join(', ')}]` : 'aucun'}. Réponds court en texte simple sans Markdown.`;
+    const contents = []; for (let i = 0; i < safe.length; i++) { const m = safe[i] || {}, parts = []; if (String(m.text || '').trim()) parts.push({ text: String(m.text).trim() }); if (i === safe.length - 1 && m.role !== 'model' && imageBase64) parts.push({ inlineData: { mimeType: mimeType || 'image/jpeg', data: imageBase64 } }); if (parts.length) contents.push({ role: m.role === 'model' ? 'model' : 'user', parts }); }
+    if (!contents.length && imageBase64) contents.push({ role: 'user', parts: [{ text: 'Analyse cette image.' }, { inlineData: { mimeType: mimeType || 'image/jpeg', data: imageBase64 } }] });
+    const result = await runGeminiAgentLoop({ game, contents, systemText, maxSteps: 3, preloadedState: ps });
+    res.json({ ok: true, game, dbMode, response: { reply: result.reply, toolsUsed: Array.from(new Set(result.toolsUsed)), savedSchemas: result.savedSchemas } });
+  } catch (err) { res.status(500).json({ ok: false, error: err.message }); }
+});
+
+app.post('/api/ai-predict', requireAdminPin, async (req, res) => {
+  try {
+    if (!GEMINI_API_KEY) return res.status(400).json({ ok: false, error: 'GEMINI_API_KEY non configurée.' });
+    const game = resolveGame(req), cfg = getGameCfg(game), ps = await getFullState(game), chron = sortDrawsChronologically(ps.draws), ld = chron[chron.length - 1] || null;
+    if (!ld) return res.status(400).json({ ok: false, error: 'Aucun tirage enregistré.' });
+    const systemText = `Tu es un agent d'analyse ${cfg.label} 5/90. Appelle obligatoirement scan_all_patterns(). Réponds UNIQUEMENT :\nTwo sûr : XX - YY (ZZ % historique)\nPerm : AA - BB - CC - DD (WW % historique)\nBacktest (N tirages) : Two sûr X/N • Perm Y/N`;
+    const result = await runGeminiAgentLoop({ game, contents: [{ role: 'user', parts: [{ text: `Analyse ${game.toUpperCase()} (${ld.date} ${ld.label}).` }] }], systemText, maxSteps: 3, preloadedState: ps });
+    const label = `${ld.date} — ${ld.label} (${(ld.gagnants || []).join('-')})`;
+    await saveSetting(game, 'lastAgentReport', { triggeredBy: label, reply: result.reply, toolsUsed: Array.from(new Set(result.toolsUsed)), dbMode, createdAt: new Date().toISOString() });
+    res.json({ ok: true, game, dbMode, lastDrawLabel: label, reply: result.reply, toolsUsed: Array.from(new Set(result.toolsUsed)) });
+  } catch (err) { res.status(500).json({ ok: false, error: err.message }); }
+});
+
+app.post('/api/parse-image', requireAdminPin, async (req, res) => {
+  try {
+    if (!GEMINI_API_KEY) return res.status(400).json({ ok: false, error: 'GEMINI_API_KEY non configurée.' });
+    const { imageBase64, mimeType, fallbackDate } = req.body || {}; if (!imageBase64) return res.status(400).json({ ok: false, error: 'Image manquante.' });
+    const sf = normalizeDateStr(fallbackDate);
+    const json = await callGeminiWithRetry({ contents: [{ parts: [{ text: `Extrais tous les tirages 5/90 en JSON : {"draws":[{"date":"YYYY-MM-DD","label":"...","gagnants":[1,2,3,4,5],"machine":[6,7,8,9,10]}]}. Date défaut : "${sf}".` }, { inlineData: { mimeType: mimeType || 'image/jpeg', data: imageBase64 } }] }], generationConfig: { responseMimeType: 'application/json' } });
+    const parsed = JSON.parse((((json.candidates || [])[0] || {}).content || {}).parts?.[0]?.text || '{}');
+    res.json({ ok: true, draws: Array.isArray(parsed.draws) ? parsed.draws.map((d, i) => ({ date: normalizeDateStr(d.date || sf, sf), slot: i + 1, label: String(d.label || `Tirage #${i + 1}`).trim(), gagnants: cleanFiveNums(d.gagnants), machine: cleanFiveNums(d.machine) })).filter(d => d.gagnants.length === 5) : [] });
+  } catch (err) { res.status(500).json({ ok: false, error: err.message }); }
+});
+
+app.post('/api/ai-schema', requireAdminPin, async (req, res) => {
+  try {
+    if (!GEMINI_API_KEY) return res.status(400).json({ ok: false, error: 'GEMINI_API_KEY non configurée.' });
+    const { imageBase64, mimeType, recentDraws, schemas } = req.body || {}; if (!imageBase64) return res.status(400).json({ ok: false, error: 'Image manquante.' });
+    const json = await callGeminiWithRetry({ contents: [{ parts: [{ text: `Analyse ce schéma Loto 5/90. Réponds en JSON : {"summary":"...","targets":[10,20,30,40]}. Récents : ${JSON.stringify((recentDraws || []).slice(-6))}. Schémas : ${JSON.stringify((schemas || []).slice(0, 6))}.` }, { inlineData: { mimeType: mimeType || 'image/jpeg', data: imageBase64 } }] }], generationConfig: { responseMimeType: 'application/json' } });
+    const parsed = JSON.parse((((json.candidates || [])[0] || {}).content || {}).parts?.[0]?.text || '{}');
+    res.json({ ok: true, analysis: { summary: String(parsed.summary || 'Analyse terminée.'), targets: cleanNumList(parsed.targets, 5) } });
+  } catch (err) { res.status(500).json({ ok: false, error: err.message }); }
+});
+
+app.use((req, res) => { res.sendFile(path.join(__dirname, 'public', 'index.html')); });
+initDatabase().then(() => { app.listen(PORT, () => { console.log(`Serveur LotoPro 5/90 démarré sur le port ${PORT} (${dbMode})`); }); });
