@@ -13,9 +13,10 @@ const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
 const GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
 
 const DATA_DIR = path.join(__dirname, 'data');
-const TWO_SUR_SCHEMA_VERSION = 10;
+const TWO_SUR_SCHEMA_VERSION = 11;
 const MIN_TRIGGER_PAWNS_PLAYED = 2;
 const SCAN_LAGS = [1, 2, 3, 4, 5, 7, 10];
+const SEQ_STEPS = [1, -1, 10, -10];
 
 app.use(express.json({ limit: '15mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
@@ -249,7 +250,6 @@ function buildDisplacementPlans(chron, lookback, minHits = 2) {
   const n = chron.length;
   if (n < 3) return { displacementSingles: [], displacementPairs: [] };
 
-  // 1) Collect all winning 2-step displacement trajectories (lag1 > lag2 >= 1) across ENTIRE history
   const hitCounts = new Map();
   for (let idx = 2; idx < n; idx++) {
     const winNums = cleanFiveNums(chron[idx].gagnants);
@@ -275,7 +275,6 @@ function buildDisplacementPlans(chron, lookback, minHits = 2) {
     }
   }
 
-  // 2) Keep only trajectories that hit >= minHits AND are currently active for upcoming draw (targetIdx = n)
   const activeSingles = [];
   for (const [key, approxHits] of hitCounts.entries()) {
     if (approxHits < minHits) continue;
@@ -288,7 +287,6 @@ function buildDisplacementPlans(chron, lookback, minHits = 2) {
     const x2 = getNumAtPos(chron[n - lag2], src2, pos2);
     if (!x1 || x1 !== x2) continue;
 
-    // 3) Full historical verification (only counting 100% completed displacements!)
     let realTriggeredCount = 0, realHits = 0;
     const hitDates = [], missedDates = [];
     for (let idx = lag1; idx < n; idx++) {
@@ -323,7 +321,6 @@ function buildDisplacementPlans(chron, lookback, minHits = 2) {
     });
   }
 
-  // Compute confluence count per target number X across ALL active trajectories
   const confluenceByNum = new Map();
   for (const s of activeSingles) confluenceByNum.set(s.num, (confluenceByNum.get(s.num) || 0) + 1);
   for (const s of activeSingles) s.confluenceCount = confluenceByNum.get(s.num) || 1;
@@ -331,7 +328,6 @@ function buildDisplacementPlans(chron, lookback, minHits = 2) {
   activeSingles.sort((a, b) => b.confluenceCount - a.confluenceCount || b.realSuccessRatePercent - a.realSuccessRatePercent || b.realHits - a.realHits || a.lag1 - b.lag1);
   const topSingles = activeSingles.slice(0, 60);
 
-  // 4) Build Two sûr (X - Y) pairs whenever two active trajectories point to two different numbers
   const pairMap = new Map();
   for (let i = 0; i < Math.min(topSingles.length, 30); i++) {
     for (let j = i + 1; j < Math.min(topSingles.length, 30); j++) {
@@ -381,6 +377,200 @@ function buildDisplacementPlans(chron, lookback, minHits = 2) {
 
   const displacementPairs = Array.from(pairMap.values()).sort((a, b) => b.realHits - a.realHits || b.minConfluence - a.minConfluence || b.combinedScore - a.combinedScore).slice(0, 40);
   return { displacementSingles: topSingles, displacementPairs };
+}
+
+function buildSequenceAndFauxBondPlans(chron, displacementSingles = [], activePlans = []) {
+  const n = chron.length;
+  if (n < 3) return [];
+
+  // Map global pair co-occurrences (for fast companion lookup)
+  const pairCooc = new Map();
+  for (let i = 0; i < n; i++) {
+    const g = [...new Set(cleanFiveNums(chron[i].gagnants))];
+    for (let a = 0; a < g.length; a++) {
+      for (let b = a + 1; b < g.length; b++) {
+        const k = g[a] < g[b] ? `${g[a]}_${g[b]}` : `${g[b]}_${g[a]}`;
+        pairCooc.set(k, (pairCooc.get(k) || 0) + 1);
+      }
+    }
+  }
+  const getCooc = (u, v) => {
+    if (u === v) return 0;
+    const k = u < v ? `${u}_${v}` : `${v}_${u}`;
+    return pairCooc.get(k) || 0;
+  };
+
+  // Active target numbers from other engines (for cross-confirmation!)
+  const activeDispNums = new Set(displacementSingles.map(s => Number(s.num)));
+  const activePlanNums = new Set();
+  for (const p of activePlans) {
+    if (p.drawsLeft === 0 && p.pair) {
+      p.pair.split('-').map(Number).forEach(num => { if (num >= 1 && num <= 90) activePlanNums.add(num); });
+    }
+  }
+
+  // Helper to list all numbers with source and 1-based poto
+  const extractItems = d => {
+    const items = [];
+    cleanFiveNums(d.gagnants).forEach((num, idx) => items.push({ num, src: 'Gagnant', pos: idx + 1 }));
+    cleanFiveNums(d.machine).forEach((num, idx) => items.push({ num, src: 'Machine', pos: idx + 1 }));
+    return items;
+  };
+
+  // Precompute global historical stats for every (step d, mode, pureGagnant)
+  const statsMap = new Map();
+  const keyOf = (d, mode, gOnly) => `${d}__${mode}__${gOnly ? 'G' : 'ALL'}`;
+  for (const d of SEQ_STEPS) {
+    for (const mode of ['direct', 'faux_bond']) {
+      for (const gOnly of [true, false]) {
+        statsMap.set(keyOf(d, mode, gOnly), { triggered: 0, hits: 0, hitDates: [], missedDates: [], companions: new Map() });
+      }
+    }
+  }
+
+  for (let idx = 2; idx < n; idx++) {
+    const prev2 = extractItems(chron[idx - 2]);
+    const prev1 = extractItems(chron[idx - 1]);
+    const winSet = new Set(cleanFiveNums(chron[idx].gagnants));
+    const gNums = cleanFiveNums(chron[idx].gagnants);
+    const mNums = cleanFiveNums(chron[idx].machine);
+    const seenAtDraw = new Set();
+
+    for (const a of prev2) {
+      for (const b of prev1) {
+        const d = b.num - a.num;
+        if (!SEQ_STEPS.includes(d)) continue;
+        const isPureG = (a.src === 'Gagnant' && b.src === 'Gagnant');
+        for (const mode of ['direct', 'faux_bond']) {
+          const c = mode === 'direct' ? (b.num + d) : (a.num - 2 * d);
+          if (c < 1 || c > 90 || c === a.num || c === b.num) continue;
+          const buckets = isPureG ? [keyOf(d, mode, true), keyOf(d, mode, false)] : [keyOf(d, mode, false)];
+          for (const bk of buckets) {
+            const dedup = `${bk}__${c}`;
+            if (seenAtDraw.has(dedup)) continue;
+            seenAtDraw.add(dedup);
+            const st = statsMap.get(bk);
+            st.triggered++;
+            const rec = {
+              num: c,
+              date: chron[idx].date,
+              slot: chron[idx].slot || 0,
+              label: chron[idx].label || 'Tirage',
+              gagnants: gNums,
+              machine: mNums,
+              seqText: `${pad2(a.num)} (${formatPotoLabel(a.pos, a.src)}) → ${pad2(b.num)} (${formatPotoLabel(b.pos, b.src)}) → ${pad2(c)}`
+            };
+            if (winSet.has(c)) {
+              st.hits++;
+              st.hitDates.push(rec);
+              for (const w of gNums) {
+                if (w !== c) st.companions.set(w, (st.companions.get(w) || 0) + 1);
+              }
+            } else {
+              st.missedDates.push(rec);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Sort dates newest-first
+  for (const st of statsMap.values()) {
+    st.hitDates.sort((x, y) => String(y.date).localeCompare(String(x.date)) || y.slot - x.slot);
+    st.missedDates.sort((x, y) => String(y.date).localeCompare(String(x.date)) || y.slot - x.slot);
+  }
+
+  // Check active sequences on the LAST TWO draws (chron[n-2] → chron[n-1]) for upcoming draw (targetIdx = n)
+  const d2 = chron[n - 2], d1 = chron[n - 1];
+  const last2Items = extractItems(d2), last1Items = extractItems(d1);
+  const activeSeqMap = new Map();
+
+  for (const a of last2Items) {
+    for (const b of last1Items) {
+      const d = b.num - a.num;
+      if (!SEQ_STEPS.includes(d)) continue;
+      const isPureG = (a.src === 'Gagnant' && b.src === 'Gagnant');
+      const potoA = formatPotoLabel(a.pos, a.src);
+      const potoB = formatPotoLabel(b.pos, b.src);
+
+      for (const mode of ['direct', 'faux_bond']) {
+        const c = mode === 'direct' ? (b.num + d) : (a.num - 2 * d);
+        if (c < 1 || c > 90 || c === a.num || c === b.num) continue;
+        const mapKey = `${c}__${mode}__${d}`;
+        const existing = activeSeqMap.get(mapKey);
+        if (existing && (existing.pureGagnant && !isPureG)) continue;
+
+        const st = statsMap.get(keyOf(d, mode, isPureG)) || statsMap.get(keyOf(d, mode, false));
+        const realTriggeredCount = st ? st.triggered : 0;
+        const realHits = st ? st.hits : 0;
+        const realSuccessRatePercent = realTriggeredCount > 0 ? Math.round((realHits / realTriggeredCount) * 100) : 0;
+
+        // Score top 3 companion numbers Y for Two sûr (C - Y)
+        const candSet = new Set();
+        if (st) for (const [yNum] of st.companions.entries()) candSet.add(yNum);
+        candSet.add(a.num);
+        candSet.add(b.num);
+        for (const yNum of activeDispNums) if (yNum !== c) candSet.add(yNum);
+        for (const yNum of activePlanNums) if (yNum !== c) candSet.add(yNum);
+        for (let yNum = 1; yNum <= 90; yNum++) {
+          if (yNum !== c && getCooc(c, yNum) >= 2) candSet.add(yNum);
+        }
+
+        const companions = Array.from(candSet).map(y => {
+          const schemaHits = st ? (st.companions.get(y) || 0) : 0;
+          const pairHits = getCooc(c, y);
+          const inDisp = activeDispNums.has(y);
+          const inActivePlan = activePlanNums.has(y);
+          const isReminder = (y === a.num || y === b.num);
+          const score = (schemaHits * 25) + (pairHits * 10) + (inDisp ? 30 : 0) + (inActivePlan ? 35 : 0) + (isReminder ? 6 : 0);
+          return {
+            num: y,
+            pair: `${pad2(Math.min(c, y))}-${pad2(Math.max(c, y))}`,
+            schemaHits,
+            pairHits,
+            inDisp,
+            inActivePlan,
+            isReminder,
+            crossActive: inDisp || inActivePlan,
+            score
+          };
+        }).filter(x => x.schemaHits > 0 || x.pairHits >= 2 || x.crossActive)
+          .sort((x, y) => y.score - x.score || y.schemaHits - x.schemaHits || y.pairHits - x.pairHits)
+          .slice(0, 3);
+
+        const stepLabel = d > 0 ? `+${d}` : `${d}`;
+        const modeLabel = mode === 'direct' ? 'Suite directe' : 'Faux bond';
+        const formula = `${pad2(a.num)} → ${pad2(b.num)} → ${pad2(c)} (${modeLabel} pas ${stepLabel})`;
+        const currentTrace = `${pad2(a.num)} en ${potoA} (${d2.date} • ${d2.label || 'Tirage'}) → ${pad2(b.num)} en ${potoB} (${d1.date} • ${d1.label || 'Tirage'}) → ${pad2(c)} attendu au Jour J`;
+
+        activeSeqMap.set(mapKey, {
+          key: mapKey,
+          num: c,
+          a: a.num, b: b.num, potoA, potoB, srcA: a.src, srcB: b.src,
+          step: d, stepAbs: Math.abs(d), stepLabel,
+          mode, modeLabel,
+          pureGagnant: isPureG,
+          hasCrossCompanion: companions.some(cp => cp.crossActive),
+          formula,
+          currentTrace,
+          realHits,
+          realTriggeredCount,
+          realSuccessRatePercent,
+          companions,
+          hitDates: st ? st.hitDates.slice(0, 12) : [],
+          missedDates: st ? st.missedDates.slice(0, 12) : []
+        });
+      }
+    }
+  }
+
+  return Array.from(activeSeqMap.values()).sort((x, y) =>
+    (y.pureGagnant ? 1 : 0) - (x.pureGagnant ? 1 : 0) ||
+    (y.hasCrossCompanion ? 1 : 0) - (x.hasCrossCompanion ? 1 : 0) ||
+    y.realSuccessRatePercent - x.realSuccessRatePercent ||
+    y.realHits - x.realHits
+  ).slice(0, 50);
 }
 
 function getTriggerSetForIndex(chron, idx, lookback) {
@@ -466,8 +656,9 @@ function buildTwoSurPatternsAndPlans(chron, minPairCount = 2, lookbackInput = nu
   const activePlans = Array.from(activeMap.values()).sort((a, b) => ((b.allTriggersMatched && b.drawsLeft === 0) ? 1 : 0) - ((a.allTriggersMatched && a.drawsLeft === 0) ? 1 : 0) || a.drawsLeft - b.drawsLeft || b.matchedCount - a.matchedCount || (b.matchedCount / Math.max(1, b.totalTriggers)) - (a.matchedCount / Math.max(1, a.totalTriggers)) || b.realSuccessRatePercent - a.realSuccessRatePercent || b.planOccurrences - a.planOccurrences).slice(0, 80);
 
   const { displacementSingles, displacementPairs } = buildDisplacementPlans(chron, lookback, 2);
+  const sequencePlans = buildSequenceAndFauxBondPlans(chron, displacementSingles, activePlans);
 
-  return { schemaVersion: TWO_SUR_SCHEMA_VERSION, updatedAt: new Date().toISOString(), minPairCount, minTriggerPawnsPlayed: MIN_TRIGGER_PAWNS_PLAYED, lookback, totalDraws: n, totalPlayedPairs: playedPairs.length, totalPatterns: patterns.length, playedPairs: playedPairs.slice(0, 200), activePlans, displacementSingles, displacementPairs };
+  return { schemaVersion: TWO_SUR_SCHEMA_VERSION, updatedAt: new Date().toISOString(), minPairCount, minTriggerPawnsPlayed: MIN_TRIGGER_PAWNS_PLAYED, lookback, totalDraws: n, totalPlayedPairs: playedPairs.length, totalPatterns: patterns.length, playedPairs: playedPairs.slice(0, 200), activePlans, displacementSingles, displacementPairs, sequencePlans };
 }
 
 async function refreshAndPersistTwoSurPatterns(game = 'lonaci', minPairCount = 2, lookback = null) {
@@ -498,7 +689,7 @@ async function callGeminiWithRetry(payload) {
 
 const AGENT_TOOLS = [
   { name: 'scan_all_patterns', description: 'Scanner complet boosté.', parameters: { type: 'OBJECT', properties: {} } },
-  { name: 'get_two_sur_active_plans', description: 'Retourne tous les plans Two sûr distincts en cours (minimum 2 pions joués) et déplacements X.', parameters: { type: 'OBJECT', properties: {} } },
+  { name: 'get_two_sur_active_plans', description: 'Retourne tous les plans Two sûr distincts en cours (minimum 2 pions joués), déplacements X et suites ±1/±10.', parameters: { type: 'OBJECT', properties: {} } },
   { name: 'run_backtest', description: 'Backtest à l aveugle.', parameters: { type: 'OBJECT', properties: { window: { type: 'INTEGER' } } } },
   { name: 'check_reversals', description: 'Retournés AB -> BA -> AB.', parameters: { type: 'OBJECT', properties: {} } },
   { name: 'verify_pair', description: 'Fréquence d une paire dans Gagnants.', parameters: { type: 'OBJECT', properties: { pair: { type: 'ARRAY', items: { type: 'INTEGER' } }, triggers: { type: 'ARRAY', items: { type: 'INTEGER' } }, step: { type: 'INTEGER' } }, required: ['pair'] } },
@@ -513,7 +704,7 @@ const AGENT_TOOLS = [
 async function executeAgentTool(game, name, args = {}, cachedState) {
   const cfg = getGameCfg(game), chron = sortDrawsChronologically(cachedState.draws);
   if (name === 'scan_all_patterns') return scanAllPatterns(chron);
-  if (name === 'get_two_sur_active_plans') { const lb = await getSavedLookback(game), res = buildTwoSurPatternsAndPlans(chron, 2, lb, game); return { lookback: lb, totalPlayedPairs: res.totalPlayedPairs, totalPatterns: res.totalPatterns, activePlans: res.activePlans.slice(0, 15), displacementPairs: res.displacementPairs.slice(0, 10), displacementSingles: res.displacementSingles.slice(0, 10) }; }
+  if (name === 'get_two_sur_active_plans') { const lb = await getSavedLookback(game), res = buildTwoSurPatternsAndPlans(chron, 2, lb, game); return { lookback: lb, totalPlayedPairs: res.totalPlayedPairs, totalPatterns: res.totalPatterns, activePlans: res.activePlans.slice(0, 15), displacementPairs: res.displacementPairs.slice(0, 10), displacementSingles: res.displacementSingles.slice(0, 10), sequencePlans: (res.sequencePlans || []).slice(0, 10) }; }
   if (name === 'run_backtest') return runWalkForwardBacktest(chron, Math.max(10, Math.min(40, Number(args.window) || 25)));
   if (name === 'check_reversals') return analyzeConsecutiveReversals(chron);
   if (name === 'verify_pair') return verifyPairTogether(chron, args.pair, args.triggers || [], Math.max(1, Math.min(15, Number(args.step) || 1)));
@@ -585,7 +776,7 @@ app.get('/api/two-sur-patterns', requireAdminPin, async (req, res) => {
     if (dbMode === 'mongodb') { const doc = await cfg.SettingModel.findOne({ key: 'twoSurPatterns' }).lean(); payload = doc && doc.value ? doc.value : null; }
     else if (fs.existsSync(cfg.twoSurFile)) payload = JSON.parse(fs.readFileSync(cfg.twoSurFile, 'utf8'));
     const targetLookback = requestedLookback !== null ? requestedLookback : ((payload && payload.lookback) ? sanitizeLookback(payload.lookback, game) : defaultLookbackFor(game));
-    if (!payload || payload.schemaVersion !== TWO_SUR_SCHEMA_VERSION || !Array.isArray(payload.playedPairs) || payload.minPairCount !== minPairCount || payload.minTriggerPawnsPlayed !== MIN_TRIGGER_PAWNS_PLAYED || sanitizeLookback(payload.lookback, game) !== targetLookback) {
+    if (!payload || payload.schemaVersion !== TWO_SUR_SCHEMA_VERSION || !Array.isArray(payload.playedPairs) || !Array.isArray(payload.sequencePlans) || payload.minPairCount !== minPairCount || payload.minTriggerPawnsPlayed !== MIN_TRIGGER_PAWNS_PLAYED || sanitizeLookback(payload.lookback, game) !== targetLookback) {
       payload = await refreshAndPersistTwoSurPatterns(game, minPairCount, targetLookback);
     }
     res.json({ ok: true, game, ...payload });
