@@ -2,6 +2,8 @@ try { require('dotenv').config(); } catch (_) {}
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
+const http = require('http');
+const https = require('https');
 const crypto = require('crypto');
 const mongoose = require('mongoose');
 
@@ -11,6 +13,8 @@ const ADMIN_PIN = (process.env.ADMIN_PIN || '1234').trim();
 const MONGODB_URI = (process.env.MONGODB_URI || '').trim();
 const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
 const GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
+const SELF_PING_URL = (process.env.RENDER_EXTERNAL_URL || process.env.PUBLIC_URL || 'https://lonaci-analyse.onrender.com').replace(/\/+$/, '');
+const SELF_PING_INTERVAL_MS = 5 * 60 * 1000;
 
 const DATA_DIR = path.join(__dirname, 'data');
 const TWO_SUR_SCHEMA_VERSION = 12;
@@ -733,6 +737,7 @@ async function runAutoAgentAfterNewDraws(game, newDraws) {
   } catch (err) { await saveSetting(game, 'lastAgentReport', { triggeredBy: 'Dernier ajout', error: err.message, createdAt: new Date().toISOString() }).catch(() => {}); }
 }
 
+app.get('/ping', (_req, res) => { res.status(200).json({ ok: true, time: new Date().toISOString() }); });
 app.get('/api/health', (req, res) => { res.json({ ok: true, dbMode, games: ['lonaci', 'ghana'], aiConfigured: Boolean(GEMINI_API_KEY), geminiModel: GEMINI_MODEL, lastDbError }); });
 app.post('/api/auth', (req, res) => { const pin = String((req.body && req.body.pin) || '').trim(); return (!pin || pin !== ADMIN_PIN) ? res.status(401).json({ ok: false, error: 'Code PIN incorrect.' }) : res.json({ ok: true }); });
 app.get('/api/data', async (req, res) => { try { const game = resolveGame(req), d = await getFullState(game); res.json({ ok: true, game, dbMode, aiConfigured: Boolean(GEMINI_API_KEY), draws: d.draws, schemas: d.schemas, dailyProno: d.dailyProno, lastAgentReport: d.lastAgentReport }); } catch (err) { res.status(500).json({ ok: false, error: err.message }); } });
@@ -872,5 +877,25 @@ app.post('/api/ai-schema', requireAdminPin, async (req, res) => {
   } catch (err) { res.status(500).json({ ok: false, error: err.message }); }
 });
 
+function startSelfPing() {
+  if (process.env.DISABLE_SELF_PING === 'true') return;
+  const pingUrl = `${SELF_PING_URL}/ping`;
+  const client = pingUrl.startsWith('https://') ? https : http;
+  const ping = () => {
+    const req = client.get(pingUrl, { timeout: 10000 }, (res) => {
+      res.resume();
+    });
+    req.on('timeout', () => req.destroy());
+    req.on('error', (err) => {
+      console.warn(`Auto-ping ignoré (${pingUrl}) : ${err.message}`);
+    });
+  };
+  console.log(`Auto-ping actif toutes les 5 min vers ${pingUrl}`);
+  setTimeout(() => {
+    ping();
+    setInterval(ping, SELF_PING_INTERVAL_MS);
+  }, 30 * 1000);
+}
+
 app.use((req, res) => { res.sendFile(path.join(__dirname, 'public', 'index.html')); });
-initDatabase().then(() => { app.listen(PORT, () => { console.log(`Serveur LotoPro 5/90 démarré sur le port ${PORT} (${dbMode})`); }); });
+initDatabase().then(() => { app.listen(PORT, () => { console.log(`Serveur LotoPro 5/90 démarré sur le port ${PORT} (${dbMode})`); startSelfPing(); }); });
