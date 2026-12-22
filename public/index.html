@@ -168,6 +168,35 @@
     .view-section{display:none;}
     .view-section.active{display:block;}
     .toast{position:fixed;top:calc(14px + env(safe-area-inset-top));right:14px;z-index:10000;background:var(--card-2);color:var(--text);border:1px solid var(--primary);padding:10px 14px;border-radius:11px;font-size:13px;max-width:calc(100% - 28px);display:none;}
+
+    /* Célébration 2 phases : Vidéo Lion (5s) -> Champagne & Pronostic gagnant (3s) */
+    #winCelebration{position:fixed;inset:0;z-index:10050;display:none;background:#000000;overflow:hidden;touch-action:manipulation;}
+    #winCelebration.visible{display:block;}
+    #winLionPhase{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#000000;}
+    #winLionPhase.active{display:flex;}
+    #winLionVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;background:#000000;}
+    .win-skip-pill{position:absolute;bottom:calc(28px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:3;background:rgba(0,0,0,0.62);color:#ffffff;border:1px solid rgba(255,255,255,0.28);border-radius:999px;padding:7px 14px;font-size:12px;font-weight:800;letter-spacing:0.2px;backdrop-filter:blur(6px);}
+    #winChampagnePhase{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,rgba(255,190,60,0.18),rgba(0,0,0,0.92) 70%);padding:20px;}
+    #winChampagnePhase.active{display:flex;}
+    #winFireworksCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;}
+    .win-card{position:relative;z-index:2;width:100%;max-width:420px;background:rgba(15,15,20,0.92);border:2px solid var(--primary);border-radius:22px;padding:22px 18px 18px;text-align:center;box-shadow:0 0 42px rgba(255,127,17,0.38),0 18px 46px rgba(0,0,0,0.75);animation:winCardPop 0.35s cubic-bezier(0.2,1.25,0.35,1) forwards;}
+    body[data-theme="ghana"] .win-card{border-color:#fcd116;box-shadow:0 0 42px rgba(252,209,22,0.40),0 18px 46px rgba(0,0,0,0.75);}
+    @keyframes winCardPop{0%{transform:scale(0.72);opacity:0;}100%{transform:scale(1);opacity:1;}}
+    .win-champagne-icon{font-size:52px;line-height:1;display:inline-block;animation:winChampagneBounce 0.65s ease-in-out infinite alternate;}
+    @keyframes winChampagneBounce{from{transform:scale(0.95) rotate(-6deg);}to{transform:scale(1.12) rotate(6deg);}}
+    .win-title{font-size:24px;font-weight:900;letter-spacing:-0.3px;margin-top:8px;color:#ffffff;}
+    .win-sub{font-size:13px;color:var(--green-light);font-weight:800;margin-top:2px;}
+    .win-hits-list{margin-top:12px;display:flex;flex-direction:column;gap:8px;text-align:left;}
+    .win-hit-item{background:rgba(255,255,255,0.06);border:1px solid var(--green);border-radius:12px;padding:9px 11px;}
+    .win-hit-cat{font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;color:var(--primary);}
+    .win-hit-val{font-size:15px;font-weight:900;color:#ffffff;margin-top:2px;}
+    .win-hit-detail{font-size:12px;color:var(--muted);margin-top:1px;}
+    .win-bar-wrap{width:100%;height:5px;border-radius:999px;background:rgba(255,255,255,0.14);overflow:hidden;margin-top:14px;}
+    .win-bar-fill{height:100%;width:100%;border-radius:999px;background:linear-gradient(90deg,var(--primary),#fcd116,var(--green-light));transform-origin:left center;}
+    .win-bar-fill.running{animation:winBarShrink3s 3s linear forwards;}
+    @keyframes winBarShrink3s{from{transform:scaleX(1);}to{transform:scaleX(0);}}
+    .win-tap-close{margin-top:8px;font-size:11.5px;color:var(--muted);font-weight:700;}
+
     @media(max-width:480px){.wrap{padding:12px 10px;}.top-header{padding:145px 14px 14px;}.sub-tabs,.grid-2,.grid-3,.grid-4{grid-template-columns:1fr;}.two-sur-tabs{grid-template-columns:repeat(2,1fr);gap:6px;}.toast{left:12px;right:12px;}}
   </style>
 </head>
@@ -272,13 +301,33 @@
           <div class="gemini-card"><div class="sec-head" onclick="toggleSection('secChat')"><div class="sec-head-title"><div class="kicker blue">DISCUTER AVEC L'AGENT IA — SCHÉMAS &amp; IMAGES</div><div class="card-title">Montre tes schémas à l'agent</div></div><button type="button" class="toggle-sec-btn" id="btn_secChat">Déplier</button></div><div class="sec-body collapsed" id="secChat"><div id="geminiChatMessages" class="chat-box" style="margin-top:0;"><div class="muted">Explique un schéma ou joins une image ci-dessous.</div></div><label for="geminiChatFile">Joindre une image / capture (optionnel)</label><input id="geminiChatFile" type="file" accept="image/*" onchange="onGeminiChatFileChange()" /><div id="geminiChatFilePreview" style="display:none;margin-top:8px;"><img id="geminiChatThumb" class="chat-thumb" alt="Aperçu" /><button type="button" class="btn danger" style="margin-top:6px;" onclick="clearGeminiChatImage()">Retirer l'image</button></div><label for="geminiChatInput">Ton message / schéma à analyser</label><textarea id="geminiChatInput" placeholder="Ex : Vérifie si quand 18 sort, le 79 revient au tirage suivant."></textarea><div style="display:flex;gap:8px;flex-wrap:wrap;"><button id="btnSendGeminiChat" class="btn blue" onclick="sendGeminiChat()">Envoyer à l'agent</button><button type="button" class="btn ghost" onclick="clearGeminiChat()">Nouvelle discussion</button></div></div></div>
           <div class="card" style="border-color:var(--primary);"><div class="sec-head" onclick="toggleSection('secFollower')"><div class="sec-head-title"><div class="kicker">SUIVI PAR NUMÉRO (GAGNANTS)</div><div class="card-title">Quels numéros sortent le plus après un numéro ?</div></div><button type="button" class="toggle-sec-btn" id="btn_secFollower">Déplier</button></div><div class="sec-body collapsed" id="secFollower"><label for="searchNumInput" style="margin-top:0;">Tape un numéro (1 à 90, ex. 10)</label><input id="searchNumInput" type="number" min="1" max="90" placeholder="ex. 10" oninput="runNumberFollowerSearch()" /><div id="numberFollowerResults"></div></div></div>
           <div class="card" style="border-color:var(--green);"><div class="sec-head" onclick="toggleSection('secProno')"><div class="sec-head-title"><div class="kicker">PUBLICATION VISITEUR</div><div class="card-title">Publier le pronostic du jour</div></div><button type="button" class="toggle-sec-btn" id="btn_secProno">Déplier</button></div><div class="sec-body collapsed" id="secProno"><label for="pronoTitle" style="margin-top:0;">Titre du pronostic</label><input id="pronoTitle" type="text" placeholder="ex. Pronostic Yann jeux 10h" /><div class="grid-2"><div><label for="pronoDate">Date</label><input id="pronoDate" type="date" /></div><div><label for="pronoSlotLabel">Jeu / Créneau</label><input id="pronoSlotLabel" type="text" placeholder="ex. Jeu 10h" /></div></div><div class="grid-2"><div><label for="pronoTwoSur">Two sur</label><input id="pronoTwoSur" type="text" placeholder="ex. 10-40" /></div><div><label for="pronoPerm">Perm</label><input id="pronoPerm" type="text" placeholder="ex. 10-40-20-50" /></div></div><label for="pronoNote">Note (optionnel)</label><textarea id="pronoNote"></textarea><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn" onclick="publishDailyProno()">Valider et afficher côté Visiteur</button><button class="btn amber" onclick="applyAnticipationToProno()">Appliquer les numéros chauds (local)</button></div></div></div>
-          <div class="card" style="border-color:var(--primary);"><div class="sec-head" onclick="toggleSection('secUpdate')"><div class="sec-head-title"><div class="kicker">MISE À JOUR DES RÉSULTATS</div><div class="card-title">Copier-coller, Image ou Manuel</div></div><button type="button" class="toggle-sec-btn" id="btn_secUpdate">Déplier</button></div><div class="sec-body collapsed" id="secUpdate"><div class="sub-tabs" style="margin-top:0;"><button id="tabUpdatePaste" class="sub-tab active" onclick="switchUpdateTab('paste')">Option Copier-Coller</button><button id="tabUpdateImage" class="sub-tab" onclick="switchUpdateTab('image')">Option Image</button><button id="tabUpdateManual" class="sub-tab" onclick="switchUpdateTab('manual')">Option Manuel</button></div><div id="panelUpdatePaste"><label for="pasteDefaultDate">Date par défaut (si une ligne n'a pas de date)</label><input id="pasteDefaultDate" type="date" /><label for="pasteSourceIndex">Numéro de bloc / image</label><select id="pasteSourceIndex"><option value="1">Bloc / Image 1</option><option value="2">Bloc / Image 2 (suite de l'image 1)</option><option value="3">Bloc / Image 3 (suite de l'image 2)</option><option value="4">Bloc / Image 4 (suite de l'image 3)</option></select><label for="pasteRawText">Collez ici les tirages (jeux, gagnants, machines)</label><textarea id="pasteRawText" style="min-height:140px;" placeholder="Jeudi 17/12 — Digital Reveil 7h&#10;Gagnants : 30 - 43 - 59 - 86 - 70&#10;Machine : 38 - 62 - 89 - 76 - 50"></textarea><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn blue" onclick="parsePastedTextToDraft()">Analyser le copier-coller &amp; préparer l'aperçu</button><button class="btn ghost" onclick="document.getElementById('pasteRawText').value=''">Vider le texte</button></div><div id="pasteStatus" class="muted" style="margin-top:8px;"></div><div id="pastePreview"></div></div><div id="panelUpdateImage" style="display:none;"><label for="updateImgFiles">Captures de la liste qui défile</label><input id="updateImgFiles" type="file" accept="image/*" multiple /><label for="updateImgDate">Date par défaut</label><input id="updateImgDate" type="date" /><button class="btn blue" onclick="validateAndUpdateFromImage()">Extraire &amp; préparer l'aperçu modifiable</button><div id="updateImgStatus" class="muted" style="margin-top:8px;"></div><div id="updateImgPreview"></div></div><div id="panelUpdateManual" style="display:none;"><div class="grid-2"><div><label for="drawDate">Date</label><input id="drawDate" type="date" /></div><div><label for="drawLabel">Nom du tirage</label><input id="drawLabel" type="text" placeholder="ex. Digital 23h" /></div></div><div class="grid-2"><div><label for="drawGagnants">5 Gagnants</label><input id="drawGagnants" type="text" placeholder="ex. 29 - 31 - 86 - 27 - 30" /></div><div><label for="drawMachine">5 Machines (optionnel)</label><input id="drawMachine" type="text" placeholder="ex. 76 - 87 - 38 - 6 - 79" /></div></div><button class="btn" onclick="addAdminDraw()">Valider &amp; écraser si même date/résultat</button></div></div></div>
+          <div class="card" style="border-color:var(--primary);"><div class="sec-head" onclick="toggleSection('secUpdate')"><div class="sec-head-title"><div class="kicker">MISE À JOUR DES RÉSULTATS</div><div class="card-title">Copier-coller, Image ou Manuel</div></div><button type="button" class="toggle-sec-btn" id="btn_secUpdate">Déplier</button></div><div class="sec-body collapsed" id="secUpdate"><div class="sub-tabs" style="margin-top:0;"><button id="tabUpdatePaste" class="sub-tab active" onclick="switchUpdateTab('paste')">Option Copier-Coller</button><button id="tabUpdateImage" class="sub-tab" onclick="switchUpdateTab('image')">Option Image</button><button id="tabUpdateManual" class="sub-tab" onclick="switchUpdateTab('manual')">Option Manuel</button></div><div id="panelUpdatePaste"><label for="pasteDefaultDate">Date par défaut (si une ligne n'a pas de date)</label><input id="pasteDefaultDate" type="date" /><label for="pasteSourceIndex">Numéro de bloc / image</label><select id="pasteSourceIndex"><option value="1">Bloc / Image 1</option><option value="2">Bloc / Image 2 (suite de l'image 1)</option><option value="3">Bloc / Image 3 (suite de l'image 2)</option><option value="4">Bloc / Image 4 (suite de l'image 3)</option></select><label for="pasteRawText">Collez ici les tirages (jeux, gagnants, machines)</label><textarea id="pasteRawText" style="min-height:140px;" placeholder="Jeudi 17/12 — Digital Reveil 7h&#10;Gagnants : 30 - 43 - 59 - 86 - 70&#10;Machine : 38 - 62 - 89 - 76 - 50"></textarea><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn blue" onclick="parsePastedTextToDraft()">Analyser le copier-coller &amp; préparer l'aperçu</button><button class="btn ghost" onclick="document.getElementById('pasteRawText').value=''">Vider le texte</button></div><div id="pasteStatus" class="muted" style="margin-top:8px;"></div><div id="pastePreview"></div></div><div id="panelUpdateImage" style="display:none;"><label for="updateImgFiles">Captures de la liste qui défile</label><input id="updateImgFiles" type="file" accept="image/*" multiple /><label for="updateImgDate">Date par défaut</label><input id="updateImgDate" type="date" /><button class="btn blue" onclick="validateAndUpdateFromImage()">Extraire &amp; préparer l'aperçu modifiable</button><div id="updateImgStatus" class="muted" style="margin-top:8px;"></div><div id="updateImgPreview"></div></div><div id="panelUpdateManual" style="display:none;"><div class="grid-2"><div><label for="drawDate">Date</label><input id="drawDate" type="date" /></div><div><label for="drawLabel">Nom du tirage</label><input id="drawLabel" type="text" placeholder="ex. Digital 23h" /></div></div><div class="grid-2"><div><label for="drawGagnants">5 Gagnants</label><input id="drawGagnants" type="text" placeholder="ex. 29 - 31 - 86 - 27 - 30" /></div><div><label for="drawMachine">5 Machines (optionnel)</label><input id="drawMachine" type="text" placeholder="ex. 76 - 87 - 38 - 6 - 79" /></div></div><button id="btnAddManualDraw" class="btn" onclick="addAdminDraw()">Valider &amp; écraser si même date/résultat</button></div></div></div>
           <div class="card" style="border-color:var(--primary);"><div class="sec-head" onclick="toggleSection('secBackup')"><div class="sec-head-title"><div class="kicker">SAUVEGARDE &amp; RESTAURATION</div><div class="card-title">Exporter ou restaurer tous tes résultats</div></div><button type="button" class="toggle-sec-btn" id="btn_secBackup">Déplier</button></div><div class="sec-body collapsed" id="secBackup"><div class="muted">Garde une copie de tes tirages pour ce jeu afin de tout remettre en 1 clic.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;"><button type="button" class="btn amber" style="margin-top:0;" onclick="exportDrawsJson()">Télécharger (.json)</button><button type="button" class="btn ghost" style="margin-top:0;" onclick="copyDrawsAsText()">Copier en texte</button></div><label for="importBackupFile" style="margin-top:12px;">Restaurer depuis un fichier .json</label><input id="importBackupFile" type="file" accept=".json,application/json" onchange="importDrawsJson(event)" /><div id="backupStatus" class="muted" style="margin-top:8px;"></div></div></div>
           <div class="card"><div class="sec-head" onclick="toggleSection('secHistory')"><div class="sec-head-title"><div class="kicker">BASE DES RÉSULTATS</div><div class="card-title">Gérer ou supprimer des tirages</div></div><button type="button" class="toggle-sec-btn" id="btn_secHistory">Déplier</button></div><div class="sec-body collapsed" id="secHistory"><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;"><button id="btnDedupeDraws" type="button" class="btn amber" style="margin-top:0;" onclick="dedupeDrawsNow()">Supprimer les doublons en base</button></div><div id="dedupeStatus" class="muted" style="margin-bottom:8px;"></div><div id="adminDrawsList"></div></div></div>
         </div>
       </main>
     </div>
   </div>
+
+  <!-- Célébration 2 phases : Lion (5s) -> Champagne + Pronostic gagnant (3s) -->
+  <div id="winCelebration" onclick="onWinCelebrationTap()">
+    <div id="winLionPhase">
+      <video id="winLionVideo" src="lion.mp4" playsinline webkit-playsinline preload="auto"></video>
+      <div class="win-skip-pill">Toucher pour voir le gain</div>
+    </div>
+    <div id="winChampagnePhase">
+      <canvas id="winFireworksCanvas"></canvas>
+      <div class="win-card">
+        <div class="win-champagne-icon">🍾</div>
+        <div class="win-title">PRONOSTIC GAGNANT !</div>
+        <div id="winSubLabel" class="win-sub">Le dernier pronostic a été gagnant</div>
+        <div id="winHitsList" class="win-hits-list"></div>
+        <div class="win-bar-wrap"><div id="winBarFill" class="win-bar-fill"></div></div>
+        <div class="win-tap-close">Fermeture auto dans 3 s • Toucher pour fermer</div>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast"></div>
 
   <script>
@@ -287,13 +336,213 @@
       lonaci:{key:'lonaci',title:'Loto Lonaci 5/90',badge:"Côte d'Ivoire • 5/90",defaultPronoTitle:'Pronostic Yann jeux 10h',cacheKey:'lotopro_full_cache_lonaci',defaultLookback:30,lookbackOptions:[{v:10,label:'10 tirages (~1 jour)'},{v:20,label:'20 tirages (~2 jours)'},{v:30,label:'30 tirages (~3 jours — défaut)'},{v:50,label:'50 tirages (~5 jours)'},{v:70,label:'70 tirages (~7 jours)'},{v:100,label:'100 tirages (~10 jours)'}],pastePlaceholder:"Jeudi 17/12 — Digital Reveil 7h\nGagnants : 30 - 43 - 59 - 86 - 70\nMachine : 38 - 62 - 89 - 76 - 50"},
       ghana:{key:'ghana',title:'Loto Ghana 5/90',badge:'Ghana • 5/90',defaultPronoTitle:'Pronostic Ghana 5/90',cacheKey:'lotopro_full_cache_ghana',defaultLookback:10,lookbackOptions:[{v:3,label:'3 jours avant'},{v:5,label:'5 jours avant'},{v:7,label:'7 jours avant'},{v:10,label:'10 jours avant (défaut)'},{v:14,label:'14 jours avant'},{v:20,label:'20 jours avant'},{v:30,label:'30 jours avant'}],pastePlaceholder:"**19/12/2026 — 19H NATIONAL WEEKLY**\nGagnants : 81 – 20 – 49 – 27 – 87\nMachines : 48 – 09 – 76 – 44 – 24\n\n**18/12/2026 — 19H FRIDAY BONANZA**\nGagnants : 05 – 71 – 77 – 30 – 81\nMachines : 13 – 40 – 63 – 69 – 49"}
     };
-    const state={activeGame:'lonaci',draws:[],dailyProno:{title:'Pronostic Yann jeux 10h',date:new Date().toISOString().slice(0,10),slotLabel:'Jeu 10h',twoSur:'',perm:'',note:''},lastAgentReport:null,twoSurData:null,activeTwoSurTab:'played',lookback:30,upcomingMinHits:2,dispFilters:{min3:false,confluence:false,rate60:false,together:false},crossWindow:'next',pin:localStorage.getItem('lotopro_admin_pin')||'',isAdmin:false,visitorDaysLimit:2,anticipatedNumbers:[],geminiChatHistory:[],geminiChatImage:null,pendingDraftDraws:[],batchDate:new Date().toISOString().slice(0,10),activeDraftTarget:'paste'};
+    const state={activeGame:'lonaci',draws:[],dailyProno:{title:'Pronostic Yann jeux 10h',date:new Date().toISOString().slice(0,10),slotLabel:'Jeu 10h',twoSur:'',perm:'',note:''},lastAgentReport:null,twoSurData:null,activeTwoSurTab:'played',lookback:30,upcomingMinHits:2,dispFilters:{min3:false,confluence:false,rate60:false,together:false},crossWindow:'next',pin:localStorage.getItem('lotopro_admin_pin')||'',isAdmin:false,visitorDaysLimit:2,anticipatedNumbers:[],geminiChatHistory:[],geminiChatImage:null,pendingDraftDraws:[],batchDate:new Date().toISOString().slice(0,10),activeDraftTarget:'paste',isSavingDraw:false};
     const MONTHS_FR={janvier:'01',fevrier:'02','février':'02',mars:'03',avril:'04',mai:'05',juin:'06',juillet:'07',aout:'08','août':'08',septembre:'09',octobre:'10',novembre:'11',decembre:'12','décembre':'12'};
     const currentMeta=()=>state.activeGame==='ghana'?GAME_META.ghana:GAME_META.lonaci, isGhana=()=>state.activeGame==='ghana';
     const apiUrl=p=>`${p}${p.includes('?')?'&':'?'}game=${encodeURIComponent(state.activeGame)}`;
     const escapeHtml=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     const lookbackStorageKey=g=>`lotopro_lookback_${g}`;
     const formatPotoLabel=(pos1,src)=>{const o=Number(pos1)===1?'1er poto':`${pos1}e poto`;return src==='Machine'?`${o} machine`:o;};
+
+    /* --- Célébration 2 phases : Vidéo Lion (5s) -> Champagne + Pronostic (3s) --- */
+    const winState={phase:'idle',hits:[],lionTimer:null,champTimer:null,fwRaf:null,fwParticles:[],fwBurstTimer:null};
+    function parsePairNums(str){return Array.from(new Set(parseNums(str)));}
+    function detectWinningPredictions(newDraws,prevTwoSurData,prevDailyProno){
+      const hits=[],seenKeys=new Set();
+      const addHit=(key,cat,val,detail)=>{if(seenKeys.has(key))return;seenKeys.add(key);hits.push({cat,val,detail});};
+      const draws=Array.isArray(newDraws)?newDraws:[];
+      const plans=(prevTwoSurData&&Array.isArray(prevTwoSurData.activePlans))?prevTwoSurData.activePlans:[];
+      const dispPairs=(prevTwoSurData&&Array.isArray(prevTwoSurData.displacementPairs))?prevTwoSurData.displacementPairs:[];
+      const jjPlans=plans.filter(p=>p&&p.allTriggersMatched&&Number(p.drawsLeft)===0);
+      const prTwo=prevDailyProno?parsePairNums(prevDailyProno.twoSur):[];
+      const prPerm=prevDailyProno?parsePairNums(prevDailyProno.perm):[];
+      for(const d of draws){
+        const gagSet=new Set((d.gagnants||[]).slice(0,5).map(Number));
+        if(gagSet.size<2)continue;
+        const dLabel=`${d.date} • ${d.label||'Tirage'}`;
+        for(const p of jjPlans){
+          const nums=parsePairNums(p.pair);
+          if(nums.length>=2&&nums.slice(0,2).every(n=>gagSet.has(n))){
+            addHit(`jj_${p.pair}_${d.date}_${d.label}`,'Two sûr • Alerte Jour J',p.pair,`${p.planLabel||'Plan actif'} • ${dLabel}`);
+          }
+        }
+        for(const p of dispPairs){
+          const nums=parsePairNums(p.pair);
+          if(nums.length>=2&&nums.slice(0,2).every(n=>gagSet.has(n))){
+            addHit(`disp_${p.pair}_${d.date}_${d.label}`,'Two sûr • Déplacements X',p.pair,dLabel);
+          }
+        }
+        if(prTwo.length>=2){
+          const mTwo=prTwo.filter(n=>gagSet.has(n));
+          if(mTwo.length>=2){
+            addHit(`prono_two_${mTwo.join('-')}_${d.date}`,'Pronostic du jour • Two sûr',mTwo.map(n=>String(n).padStart(2,'0')).join(' - '),dLabel);
+          }
+        }
+        if(prPerm.length>=2){
+          const mPerm=prPerm.filter(n=>gagSet.has(n));
+          if(mPerm.length>=2){
+            addHit(`prono_perm_${mPerm.join('-')}_${d.date}`,`Pronostic du jour • Perm (${mPerm.length} numéros)`,mPerm.map(n=>String(n).padStart(2,'0')).join(' - '),dLabel);
+          }
+        }
+      }
+      return hits;
+    }
+    function checkVisitorWinningCelebration(){
+      const visitorActive=document.getElementById('viewVisitor')?.classList.contains('active');
+      if(!visitorActive)return;
+      const latest=getLatestFirstDraws(state.draws)[0];
+      const prono=state.dailyProno;
+      if(!latest||!prono||!Array.isArray(latest.gagnants)||latest.gagnants.length<2)return;
+      if(prono.date&&latest.date&&String(latest.date)<String(prono.date))return;
+      const hits=detectWinningPredictions([latest],null,prono);
+      if(!hits.length)return;
+      const storeKey=`lotopro_visitor_win_seen_${state.activeGame}`;
+      const sig=`${latest.date}__${latest.label||''}__${latest.gagnants.join('-')}__${prono.twoSur||''}__${prono.perm||''}`;
+      if(localStorage.getItem(storeKey)===sig)return;
+      localStorage.setItem(storeKey,sig);
+      triggerWinCelebration(hits,'Le dernier pronostic a été gagnant !');
+    }
+    function stopFireworksCanvas(){
+      if(winState.fwRaf){cancelAnimationFrame(winState.fwRaf);winState.fwRaf=null;}
+      if(winState.fwBurstTimer){clearInterval(winState.fwBurstTimer);winState.fwBurstTimer=null;}
+      winState.fwParticles=[];
+      const cv=document.getElementById('winFireworksCanvas');
+      if(cv){const ctx=cv.getContext('2d');if(ctx)ctx.clearRect(0,0,cv.width,cv.height);}
+    }
+    function startFireworksAndChampagne(){
+      const cv=document.getElementById('winFireworksCanvas');
+      if(!cv)return;
+      const ctx=cv.getContext('2d');
+      const resize=()=>{cv.width=window.innerWidth;cv.height=window.innerHeight;};
+      resize();
+      const palette=isGhana()?['#fcd116','#ce1126','#4ade80','#ffe98a','#ffffff']:['#ff7f11','#34d399','#fcd116','#ffd27d','#ffffff'];
+      const spawnBurst=(x,y,count=36)=>{
+        for(let i=0;i<count;i++){
+          const a=(Math.PI*2*i)/count+(Math.random()-0.5)*0.25;
+          const sp=1.8+Math.random()*4.8;
+          winState.fwParticles.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:1,decay:0.016+Math.random()*0.018,size:2.2+Math.random()*2.6,color:palette[Math.floor(Math.random()*palette.length)],kind:'fw'});
+        }
+      };
+      const spawnChampagne=(count=16)=>{
+        for(let i=0;i<count;i++){
+          const fromLeft=i%2===0;
+          const x=fromLeft?cv.width*0.12:cv.width*0.88;
+          const y=cv.height*0.92;
+          const vx=(fromLeft?1:-1)*(1.2+Math.random()*3.4);
+          const vy=-(7+Math.random()*6.5);
+          winState.fwParticles.push({x,y,vx,vy,life:1,decay:0.013+Math.random()*0.014,size:2.5+Math.random()*3.5,color:i%3===0?'#fff7d6':'#fcd116',kind:'champ'});
+        }
+      };
+      spawnBurst(cv.width*0.28,cv.height*0.26,40);
+      spawnBurst(cv.width*0.72,cv.height*0.24,40);
+      spawnChampagne(26);
+      winState.fwBurstTimer=setInterval(()=>{
+        spawnBurst(cv.width*(0.15+Math.random()*0.70),cv.height*(0.14+Math.random()*0.36),34);
+        spawnChampagne(14);
+      },580);
+      const tick=()=>{
+        ctx.clearRect(0,0,cv.width,cv.height);
+        const next=[];
+        for(const p of winState.fwParticles){
+          p.x+=p.vx;p.y+=p.vy;
+          p.vy+=p.kind==='champ'?0.22:0.065;
+          p.vx*=0.985;
+          p.life-=p.decay;
+          if(p.life<=0)continue;
+          ctx.globalAlpha=Math.max(0,p.life);
+          ctx.fillStyle=p.color;
+          ctx.beginPath();
+          ctx.arc(p.x,p.y,p.size,0,Math.PI*2);
+          ctx.fill();
+          next.push(p);
+        }
+        ctx.globalAlpha=1;
+        winState.fwParticles=next;
+        if(winState.phase==='champagne')winState.fwRaf=requestAnimationFrame(tick);
+      };
+      winState.fwRaf=requestAnimationFrame(tick);
+    }
+    function startChampagnePhase(){
+      if(winState.phase==='idle')return;
+      if(winState.lionTimer){clearTimeout(winState.lionTimer);winState.lionTimer=null;}
+      const vid=document.getElementById('winLionVideo');
+      if(vid){vid.pause();vid.onended=null;vid.onerror=null;}
+      document.getElementById('winLionPhase')?.classList.remove('active');
+      const cp=document.getElementById('winChampagnePhase');
+      if(cp)cp.classList.add('active');
+      winState.phase='champagne';
+      const sub=document.getElementById('winSubLabel');
+      if(sub)sub.textContent=winState.customSub||(winState.hits.length>1?`${winState.hits.length} pronostics validés !`:'Le dernier pronostic a été gagnant !');
+      const list=document.getElementById('winHitsList');
+      if(list){
+        list.innerHTML=winState.hits.slice(0,4).map(h=>`<div class="win-hit-item"><div class="win-hit-cat">${escapeHtml(h.cat)}</div><div class="win-hit-val">${escapeHtml(h.val)}</div><div class="win-hit-detail">${escapeHtml(h.detail)}</div></div>`).join('');
+      }
+      const bar=document.getElementById('winBarFill');
+      if(bar){bar.classList.remove('running');void bar.offsetWidth;bar.classList.add('running');}
+      startFireworksAndChampagne();
+      if(winState.champTimer)clearTimeout(winState.champTimer);
+      winState.champTimer=setTimeout(()=>hideWinCelebration(),3000);
+    }
+    function triggerWinCelebration(hits,customSub=''){
+      if(!Array.isArray(hits)||!hits.length)return;
+      hideWinCelebration();
+      winState.hits=hits;
+      winState.customSub=customSub||'';
+      winState.phase='lion';
+      const ov=document.getElementById('winCelebration');
+      const lp=document.getElementById('winLionPhase');
+      const cp=document.getElementById('winChampagnePhase');
+      const vid=document.getElementById('winLionVideo');
+      if(!ov||!lp||!cp||!vid){return;}
+      cp.classList.remove('active');
+      lp.classList.add('active');
+      ov.classList.add('visible');
+      let advanced=false;
+      const goNext=()=>{if(advanced||winState.phase!=='lion')return;advanced=true;startChampagnePhase();};
+      winState.lionTimer=setTimeout(goNext,5000);
+      vid.onended=goNext;
+      vid.onerror=goNext;
+      try{
+        vid.currentTime=0;
+        vid.muted=false;
+        const p=vid.play();
+        if(p&&typeof p.catch==='function'){
+          p.catch(()=>{
+            vid.muted=true;
+            const pm=vid.play();
+            if(pm&&typeof pm.catch==='function')pm.catch(goNext);
+          });
+        }
+      }catch(_){goNext();}
+    }
+    function hideWinCelebration(){
+      winState.phase='idle';
+      if(winState.lionTimer){clearTimeout(winState.lionTimer);winState.lionTimer=null;}
+      if(winState.champTimer){clearTimeout(winState.champTimer);winState.champTimer=null;}
+      stopFireworksCanvas();
+      const vid=document.getElementById('winLionVideo');
+      if(vid){vid.pause();vid.onended=null;vid.onerror=null;try{vid.currentTime=0;}catch(_){}}
+      document.getElementById('winLionPhase')?.classList.remove('active');
+      document.getElementById('winChampagnePhase')?.classList.remove('active');
+      document.getElementById('winCelebration')?.classList.remove('visible');
+      document.getElementById('winBarFill')?.classList.remove('running');
+    }
+    function onWinCelebrationTap(){
+      if(winState.phase==='lion')startChampagnePhase();
+      else if(winState.phase==='champagne')hideWinCelebration();
+    }
+
+    /* --- Blocage anti-double-clic pendant la validation des résultats --- */
+    function setSavingButtonsState(saving){
+      state.isSavingDraw=Boolean(saving);
+      const bConf=document.getElementById('btnConfirmSaveDraft');
+      if(bConf){bConf.disabled=state.isSavingDraw;bConf.textContent=state.isSavingDraw?'Enregistrement en cours…':'Confirmer et enregistrer';}
+      const bCanc=document.getElementById('btnCancelDraft');
+      if(bCanc)bCanc.disabled=state.isSavingDraw;
+      const bMan=document.getElementById('btnAddManualDraw');
+      if(bMan){bMan.disabled=state.isSavingDraw;bMan.textContent=state.isSavingDraw?'Enregistrement en cours…':'Valider & écraser si même date/résultat';}
+    }
+
     function syncUpcomingFilterButtons(){
       document.getElementById('upMin2')?.classList.toggle('active-green',state.upcomingMinHits!==3);
       document.getElementById('upMin3')?.classList.toggle('active-green',state.upcomingMinHits===3);
@@ -326,8 +575,8 @@
     function populateLookbackSelect(){const sel=document.getElementById('twoSurLookbackSelect');if(!sel)return;const meta=currentMeta();sel.innerHTML=meta.lookbackOptions.map(o=>`<option value="${o.v}">${escapeHtml(o.label)}</option>`).join('');state.lookback=getSavedLookback(state.activeGame);sel.value=String(state.lookback);const kicker=document.getElementById('twoSurKicker');if(kicker)kicker.textContent=`SUIVI TWO SÛR (PLANS MULTIPLES • RECUL J-${state.lookback} → J-1 • MIN 2 PIONS JOUÉS)`;}
     async function onLookbackChange(){const sel=document.getElementById('twoSurLookbackSelect');if(!sel)return;const val=Number(sel.value)||currentMeta().defaultLookback;state.lookback=val;localStorage.setItem(lookbackStorageKey(state.activeGame),String(val));const kicker=document.getElementById('twoSurKicker');if(kicker)kicker.textContent=`SUIVI TWO SÛR (PLANS MULTIPLES • RECUL J-${val} → J-1 • MIN 2 PIONS JOUÉS)`;await refreshTwoSurPlans(true);}
     function showToast(msg,isError=false){const el=document.getElementById('toast');el.textContent=msg;el.style.borderColor=isError?'var(--red)':'var(--primary)';el.style.display='block';clearTimeout(window._toastT);window._toastT=setTimeout(()=>{el.style.display='none';},3400);}
-    function openGameSelector(){document.getElementById('appShell').classList.remove('visible');document.getElementById('gameSelectorScreen').classList.add('visible');document.body.setAttribute('data-theme','lonaci');window.scrollTo({top:0,behavior:'auto'});}
-    async function selectGame(gameKey){const target=gameKey==='ghana'?'ghana':'lonaci';state.activeGame=target;const meta=currentMeta();document.body.setAttribute('data-theme',target);document.getElementById('activeGameBadge').textContent=meta.badge;document.getElementById('activeGameTitle').textContent=meta.title;document.getElementById('headerSummary').textContent='Chargement...';document.getElementById('pasteRawText').placeholder=meta.pastePlaceholder;state.draws=[];state.lastAgentReport=null;state.twoSurData=null;state.anticipatedNumbers=[];state.geminiChatHistory=[];state.pendingDraftDraws=[];state.visitorDaysLimit=target==='ghana'?7:2;state.dailyProno={title:meta.defaultPronoTitle,date:new Date().toISOString().slice(0,10),slotLabel:target==='ghana'?'Tirage 19h':'Jeu 10h',twoSur:'',perm:'',note:''};populateLookbackSelect();syncUpcomingFilterButtons();syncDispFilterButtons();document.getElementById('pastePreview').innerHTML='';document.getElementById('updateImgPreview').innerHTML='';document.getElementById('dedupeStatus').textContent='';renderGeminiChatMessages();document.getElementById('gameSelectorScreen').classList.remove('visible');document.getElementById('appShell').classList.add('visible');openVisitorView();window.scrollTo({top:0,behavior:'auto'});await loadAllData();}
+    function openGameSelector(){hideWinCelebration();document.getElementById('appShell').classList.remove('visible');document.getElementById('gameSelectorScreen').classList.add('visible');document.body.setAttribute('data-theme','lonaci');window.scrollTo({top:0,behavior:'auto'});}
+    async function selectGame(gameKey){hideWinCelebration();const target=gameKey==='ghana'?'ghana':'lonaci';state.activeGame=target;const meta=currentMeta();document.body.setAttribute('data-theme',target);document.getElementById('activeGameBadge').textContent=meta.badge;document.getElementById('activeGameTitle').textContent=meta.title;document.getElementById('headerSummary').textContent='Chargement...';document.getElementById('pasteRawText').placeholder=meta.pastePlaceholder;state.draws=[];state.lastAgentReport=null;state.twoSurData=null;state.anticipatedNumbers=[];state.geminiChatHistory=[];state.pendingDraftDraws=[];state.visitorDaysLimit=target==='ghana'?7:2;state.dailyProno={title:meta.defaultPronoTitle,date:new Date().toISOString().slice(0,10),slotLabel:target==='ghana'?'Tirage 19h':'Jeu 10h',twoSur:'',perm:'',note:''};populateLookbackSelect();syncUpcomingFilterButtons();syncDispFilterButtons();document.getElementById('pastePreview').innerHTML='';document.getElementById('updateImgPreview').innerHTML='';document.getElementById('dedupeStatus').textContent='';renderGeminiChatMessages();document.getElementById('gameSelectorScreen').classList.remove('visible');document.getElementById('appShell').classList.add('visible');openVisitorView();window.scrollTo({top:0,behavior:'auto'});await loadAllData();}
     function runStartupSequence(){const splash=document.getElementById('splashScreen'),selector=document.getElementById('gameSelectorScreen');if(sessionStorage.getItem('lotopro_splash_done')==='1'){selector.classList.add('visible');return;}sessionStorage.setItem('lotopro_splash_done','1');splash.classList.add('visible');setTimeout(()=>{selector.classList.add('visible');splash.classList.add('fade-out');setTimeout(()=>{splash.classList.remove('visible');splash.style.display='none';},600);},3000);}
     function toggleSection(id){const b=document.getElementById(id),btn=document.getElementById('btn_'+id);if(!b)return;const c=b.classList.toggle('collapsed');if(btn)btn.textContent=c?'Déplier':'Plier';}
     function setAllSections(open){ADMIN_SECTION_IDS.forEach(id=>{const b=document.getElementById(id),btn=document.getElementById('btn_'+id);if(!b)return;b.classList.toggle('collapsed',!open);if(btn)btn.textContent=open?'Plier':'Déplier';});}
@@ -495,7 +744,7 @@
     function runAutoPatternEngine(){const b=document.getElementById('autoPatternAlertBody');if(!b)return;const chron=getChronologicalDraws(state.draws);if(chron.length<2){b.textContent='Ajoutez au moins 2 tirages.';return;}const hot=new Map(),cur=chron[chron.length-1],curSet=new Set((cur.gagnants||[]).slice(0,5)),last5=new Set(chron.slice(-5).flatMap(d=>(d.gagnants||[]).slice(0,5)));for(const n of last5)for(let i=0;i<chron.length-1;i++)if((chron[i].gagnants||[]).includes(n))for(const nx of((i+2<chron.length)?chron[i+2]:chron[i+1]).gagnants.slice(0,5))if(nx>=1&&nx<=90)hot.set(nx,(hot.get(nx)||0)+1);const nxt=new Map();for(let i=0;i<chron.length-1;i++)if((chron[i].gagnants||[]).some(x=>curSet.has(x)))for(const nx of(chron[i+1].gagnants||[]).slice(0,5))if(nx>=1&&nx<=90)nxt.set(nx,(nxt.get(nx)||0)+1);const tH=Array.from(hot.entries()).sort((a,c)=>c[1]-a[1]||a[0]-c[0]).slice(0,5),tN=Array.from(nxt.entries()).sort((a,c)=>c[1]-a[1]||a[0]-c[0]).slice(0,5);state.anticipatedNumbers=tN.length?tN.map(([n])=>n):tH.map(([n])=>n);b.innerHTML=`<div class="kicker">NUMÉROS CHAUDS (5 DERNIERS GAGNANTS)</div>${renderRankedBalls(tH)}<div class="kicker" style="margin-top:12px;">TOP 5 SUIVANTS (${formatNumsDash(cur.gagnants)})</div>${renderRankedBalls(tN)}`;}
     function runNumberFollowerSearch(){const b=document.getElementById('numberFollowerResults'),raw=document.getElementById('searchNumInput')?.value||'';if(!b)return;if(!raw.trim()){b.innerHTML='';return;}const num=Number(raw);if(!Number.isInteger(num)||num<1||num>90){b.innerHTML='<div class="muted">Entre 1 et 90.</div>';return;}const chron=getChronologicalDraws(state.draws),c=new Map();let occ=0;for(let i=0;i<chron.length-1;i++)if((chron[i].gagnants||[]).includes(num)){occ++;for(const nx of((i+2<chron.length)?chron[i+2]:chron[i+1]).gagnants.slice(0,5))if(nx>=1&&nx<=90)c.set(nx,(c.get(nx)||0)+1);}const top=Array.from(c.entries()).sort((a,x)=>x[1]-a[1]||a[0]-x[0]).slice(0,5);b.innerHTML=`<div class="insight-box"><div class="kicker">QUAND ${String(num).padStart(2,'0')} SORT (${occ} FOIS) — TOP 5</div>${renderRankedBalls(top)}</div>`;}
     function applyAnticipationToProno(){const n=state.anticipatedNumbers||[];if(n.length<2)return showToast('Pas assez de numéros.',true);document.getElementById('pronoTwoSur').value=n.slice(0,2).join('-');document.getElementById('pronoPerm').value=n.slice(0,4).join('-');showToast('Chiffres appliqués.');}
-    async function loadAllData(){const meta=currentMeta(),reqGame=state.activeGame,cached=JSON.parse(localStorage.getItem(meta.cacheKey)||'{}');try{const res=await fetch(apiUrl('/api/data'),{headers:{'x-game':reqGame}});if(res.ok){const d=await res.json();if(state.activeGame!==reqGame)return;const sd=dedupePreserveOrder(d.draws||[]),cd=dedupePreserveOrder(cached.draws||[]);state.draws=sd.length?sd:cd;if(d.dailyProno)state.dailyProno={...state.dailyProno,...d.dailyProno};state.lastAgentReport=d.lastAgentReport||null;localStorage.setItem(meta.cacheKey,JSON.stringify({draws:state.draws,dailyProno:state.dailyProno}));}}catch(_){state.draws=dedupePreserveOrder(cached.draws||[]);if(cached.dailyProno)state.dailyProno={...state.dailyProno,...cached.dailyProno};}if(state.pin){try{const chk=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:state.pin})});state.isAdmin=chk.ok;if(!chk.ok){state.pin='';localStorage.removeItem('lotopro_admin_pin');}}catch(_){}}document.getElementById('headerSummary').textContent=`${state.draws.length} tirages enregistrés`;populateVisitorDateSelect();populateLookbackSelect();syncUpcomingFilterButtons();syncDispFilterButtons();fillPronoFormFromState();renderVisitorView();runAutoPatternEngine();runNumberFollowerSearch();renderAutoAgentReport();renderAdminDraws();syncAdminGateUI();if(state.isAdmin)refreshTwoSurPlans(false);}
+    async function loadAllData(){const meta=currentMeta(),reqGame=state.activeGame,cached=JSON.parse(localStorage.getItem(meta.cacheKey)||'{}');try{const res=await fetch(apiUrl('/api/data'),{headers:{'x-game':reqGame}});if(res.ok){const d=await res.json();if(state.activeGame!==reqGame)return;const sd=dedupePreserveOrder(d.draws||[]),cd=dedupePreserveOrder(cached.draws||[]);state.draws=sd.length?sd:cd;if(d.dailyProno)state.dailyProno={...state.dailyProno,...d.dailyProno};state.lastAgentReport=d.lastAgentReport||null;localStorage.setItem(meta.cacheKey,JSON.stringify({draws:state.draws,dailyProno:state.dailyProno}));}}catch(_){state.draws=dedupePreserveOrder(cached.draws||[]);if(cached.dailyProno)state.dailyProno={...state.dailyProno,...cached.dailyProno};}if(state.pin){try{const chk=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:state.pin})});state.isAdmin=chk.ok;if(!chk.ok){state.pin='';localStorage.removeItem('lotopro_admin_pin');}}catch(_){}}document.getElementById('headerSummary').textContent=`${state.draws.length} tirages enregistrés`;populateVisitorDateSelect();populateLookbackSelect();syncUpcomingFilterButtons();syncDispFilterButtons();fillPronoFormFromState();renderVisitorView();runAutoPatternEngine();runNumberFollowerSearch();renderAutoAgentReport();renderAdminDraws();syncAdminGateUI();if(state.isAdmin)refreshTwoSurPlans(false);checkVisitorWinningCelebration();}
     function populateVisitorDateSelect(){const sel=document.getElementById('visitorDateSelect');if(!sel)return;const pv=sel.value||'recent2',dates=[...new Set(state.draws.map(d=>d.date))].sort((a,b)=>String(b).localeCompare(String(a)));sel.innerHTML=`<option value="recent2">${isGhana()?'7 derniers jours récents':'2 derniers jours récents'}</option><option value="all">Tous les jours disponibles</option>${dates.map(dt=>`<option value="${dt}">${formatFrenchDayHeading(dt)}</option>`).join('')}`;sel.value=Array.from(sel.options).some(o=>o.value===pv)?pv:'recent2';}
     function onVisitorDateChange(){const v=document.getElementById('visitorDateSelect').value;if(v==='all')state.visitorDaysLimit=Infinity;else if(v==='recent2')state.visitorDaysLimit=isGhana()?7:2;renderVisitorHistory();}
     function expandOlderDays(){state.visitorDaysLimit+=isGhana()?7:3;renderVisitorHistory();}
@@ -507,11 +756,64 @@
     function syncDraftInputsToState(){const gh=isGhana(),bi=document.getElementById('batchCommonDateInput');if(bi&&/^\d{4}-\d{2}-\d{2}$/.test(bi.value.trim()))state.batchDate=bi.value.trim();const map=new Map();for(const it of state.pendingDraftDraws)map.set(it.tempId,{...it,date:gh?it.date:state.batchDate});for(const el of document.querySelectorAll('[data-draft-id]')){const r=map.get(el.getAttribute('data-draft-id'));if(!r)continue;const f=el.getAttribute('data-field');if(f==='date'&&/^\d{4}-\d{2}-\d{2}$/.test(el.value.trim()))r.date=el.value.trim();else if(f==='label')r.label=el.value.trim()||`Tirage #${r.orderIndex}`;else if(f==='gagnants')r.gagnants=parseNums(el.value).slice(0,5);else if(f==='machine')r.machine=parseMachineFive(el.value);}state.pendingDraftDraws=Array.from(map.values());}
     function applyCommonDateToBatch(){const bi=document.getElementById('batchCommonDateInput');if(!bi||!/^\d{4}-\d{2}-\d{2}$/.test(bi.value.trim()))return showToast('Date invalide.',true);state.batchDate=bi.value.trim();syncDraftInputsToState();state.pendingDraftDraws=state.pendingDraftDraws.map(i=>({...i,date:state.batchDate}));renderEditableDraftPreview();showToast('Date appliquée.');}
     function removeDraftRow(id){syncDraftInputsToState();state.pendingDraftDraws=state.pendingDraftDraws.filter(i=>i.tempId!==id);renderEditableDraftPreview();}
-    function renderEditableDraftPreview(){const prev=getDraftPreviewContainer(),items=state.pendingDraftDraws||[];if(!items.length){prev.innerHTML='';return;}const gh=isGhana(),topBar=gh?`<div class="kicker">APERÇU GHANA (${items.length} JOURS — PLUS RÉCENT AU PLUS ANCIEN)</div><div class="muted" style="margin-bottom:6px;">Si une date existe déjà, le nouveau tirage écrasera l'ancien.</div>`:`<div class="kicker">APERÇU MODIFIABLE (${items.length} TIRAGES)</div><div class="batch-date-bar"><div><label for="batchCommonDateInput" style="margin-top:0;">Date unique</label><input id="batchCommonDateInput" type="date" value="${escapeHtml(state.batchDate)}" /></div><button type="button" class="btn blue" style="margin-top:0;" onclick="applyCommonDateToBatch()">Appliquer à tous</button></div>`;prev.innerHTML=`<div class="insight-box">${topBar}${items.map(d=>`<div class="draft-row"><div class="draft-row-top"><span class="muted" style="font-weight:700;">#${d.orderIndex} • ${escapeHtml(gh?formatFrenchDayHeading(d.date):`Image ${d.sourceImageIndex||1}`)}</span><button type="button" class="btn danger" onclick="removeDraftRow('${d.tempId}')">Supprimer</button></div><div class="${gh?'grid-4':'grid-3'}">${gh?`<div><label>Date</label><input type="date" data-draft-id="${d.tempId}" data-field="date" value="${escapeHtml(d.date||'')}" /></div>`:''}<div><label>Jeu</label><input type="text" data-draft-id="${d.tempId}" data-field="label" value="${escapeHtml(d.label||'')}" /></div><div><label>5 Gagnants</label><input type="text" data-draft-id="${d.tempId}" data-field="gagnants" value="${formatNumsDash(d.gagnants)}" /></div><div><label>5 Machines</label><input type="text" data-draft-id="${d.tempId}" data-field="machine" value="${formatNumsDash(d.machine)}" /></div></div></div>`).join('')}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;"><button class="btn" onclick="confirmSaveDraftDraws()">Confirmer et enregistrer</button><button class="btn ghost" onclick="cancelDraftDraws()">Annuler</button></div></div>`;}
-    function cancelDraftDraws(){state.pendingDraftDraws=[];getDraftPreviewContainer().innerHTML='';}
-    async function confirmSaveDraftDraws(){if(!state.isAdmin)return showToast('Débloquez le PIN Admin.',true);syncDraftInputsToState();const gh=isGhana(),ord=[...state.pendingDraftDraws].filter(r=>r.gagnants&&r.gagnants.length===5&&/^\d{4}-\d{2}-\d{2}$/.test(String(r.date||'')));if(!ord.length)return showToast('Chaque tirage doit avoir une date et 5 Gagnants.',true);if(gh)ord.sort((a,b)=>String(a.date).localeCompare(String(b.date)));else ord.sort((a,b)=>b.orderIndex-a.orderIndex);const sc=new Map();for(const d of state.draws)sc.set(String(d.date||''),Math.max(sc.get(String(d.date||''))||0,Number(d.slot)||0));const prep=ord.map((r,i)=>{const dt=gh?r.date:state.batchDate,sl=gh?1:((sc.get(dt)||0)+1);sc.set(dt,sl);return normalizeDrawRecord({id:`draw_${Date.now()}_${i+1}`,date:dt,slot:sl,label:r.label,gagnants:r.gagnants,machine:normalizeMachineArray(r.machine)});});let st=0,rd={};try{const res=await fetch(apiUrl('/api/draws'),{method:'POST',headers:adminHeaders(),body:JSON.stringify({game:state.activeGame,draws:prep})});st=res.status;rd=await res.json().catch(()=>({}));}catch(_){rd={offline:true};}state.draws=Array.isArray(rd.draws)?dedupePreserveOrder(rd.draws):dedupePreserveOrder([...state.draws,...prep]);localStorage.setItem(currentMeta().cacheKey,JSON.stringify({draws:state.draws,dailyProno:state.dailyProno}));state.pendingDraftDraws=[];document.getElementById('headerSummary').textContent=`${state.draws.length} tirages enregistrés`;const disp=[...prep].sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.slot-a.slot),added=rd.addedCount??prep.length,replaced=rd.replacedCount??0;getDraftPreviewContainer().innerHTML=`<div class="insight-box"><div class="kicker">ENREGISTRÉ (${added} ajouté(s), ${replaced} remplacé(s) — ${state.activeGame.toUpperCase()} • HTTP ${st})</div>${disp.map(d=>`<div style="margin-top:6px;padding-bottom:6px;border-bottom:1px solid var(--border);"><strong>${escapeHtml(d.date)} — ${escapeHtml(d.label)}</strong><div style="font-size:13px;color:var(--green-light);font-weight:700;">Gagnants : ${formatNumsDash(d.gagnants)}</div><div style="font-size:13px;color:var(--primary);font-weight:700;">Machines : ${formatNumsDash(d.machine)}</div></div>`).join('')}</div>`;const msg=`${added} ajouté(s), ${replaced} remplacé(s).`;document.getElementById(state.activeDraftTarget==='image'?'updateImgStatus':'pasteStatus').textContent=msg;populateVisitorDateSelect();renderVisitorHistory();runAutoPatternEngine();runNumberFollowerSearch();renderAdminDraws();await refreshTwoSurPlans(false);showToast(msg);}
+    function renderEditableDraftPreview(){const prev=getDraftPreviewContainer(),items=state.pendingDraftDraws||[];if(!items.length){prev.innerHTML='';return;}const gh=isGhana(),topBar=gh?`<div class="kicker">APERÇU GHANA (${items.length} JOURS — PLUS RÉCENT AU PLUS ANCIEN)</div><div class="muted" style="margin-bottom:6px;">Si une date existe déjà, le nouveau tirage écrasera l'ancien.</div>`:`<div class="kicker">APERÇU MODIFIABLE (${items.length} TIRAGES)</div><div class="batch-date-bar"><div><label for="batchCommonDateInput" style="margin-top:0;">Date unique</label><input id="batchCommonDateInput" type="date" value="${escapeHtml(state.batchDate)}" /></div><button type="button" class="btn blue" style="margin-top:0;" onclick="applyCommonDateToBatch()">Appliquer à tous</button></div>`;prev.innerHTML=`<div class="insight-box">${topBar}${items.map(d=>`<div class="draft-row"><div class="draft-row-top"><span class="muted" style="font-weight:700;">#${d.orderIndex} • ${escapeHtml(gh?formatFrenchDayHeading(d.date):`Image ${d.sourceImageIndex||1}`)}</span><button type="button" class="btn danger" onclick="removeDraftRow('${d.tempId}')">Supprimer</button></div><div class="${gh?'grid-4':'grid-3'}">${gh?`<div><label>Date</label><input type="date" data-draft-id="${d.tempId}" data-field="date" value="${escapeHtml(d.date||'')}" /></div>`:''}<div><label>Jeu</label><input type="text" data-draft-id="${d.tempId}" data-field="label" value="${escapeHtml(d.label||'')}" /></div><div><label>5 Gagnants</label><input type="text" data-draft-id="${d.tempId}" data-field="gagnants" value="${formatNumsDash(d.gagnants)}" /></div><div><label>5 Machines</label><input type="text" data-draft-id="${d.tempId}" data-field="machine" value="${formatNumsDash(d.machine)}" /></div></div></div>`).join('')}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;"><button id="btnConfirmSaveDraft" class="btn" onclick="confirmSaveDraftDraws()">Confirmer et enregistrer</button><button id="btnCancelDraft" class="btn ghost" onclick="cancelDraftDraws()">Annuler</button></div></div>`;}
+    function cancelDraftDraws(){if(state.isSavingDraw)return;state.pendingDraftDraws=[];getDraftPreviewContainer().innerHTML='';}
+    async function confirmSaveDraftDraws(){
+      if(state.isSavingDraw)return;
+      if(!state.isAdmin)return showToast('Débloquez le PIN Admin.',true);
+      syncDraftInputsToState();
+      const gh=isGhana(),ord=[...state.pendingDraftDraws].filter(r=>r.gagnants&&r.gagnants.length===5&&/^\d{4}-\d{2}-\d{2}$/.test(String(r.date||'')));
+      if(!ord.length)return showToast('Chaque tirage doit avoir une date et 5 Gagnants.',true);
+      if(gh)ord.sort((a,b)=>String(a.date).localeCompare(String(b.date)));else ord.sort((a,b)=>b.orderIndex-a.orderIndex);
+      const sc=new Map();for(const d of state.draws)sc.set(String(d.date||''),Math.max(sc.get(String(d.date||''))||0,Number(d.slot)||0));
+      const prep=ord.map((r,i)=>{const dt=gh?r.date:state.batchDate,sl=gh?1:((sc.get(dt)||0)+1);sc.set(dt,sl);return normalizeDrawRecord({id:`draw_${Date.now()}_${i+1}`,date:dt,slot:sl,label:r.label,gagnants:r.gagnants,machine:normalizeMachineArray(r.machine)});});
+      const prevTwoSur=state.twoSurData,prevProno=state.dailyProno;
+      const winHits=detectWinningPredictions(prep,prevTwoSur,prevProno);
+      setSavingButtonsState(true);
+      let st=0,rd={};
+      try{
+        try{const res=await fetch(apiUrl('/api/draws'),{method:'POST',headers:adminHeaders(),body:JSON.stringify({game:state.activeGame,draws:prep})});st=res.status;rd=await res.json().catch(()=>({}));}catch(_){rd={offline:true};}
+        state.draws=Array.isArray(rd.draws)?dedupePreserveOrder(rd.draws):dedupePreserveOrder([...state.draws,...prep]);
+        localStorage.setItem(currentMeta().cacheKey,JSON.stringify({draws:state.draws,dailyProno:state.dailyProno}));
+        state.pendingDraftDraws=[];
+        document.getElementById('headerSummary').textContent=`${state.draws.length} tirages enregistrés`;
+        const disp=[...prep].sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.slot-a.slot),added=rd.addedCount??prep.length,replaced=rd.replacedCount??0;
+        getDraftPreviewContainer().innerHTML=`<div class="insight-box"><div class="kicker">ENREGISTRÉ (${added} ajouté(s), ${replaced} remplacé(s) — ${state.activeGame.toUpperCase()} • HTTP ${st})</div>${disp.map(d=>`<div style="margin-top:6px;padding-bottom:6px;border-bottom:1px solid var(--border);"><strong>${escapeHtml(d.date)} — ${escapeHtml(d.label)}</strong><div style="font-size:13px;color:var(--green-light);font-weight:700;">Gagnants : ${formatNumsDash(d.gagnants)}</div><div style="font-size:13px;color:var(--primary);font-weight:700;">Machines : ${formatNumsDash(d.machine)}</div></div>`).join('')}</div>`;
+        const msg=`${added} ajouté(s), ${replaced} remplacé(s).`;
+        document.getElementById(state.activeDraftTarget==='image'?'updateImgStatus':'pasteStatus').textContent=msg;
+        populateVisitorDateSelect();renderVisitorHistory();runAutoPatternEngine();runNumberFollowerSearch();renderAdminDraws();
+        await refreshTwoSurPlans(false);
+        showToast(msg);
+        if(winHits.length)triggerWinCelebration(winHits);
+      }finally{
+        setSavingButtonsState(false);
+      }
+    }
     async function validateAndUpdateFromImage(){if(!state.isAdmin)return showToast('Débloquez le PIN Admin.',true);const files=Array.from(document.getElementById('updateImgFiles').files||[]),cd=document.getElementById('updateImgDate').value||new Date().toISOString().slice(0,10);if(!files.length)return showToast('Choisissez une image.',true);const gh=isGhana();state.activeDraftTarget='image';state.batchDate=cd;document.getElementById('pastePreview').innerHTML='';document.getElementById('updateImgPreview').innerHTML='';const st=document.getElementById('updateImgStatus'),bundles=[];for(let i=0;i<files.length;i++){st.textContent=`Lecture ${i+1}/${files.length}...`;const out=await Tesseract.recognize(files[i],'fra');bundles.push({i:i+1,draws:parseOcrLinesBottomUp(out.data||{},cd)});}const map=new Map();let idx=1;for(const b of bundles)for(const it of b.draws){const c={date:gh?(it.date||cd):cd,sourceImageIndex:b.i,label:it.label||`Tirage #${idx}`,gagnants:it.gagnants.slice(0,5),machine:normalizeMachineArray(it.machine)};map.set(drawLogicalKey(c),{tempId:`draft_${Date.now()}_${idx}`,orderIndex:idx++,...c});}const list=Array.from(map.values());if(!list.length){st.textContent='Aucun tirage détecté.';return;}if(gh){list.sort((a,b)=>String(b.date).localeCompare(String(a.date)));list.forEach((r,i)=>{r.orderIndex=i+1;});}state.pendingDraftDraws=list;st.textContent=`${list.length} tirage(s) préparé(s).`;renderEditableDraftPreview();}
-    async function addAdminDraw(){if(!state.isAdmin)return showToast('Débloquez le PIN Admin.',true);const date=document.getElementById('drawDate').value,label=document.getElementById('drawLabel').value.trim(),gag=parseNums(document.getElementById('drawGagnants').value).slice(0,5),mac=parseMachineFive(document.getElementById('drawMachine').value);if(!date||!label||gag.length!==5)return showToast('Indiquez date, jeu et 5 Gagnants.',true);const maxS=state.draws.filter(d=>d.date===date).reduce((m,d)=>Math.max(m,Number(d.slot||0)),0),nd=normalizeDrawRecord({id:'draw_'+Date.now(),date,slot:isGhana()?1:(maxS+1),label,gagnants:gag,machine:mac});let rd={};try{const res=await fetch(apiUrl('/api/draws'),{method:'POST',headers:adminHeaders(),body:JSON.stringify({game:state.activeGame,draws:[nd]})});rd=await res.json().catch(()=>({}));}catch(_){}state.draws=Array.isArray(rd.draws)?dedupePreserveOrder(rd.draws):dedupePreserveOrder([...state.draws,nd]);localStorage.setItem(currentMeta().cacheKey,JSON.stringify({draws:state.draws,dailyProno:state.dailyProno}));document.getElementById('drawGagnants').value='';document.getElementById('drawMachine').value='';document.getElementById('headerSummary').textContent=`${state.draws.length} tirages enregistrés`;populateVisitorDateSelect();renderVisitorHistory();runAutoPatternEngine();runNumberFollowerSearch();renderAdminDraws();await refreshTwoSurPlans(false);showToast(rd.replacedCount?'Tirage existant remplacé !':'Résultat enregistré !');}
+    async function addAdminDraw(){
+      if(state.isSavingDraw)return;
+      if(!state.isAdmin)return showToast('Débloquez le PIN Admin.',true);
+      const date=document.getElementById('drawDate').value,label=document.getElementById('drawLabel').value.trim(),gag=parseNums(document.getElementById('drawGagnants').value).slice(0,5),mac=parseMachineFive(document.getElementById('drawMachine').value);
+      if(!date||!label||gag.length!==5)return showToast('Indiquez date, jeu et 5 Gagnants.',true);
+      const maxS=state.draws.filter(d=>d.date===date).reduce((m,d)=>Math.max(m,Number(d.slot||0)),0),nd=normalizeDrawRecord({id:'draw_'+Date.now(),date,slot:isGhana()?1:(maxS+1),label,gagnants:gag,machine:mac});
+      const prevTwoSur=state.twoSurData,prevProno=state.dailyProno;
+      const winHits=detectWinningPredictions([nd],prevTwoSur,prevProno);
+      setSavingButtonsState(true);
+      let rd={};
+      try{
+        try{const res=await fetch(apiUrl('/api/draws'),{method:'POST',headers:adminHeaders(),body:JSON.stringify({game:state.activeGame,draws:[nd]})});rd=await res.json().catch(()=>({}));}catch(_){}
+        state.draws=Array.isArray(rd.draws)?dedupePreserveOrder(rd.draws):dedupePreserveOrder([...state.draws,nd]);
+        localStorage.setItem(currentMeta().cacheKey,JSON.stringify({draws:state.draws,dailyProno:state.dailyProno}));
+        document.getElementById('drawGagnants').value='';document.getElementById('drawMachine').value='';
+        document.getElementById('headerSummary').textContent=`${state.draws.length} tirages enregistrés`;
+        populateVisitorDateSelect();renderVisitorHistory();runAutoPatternEngine();runNumberFollowerSearch();renderAdminDraws();
+        await refreshTwoSurPlans(false);
+        showToast(rd.replacedCount?'Tirage existant remplacé !':'Résultat enregistré !');
+        if(winHits.length)triggerWinCelebration(winHits);
+      }finally{
+        setSavingButtonsState(false);
+      }
+    }
     async function deleteAdminDraw(id){if(!state.isAdmin)return showToast('Débloquez le PIN Admin.',true);try{await fetch(apiUrl('/api/draws/'+encodeURIComponent(id)),{method:'DELETE',headers:adminHeaders()});}catch(_){}state.draws=dedupePreserveOrder(state.draws.filter(d=>String(d.id)!==String(id)));localStorage.setItem(currentMeta().cacheKey,JSON.stringify({draws:state.draws,dailyProno:state.dailyProno}));document.getElementById('headerSummary').textContent=`${state.draws.length} tirages enregistrés`;populateVisitorDateSelect();renderVisitorHistory();runAutoPatternEngine();runNumberFollowerSearch();renderAdminDraws();await refreshTwoSurPlans(false);showToast('Tirage supprimé.');}
     function renderAdminDraws(){const el=document.getElementById('adminDrawsList'),clean=getLatestFirstDraws(state.draws);if(!clean.length){el.innerHTML='<div class="muted">Aucun tirage enregistré.</div>';return;}el.innerHTML=clean.map(d=>`<div class="history-item"><div class="history-head"><div><strong>${escapeHtml(d.date)} — ${escapeHtml(d.label||'')}</strong><div style="margin-top:4px;font-size:13px;color:var(--green-light);font-weight:700;">Gagnants : ${formatNumsDash(d.gagnants)}</div><div style="margin-top:2px;font-size:13px;color:var(--primary);font-weight:700;">Machines : ${formatNumsDash(d.machine)}</div></div><button class="btn danger" onclick="deleteAdminDraw('${d.id}')">Supprimer</button></div></div>`).join('');}
     const todayStr=new Date().toISOString().slice(0,10);['pronoDate','drawDate','updateImgDate','pasteDefaultDate'].forEach(id=>{document.getElementById(id).value=todayStr;});populateLookbackSelect();syncUpcomingFilterButtons();syncDispFilterButtons();runStartupSequence();
