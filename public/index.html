@@ -187,7 +187,14 @@
     .rank-src-pct.r1{color:var(--green-light);}
     .rank-src-pct.r2{color:var(--primary);}
     .rank-src-pct.r3{color:#a1a1aa;}
-    .rank-src-sub{font-size:12px;color:var(--muted);margin-top:3px;}
+    .rank-src-sub{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:5px;}
+    .rank-hits-btn{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;background:var(--green-soft);border:1px solid var(--green-light);color:var(--green-light);font-size:12px;font-weight:800;cursor:pointer;}
+    .rank-hits-btn:active{transform:scale(0.97);}
+    .rank-hits-drawer{margin-top:9px;padding-top:8px;border-top:1px dashed rgba(52,211,153,0.3);display:flex;flex-direction:column;gap:7px;}
+    .rank-hit-row{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;background:rgba(9,9,11,0.55);border:1px solid var(--border);border-radius:10px;padding:8px 10px;}
+    .rank-hit-info{flex:1;min-width:0;}
+    .rank-hit-date{font-size:12px;font-weight:800;color:#ffffff;}
+    .rank-hit-nums{font-size:11.5px;color:var(--green-light);font-weight:700;margin-top:1px;}
     .rank-bar-wrap{width:100%;height:6px;border-radius:999px;background:rgba(255,255,255,0.09);overflow:hidden;margin:9px 0 6px;}
     .rank-bar-fill{height:100%;border-radius:999px;transition:width 0.35s ease;}
     .rank-bar-fill.r1{background:linear-gradient(90deg,#009e60,#34d399);}
@@ -604,6 +611,11 @@
         .replace(/\s*avant$/i,'')
         .trim();
     }
+    function formatPctFr(val){
+      const n=Number(val||0);
+      if(!Number.isFinite(n)||n<=0)return'0 %';
+      return (n%1===0?String(n):n.toFixed(1).replace('.',','))+' %';
+    }
     function setRankingLookback(val){
       state.activeRankingLookback=String(val||'global');
       renderStrategyRanking(state.strategyRanking);
@@ -647,9 +659,18 @@
       list.innerHTML=sources.map((s,i)=>{
         const rCls=i===0?'r1':(i===1?'r2':'r3');
         const pct=Number(s.successRatePercent||0);
+        const pctTxt=formatPctFr(pct);
         const unitLabel=s.key==='avenir'?'déclenchés':'proposés';
+        const hitDetails=Array.isArray(s.hitDetails)?s.hitDetails:[];
+        const drawerId=`rankHits_${s.key}`;
+        const hitsBtn=s.hits>0
+          ?`<button type="button" class="rank-hits-btn" onclick="toggleBlock('${drawerId}')">${s.hits} réussi${s.hits>1?'s':''} ›</button>`
+          :`<span>0 réussi</span>`;
+        const drawerHtml=hitDetails.length
+          ?`<div id="${drawerId}" class="rank-hits-drawer" style="display:none;">${hitDetails.map(h=>`<div class="rank-hit-row"><span class="rank-origin-pair">${escapeHtml(h.pair)}</span><div class="rank-hit-info"><div class="rank-hit-date">${escapeHtml(h.date)} • ${escapeHtml(h.label||'Tirage')}</div><div class="rank-hit-nums">Gagnants : ${formatNumsDash(h.gagnants)}</div></div></div>`).join('')}</div>`
+          :'';
         const bestNote=(isGlobal&&s.bestLookbackLabel)
-          ?`<div class="rank-src-best">Meilleur sur ${escapeHtml(shortSettingLabel(s.bestLookbackLabel))} (${s.bestLookbackRate} %)</div>`
+          ?`<div class="rank-src-best">Meilleur sur ${escapeHtml(shortSettingLabel(s.bestLookbackLabel))} (${formatPctFr(s.bestLookbackRate)})</div>`
           :(s.key==='cross'?'<div class="rank-src-best">Indépendant du recul (J+1 après schéma ±1 / ±10)</div>':'');
         return `<div class="rank-src-card${i===0&&s.total>0?' is-top':''}">
           <div class="rank-src-top">
@@ -657,11 +678,12 @@
               <span class="rank-src-badge ${rCls}">#${s.rank||(i+1)}</span>
               <span class="rank-src-title">${escapeHtml(s.label)}</span>
             </div>
-            <span class="rank-src-pct ${rCls}">${pct} %</span>
+            <span class="rank-src-pct ${rCls}">${pctTxt}</span>
           </div>
-          <div class="rank-src-sub">${s.hits} réussis / ${s.total} ${unitLabel}</div>
+          <div class="rank-src-sub">${hitsBtn}<span>/ ${s.total} ${unitLabel}</span></div>
           <div class="rank-bar-wrap"><div class="rank-bar-fill ${rCls}" style="width:${s.total>0?Math.max(4,Math.min(100,pct)):0}%;"></div></div>
           ${bestNote}
+          ${drawerHtml}
         </div>`;
       }).join('');
 
