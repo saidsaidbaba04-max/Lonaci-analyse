@@ -18,7 +18,7 @@ const SELF_PING_INTERVAL_MS = 5 * 60 * 1000;
 
 const DATA_DIR = path.join(__dirname, 'data');
 const TWO_SUR_SCHEMA_VERSION = 12;
-const STRATEGY_RANKING_VERSION = 2;
+const STRATEGY_RANKING_VERSION = 3;
 const MIN_TRIGGER_PAWNS_PLAYED = 2;
 const SCAN_LAGS = [1, 2, 3, 4, 5, 7, 10];
 const SEQ_STEPS = [1, -1, 10, -10];
@@ -681,7 +681,6 @@ function buildAvenirPredsForLookback(chron, lookback, pairIndices) {
           if (triggers.every(t => triggerSets[c].has(`${t.lag}__${t.num}__${t.source}`))) priorOccs.push(validIdxs[c]);
         }
         if (priorOccs.length < 2) continue;
-        // Strictement avant le tirage : le plan n'existe qu'à partir de sa 2e occurrence déjà sortie
         const activeAfterIdx = priorOccs[1];
         const maxLag = Math.max(...triggers.map(t => t.lag));
         const startIdx = Math.max(maxLag, activeAfterIdx + 1);
@@ -706,7 +705,6 @@ function buildDisplacementPredsForLookback(chron, lookback) {
 
   for (let idx = 2; idx < n; idx++) {
     const maxLag = Math.min(lookback, idx);
-    // 1. Prédire AVANT de voir chron[idx]
     const occByNum = new Map();
     for (let lag = maxLag; lag >= 1; lag--) {
       const g = gArr[idx - lag];
@@ -751,7 +749,6 @@ function buildDisplacementPredsForLookback(chron, lookback) {
       }
     }
 
-    // 2. Ensuite seulement, mettre à jour l'historique avec les vrais gagnants de idx
     const winNums = gArr[idx];
     for (const num of winNums) {
       const occs = occByNum.get(num);
@@ -776,7 +773,6 @@ function buildCrossPredsForHistory(chron) {
   let prevWasTrigger = false;
 
   for (let idx = 2; idx < n; idx++) {
-    // 1. Si idx-1 a déclenché un schéma, prédire avec les paires déjà sorties >= 2 fois avant idx
     if (prevWasTrigger) {
       const candidates = Array.from(nextPairCounts.entries())
         .filter(([, c]) => c >= 2)
@@ -784,7 +780,6 @@ function buildCrossPredsForHistory(chron) {
         .slice(0, 15);
       for (const [pairKey] of candidates) addPred(preds, idx, pairKey);
 
-      // 2. Puis enregistrer les paires réellement sorties à idx après ce schéma
       const g = [...new Set(cleanFiveNums(chron[idx].gagnants))].sort((a, b) => a - b);
       for (let i = 0; i < g.length; i++) {
         for (let j = i + 1; j < g.length; j++) {
@@ -800,16 +795,31 @@ function buildCrossPredsForHistory(chron) {
 
 function scorePredMap(chron, predMap) {
   let hits = 0, missed = 0;
+  const hitDetails = [];
   for (const [idx, pairSet] of predMap.entries()) {
-    const winSet = new Set(cleanFiveNums(chron[idx].gagnants));
+    const d = chron[idx];
+    const gag = cleanFiveNums(d.gagnants);
+    const winSet = new Set(gag);
     for (const pairKey of pairSet) {
       const [a, b] = pairKey.split('-').map(Number);
-      if (winSet.has(a) && winSet.has(b)) hits++;
-      else missed++;
+      if (winSet.has(a) && winSet.has(b)) {
+        hits++;
+        hitDetails.push({ idx, pair: pairKey, date: d.date, slot: d.slot || 0, label: d.label || 'Tirage', gagnants: gag });
+      } else {
+        missed++;
+      }
     }
   }
+  hitDetails.sort((a, b) => b.idx - a.idx);
   const total = hits + missed;
-  return { hits, missed, total, successRatePercent: total > 0 ? Math.round((hits / total) * 100) : 0 };
+  const successRatePercent = total > 0 ? Math.round((hits / total) * 1000) / 10 : 0;
+  return {
+    hits,
+    missed,
+    total,
+    successRatePercent,
+    hitDetails: hitDetails.slice(0, 30).map(({ idx, ...rest }) => rest)
+  };
 }
 
 function computeLastDrawOrigins(lastIdx, lastGagnants, predMapsBySource) {
@@ -846,6 +856,7 @@ function rankSourcesObj(statsByKey, bestBySource = null) {
       missed: s.missed,
       total: s.total,
       successRatePercent: s.successRatePercent,
+      hitDetails: Array.isArray(s.hitDetails) ? s.hitDetails : [],
       bestLookback: best ? best.lookback : null,
       bestLookbackLabel: best ? best.label : null,
       bestLookbackRate: best ? best.rate : 0
@@ -866,7 +877,7 @@ function buildAllStrategiesRanking(chron, game = 'lonaci') {
   if (n < 4) {
     const emptySources = ['disp', 'avenir', 'cross'].map((k, i) => ({
       key: k, label: SOURCE_META[k].label, shortLabel: SOURCE_META[k].shortLabel,
-      rank: i + 1, hits: 0, missed: 0, total: 0, successRatePercent: 0,
+      rank: i + 1, hits: 0, missed: 0, total: 0, successRatePercent: 0, hitDetails: [],
       bestLookback: null, bestLookbackLabel: null, bestLookbackRate: 0
     }));
     return {
@@ -931,11 +942,10 @@ function buildAllStrategiesRanking(chron, game = 'lonaci') {
     byLookback[String(p.v)] = { lookback: p.v, label: p.label, sources, lastDrawOrigins: origins };
   }
 
-  // Nettoyer les bestLookback vides
   for (const k of ['avenir', 'disp']) {
     if (bestBySource[k].rate < 0) bestBySource[k] = null;
   }
-  bestBySource.cross = null; // Potos & Croisés est indépendant du recul
+  bestBySource.cross = null;
 
   const globalStats = {
     avenir: scorePredMap(chron, globalPreds.avenir),
