@@ -22,6 +22,26 @@ const MIN_TRIGGER_PAWNS_PLAYED = 2;
 const SCAN_LAGS = [1, 2, 3, 4, 5, 7, 10];
 const SEQ_STEPS = [1, -1, 10, -10];
 
+const STRATEGY_LOOKBACKS = {
+  lonaci: [
+    { v: 10, label: '10 tirages (~1 jour)' },
+    { v: 20, label: '20 tirages (~2 jours)' },
+    { v: 30, label: '30 tirages (~3 jours — défaut)' },
+    { v: 50, label: '50 tirages (~5 jours)' },
+    { v: 70, label: '70 tirages (~7 jours)' },
+    { v: 100, label: '100 tirages (~10 jours)' }
+  ],
+  ghana: [
+    { v: 3, label: '3 jours avant' },
+    { v: 5, label: '5 jours avant' },
+    { v: 7, label: '7 jours avant' },
+    { v: 10, label: '10 jours avant (défaut)' },
+    { v: 14, label: '14 jours avant' },
+    { v: 20, label: '20 jours avant' },
+    { v: 30, label: '30 jours avant' }
+  ]
+};
+
 app.use(express.json({ limit: '15mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -391,13 +411,7 @@ function buildDisplacementPlans(chron, lookback, minHits = 2) {
 
 function buildSchemaCrossTwoSurStats(chron) {
   const n = chron.length;
-  const empty = {
-    totalSchemaHits: 0,
-    lastTrigger: null,
-    topPotos: [],
-    nextDrawPairs: [],
-    tenDaysPairs: []
-  };
+  const empty = { totalSchemaHits: 0, lastTrigger: null, topPotos: [], nextDrawPairs: [], tenDaysPairs: [] };
   if (n < 4) return empty;
 
   const extractG = d => cleanFiveNums(d.gagnants).map((num, idx) => ({ num, pos: idx + 1 }));
@@ -436,12 +450,7 @@ function buildSchemaCrossTwoSurStats(chron) {
         potoCounts.set(pl, (potoCounts.get(pl) || 0) + 1);
         totalPotoEvents++;
       }
-      schemaHits.push({
-        idx,
-        date: chron[idx].date,
-        label: chron[idx].label || 'Tirage',
-        events: matchedEvents.slice(0, 3)
-      });
+      schemaHits.push({ idx, date: chron[idx].date, label: chron[idx].label || 'Tirage', events: matchedEvents.slice(0, 3) });
     }
   }
 
@@ -463,25 +472,15 @@ function buildSchemaCrossTwoSurStats(chron) {
         const p2 = posByNum.get(g[j]) || '';
         if (p1) entry.potoCounts.set(p1, (entry.potoCounts.get(p1) || 0) + 1);
         if (p2) entry.potoCounts.set(p2, (entry.potoCounts.get(p2) || 0) + 1);
-        entry.dates.push({
-          pair,
-          date: targetDraw.date,
-          slot: targetDraw.slot || 0,
-          label: targetDraw.label || 'Tirage',
-          gagnants: g,
-          machine: m,
-          seqText: extraMeta || `Après schéma du ${triggerHit.date} • ${triggerHit.label}`
-        });
+        entry.dates.push({ pair, date: targetDraw.date, slot: targetDraw.slot || 0, label: targetDraw.label || 'Tirage', gagnants: g, machine: m, seqText: extraMeta || `Après schéma du ${triggerHit.date} • ${triggerHit.label}` });
       }
     }
   };
 
   for (const sh of schemaHits) {
-    // 1) Next draw immediately after schema hit (J+1)
     if (sh.idx + 1 < n) {
       recordPairsFromDraw(nextPairMap, chron[sh.idx + 1], sh, `Suite au schéma du ${sh.date} (${sh.label})`);
     }
-    // 2) Within the next 10 calendar days after schema hit
     const seenPairForThisTrigger = new Set();
     for (let k = sh.idx + 1; k < n; k++) {
       const dd = diffDaysISO(sh.date, chron[k].date);
@@ -502,15 +501,7 @@ function buildSchemaCrossTwoSurStats(chron) {
           const p2 = posByNum.get(g[j]) || '';
           if (p1) entry.potoCounts.set(p1, (entry.potoCounts.get(p1) || 0) + 1);
           if (p2) entry.potoCounts.set(p2, (entry.potoCounts.get(p2) || 0) + 1);
-          entry.dates.push({
-            pair,
-            date: chron[k].date,
-            slot: chron[k].slot || 0,
-            label: chron[k].label || 'Tirage',
-            gagnants: g,
-            machine: m,
-            seqText: `Croisé ${dd === 0 ? 'le même jour' : `+${dd}j`} après schéma du ${sh.date}`
-          });
+          entry.dates.push({ pair, date: chron[k].date, slot: chron[k].slot || 0, label: chron[k].label || 'Tirage', gagnants: g, machine: m, seqText: `Croisé ${dd === 0 ? 'le même jour' : `+${dd}j`} après schéma du ${sh.date}` });
         }
       }
     }
@@ -538,13 +529,7 @@ function buildSchemaCrossTwoSurStats(chron) {
     seqText: lastHit.events.map(e => `${pad2(e.a)} → ${pad2(e.b)} → ${pad2(e.c)} (${e.mode} • ${e.poto})`).join(' | ')
   } : null;
 
-  return {
-    totalSchemaHits: schemaHits.length,
-    lastTrigger,
-    topPotos,
-    nextDrawPairs: finalizePairs(nextPairMap, 15),
-    tenDaysPairs: finalizePairs(tenDaysPairMap, 20)
-  };
+  return { totalSchemaHits: schemaHits.length, lastTrigger, topPotos, nextDrawPairs: finalizePairs(nextPairMap, 15), tenDaysPairs: finalizePairs(tenDaysPairMap, 20) };
 }
 
 function getTriggerSetForIndex(chron, idx, lookback) {
@@ -555,6 +540,125 @@ function getTriggerSetForIndex(chron, idx, lookback) {
     for (const num of new Set(cleanFiveNums(prev.machine))) out.add(`${lag}__${num}__Machine`);
   }
   return out;
+}
+
+/* Backtest walk-forward fidèle aux Alertes Jour J (100 % des pions déclencheurs joués avant le tirage) */
+function getAlertJourJForSlice(chronSlice, lookback, game = 'lonaci') {
+  const n = chronSlice.length;
+  if (n < 3) return [];
+  const safeLookback = sanitizeLookback(lookback, game);
+  const currentTriggerSet = getTriggerSetForIndex(chronSlice, n, safeLookback);
+  const pairIndices = new Map();
+
+  for (let i = 0; i < n; i++) {
+    const g = [...new Set(cleanFiveNums(chronSlice[i].gagnants))].sort((a, b) => a - b);
+    for (let a = 0; a < g.length; a++) {
+      for (let b = a + 1; b < g.length; b++) {
+        const k = `${pad2(g[a])}-${pad2(g[b])}`;
+        if (!pairIndices.has(k)) pairIndices.set(k, []);
+        pairIndices.get(k).push(i);
+      }
+    }
+  }
+
+  const alerts = [];
+  for (const [pairKey, idxs] of pairIndices.entries()) {
+    if (idxs.length < 2) continue;
+    const validIdxs = idxs.filter(idx => idx >= 1).slice(-20);
+    if (validIdxs.length < 2) continue;
+    const triggerSets = validIdxs.map(idx => getTriggerSetForIndex(chronSlice, idx, safeLookback));
+    let matchedPlanCount = 0;
+
+    for (let a = 0; a < validIdxs.length && !matchedPlanCount; a++) {
+      for (let b = a + 1; b < validIdxs.length && !matchedPlanCount; b++) {
+        const shared = [];
+        for (const k of triggerSets[a]) {
+          if (triggerSets[b].has(k)) shared.push(k);
+        }
+        if (shared.length < MIN_TRIGGER_PAWNS_PLAYED) continue;
+        // On reproduit exactement le tri/slice(0, 8) de buildTwoSurPatternsAndPlans
+        const triggers = shared
+          .map(k => { const [lag, num, source] = k.split('__'); return { key: k, lag: Number(lag), num: Number(num), source }; })
+          .sort((x, y) => y.lag - x.lag || (x.source === 'Gagnant' ? -1 : 1) || x.num - y.num)
+          .slice(0, 8);
+        if (triggers.every(t => currentTriggerSet.has(t.key))) {
+          matchedPlanCount = triggers.length;
+        }
+      }
+    }
+    if (matchedPlanCount >= MIN_TRIGGER_PAWNS_PLAYED) {
+      alerts.push({ pair: pairKey, triggerCount: matchedPlanCount });
+    }
+  }
+  return alerts;
+}
+
+function runTwoSurStrategyBenchmark(chron, game = 'lonaci', requestedWindow = 25) {
+  const options = STRATEGY_LOOKBACKS[game] || STRATEGY_LOOKBACKS.lonaci;
+  const n = chron.length;
+  if (n < 6) {
+    return {
+      testedDraws: 0,
+      totalDraws: n,
+      updatedAt: new Date().toISOString(),
+      strategies: options.map((o, i) => ({ rank: i + 1, lookback: o.v, label: o.label, hits: 0, misses: 0, triggered: 0, successRatePercent: 0, wilsonPercent: 0, hitDates: [], missedDates: [] }))
+    };
+  }
+  const maxTest = Math.max(1, Math.min(50, Math.round(Number(requestedWindow) || 25)));
+  const minHistory = Math.min(n - 1, 10);
+  const testedDraws = Math.max(1, Math.min(maxTest, n - minHistory));
+  const startIdx = n - testedDraws;
+
+  const strategies = options.map(opt => {
+    let hits = 0, misses = 0;
+    const hitDates = [], missedDates = [];
+    for (let t = startIdx; t < n; t++) {
+      const actualDraw = chron[t];
+      const gag = cleanFiveNums(actualDraw.gagnants);
+      const gagSet = new Set(gag);
+      const alerts = getAlertJourJForSlice(chron.slice(0, t), opt.v, game);
+      for (const al of alerts) {
+        const [pA, pB] = al.pair.split('-').map(Number);
+        const rec = {
+          pair: al.pair,
+          date: actualDraw.date,
+          slot: actualDraw.slot || 0,
+          label: actualDraw.label || 'Tirage',
+          gagnants: gag,
+          machine: cleanFiveNums(actualDraw.machine),
+          seqText: `${al.triggerCount} pions déclencheurs 100 % joués`
+        };
+        if (gagSet.has(pA) && gagSet.has(pB)) { hits++; hitDates.push(rec); }
+        else { misses++; missedDates.push(rec); }
+      }
+    }
+    const triggered = hits + misses;
+    const successRatePercent = triggered > 0 ? Math.round((hits / triggered) * 100) : 0;
+    hitDates.sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.slot - a.slot);
+    missedDates.sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.slot - a.slot);
+    return {
+      lookback: opt.v,
+      label: opt.label,
+      hits,
+      misses,
+      triggered,
+      successRatePercent,
+      wilsonPercent: wilsonScorePercent(hits, triggered),
+      hitDates: hitDates.slice(0, 20),
+      missedDates: missedDates.slice(0, 20)
+    };
+  });
+
+  strategies.sort((a, b) =>
+    (b.triggered > 0 ? 1 : 0) - (a.triggered > 0 ? 1 : 0) ||
+    b.successRatePercent - a.successRatePercent ||
+    b.hits - a.hits ||
+    a.misses - b.misses ||
+    b.triggered - a.triggered
+  );
+  strategies.forEach((s, i) => { s.rank = i + 1; });
+
+  return { testedDraws, totalDraws: n, updatedAt: new Date().toISOString(), strategies };
 }
 
 function buildTwoSurPatternsAndPlans(chron, minPairCount = 2, lookbackInput = null, game = 'lonaci') {
@@ -764,6 +868,17 @@ app.post('/api/two-sur-patterns/refresh', requireAdminPin, async (req, res) => {
     const lookback = (req.body && req.body.lookback !== undefined) ? sanitizeLookback(req.body.lookback, game) : null;
     const payload = await refreshAndPersistTwoSurPatterns(game, minPairCount, lookback);
     res.json({ ok: true, game, ...payload });
+  } catch (err) { res.status(500).json({ ok: false, error: err.message }); }
+});
+
+app.post('/api/two-sur-strategies/benchmark', requireAdminPin, async (req, res) => {
+  try {
+    const game = resolveGame(req);
+    const requestedWindow = (req.body && req.body.window !== undefined) ? Number(req.body.window) : 25;
+    const full = await getFullState(game);
+    const chron = sortDrawsChronologically(full.draws);
+    const result = runTwoSurStrategyBenchmark(chron, game, requestedWindow);
+    res.json({ ok: true, game, ...result });
   } catch (err) { res.status(500).json({ ok: false, error: err.message }); }
 });
 
