@@ -18,6 +18,7 @@ const SELF_PING_INTERVAL_MS = 5 * 60 * 1000;
 
 const DATA_DIR = path.join(__dirname, 'data');
 const TWO_SUR_SCHEMA_VERSION = 12;
+const STRATEGY_RANKING_VERSION = 1;
 const MIN_TRIGGER_PAWNS_PLAYED = 2;
 const SCAN_LAGS = [1, 2, 3, 4, 5, 7, 10];
 const SEQ_STEPS = [1, -1, 10, -10];
@@ -26,7 +27,7 @@ const STRATEGY_LOOKBACKS = {
   lonaci: [
     { v: 10, label: '10 tirages (~1 jour)' },
     { v: 20, label: '20 tirages (~2 jours)' },
-    { v: 30, label: '30 tirages (~3 jours — défaut)' },
+    { v: 30, label: '30 tirages (~3 jours)' },
     { v: 50, label: '50 tirages (~5 jours)' },
     { v: 70, label: '70 tirages (~7 jours)' },
     { v: 100, label: '100 tirages (~10 jours)' }
@@ -35,7 +36,7 @@ const STRATEGY_LOOKBACKS = {
     { v: 3, label: '3 jours avant' },
     { v: 5, label: '5 jours avant' },
     { v: 7, label: '7 jours avant' },
-    { v: 10, label: '10 jours avant (défaut)' },
+    { v: 10, label: '10 jours avant' },
     { v: 14, label: '14 jours avant' },
     { v: 20, label: '20 jours avant' },
     { v: 30, label: '30 jours avant' }
@@ -76,7 +77,8 @@ const GAMES = {
     SchemaModel: mongoose.models.SchemaRule || mongoose.model('SchemaRule', schemaRuleSchema, 'schemas'),
     SettingModel: mongoose.models.Setting || mongoose.model('Setting', settingSchema, 'settings'),
     dbFile: path.join(DATA_DIR, 'lotopro_db.json'),
-    twoSurFile: path.join(DATA_DIR, 'two_sur_patterns.json')
+    twoSurFile: path.join(DATA_DIR, 'two_sur_patterns.json'),
+    rankingFile: path.join(DATA_DIR, 'two_sur_strategy_ranking_lonaci.json')
   },
   ghana: {
     key: 'ghana', label: 'Loto Ghana', defaultPronoTitle: 'Pronostic Ghana 5/90',
@@ -84,7 +86,8 @@ const GAMES = {
     SchemaModel: mongoose.models.SchemaRuleGhana || mongoose.model('SchemaRuleGhana', schemaRuleSchema, 'schemas_ghana'),
     SettingModel: mongoose.models.SettingGhana || mongoose.model('SettingGhana', settingSchema, 'settings_ghana'),
     dbFile: path.join(DATA_DIR, 'lotopro_ghana_db.json'),
-    twoSurFile: path.join(DATA_DIR, 'two_sur_patterns_ghana.json')
+    twoSurFile: path.join(DATA_DIR, 'two_sur_patterns_ghana.json'),
+    rankingFile: path.join(DATA_DIR, 'two_sur_strategy_ranking_ghana.json')
   }
 };
 
@@ -181,6 +184,7 @@ async function cleanupDuplicateDraws(game = 'lonaci') {
     if (dbMode === 'mongodb') await cfg.DrawModel.deleteMany({ id: { $in: idsToDelete } });
     else { full.draws = kept; writeLocalDb(game, full); }
     await refreshAndPersistTwoSurPatterns(game, 2, null).catch(() => {});
+    await refreshAndPersistStrategyRanking(game).catch(() => {});
   }
   return { removedCount: idsToDelete.length, totalBefore, totalAfter: kept.length, draws: kept };
 }
@@ -478,9 +482,7 @@ function buildSchemaCrossTwoSurStats(chron) {
   };
 
   for (const sh of schemaHits) {
-    if (sh.idx + 1 < n) {
-      recordPairsFromDraw(nextPairMap, chron[sh.idx + 1], sh, `Suite au schéma du ${sh.date} (${sh.label})`);
-    }
+    if (sh.idx + 1 < n) recordPairsFromDraw(nextPairMap, chron[sh.idx + 1], sh, `Suite au schéma du ${sh.date} (${sh.label})`);
     const seenPairForThisTrigger = new Set();
     for (let k = sh.idx + 1; k < n; k++) {
       const dd = diffDaysISO(sh.date, chron[k].date);
@@ -540,125 +542,6 @@ function getTriggerSetForIndex(chron, idx, lookback) {
     for (const num of new Set(cleanFiveNums(prev.machine))) out.add(`${lag}__${num}__Machine`);
   }
   return out;
-}
-
-/* Backtest walk-forward fidèle aux Alertes Jour J (100 % des pions déclencheurs joués avant le tirage) */
-function getAlertJourJForSlice(chronSlice, lookback, game = 'lonaci') {
-  const n = chronSlice.length;
-  if (n < 3) return [];
-  const safeLookback = sanitizeLookback(lookback, game);
-  const currentTriggerSet = getTriggerSetForIndex(chronSlice, n, safeLookback);
-  const pairIndices = new Map();
-
-  for (let i = 0; i < n; i++) {
-    const g = [...new Set(cleanFiveNums(chronSlice[i].gagnants))].sort((a, b) => a - b);
-    for (let a = 0; a < g.length; a++) {
-      for (let b = a + 1; b < g.length; b++) {
-        const k = `${pad2(g[a])}-${pad2(g[b])}`;
-        if (!pairIndices.has(k)) pairIndices.set(k, []);
-        pairIndices.get(k).push(i);
-      }
-    }
-  }
-
-  const alerts = [];
-  for (const [pairKey, idxs] of pairIndices.entries()) {
-    if (idxs.length < 2) continue;
-    const validIdxs = idxs.filter(idx => idx >= 1).slice(-20);
-    if (validIdxs.length < 2) continue;
-    const triggerSets = validIdxs.map(idx => getTriggerSetForIndex(chronSlice, idx, safeLookback));
-    let matchedPlanCount = 0;
-
-    for (let a = 0; a < validIdxs.length && !matchedPlanCount; a++) {
-      for (let b = a + 1; b < validIdxs.length && !matchedPlanCount; b++) {
-        const shared = [];
-        for (const k of triggerSets[a]) {
-          if (triggerSets[b].has(k)) shared.push(k);
-        }
-        if (shared.length < MIN_TRIGGER_PAWNS_PLAYED) continue;
-        // On reproduit exactement le tri/slice(0, 8) de buildTwoSurPatternsAndPlans
-        const triggers = shared
-          .map(k => { const [lag, num, source] = k.split('__'); return { key: k, lag: Number(lag), num: Number(num), source }; })
-          .sort((x, y) => y.lag - x.lag || (x.source === 'Gagnant' ? -1 : 1) || x.num - y.num)
-          .slice(0, 8);
-        if (triggers.every(t => currentTriggerSet.has(t.key))) {
-          matchedPlanCount = triggers.length;
-        }
-      }
-    }
-    if (matchedPlanCount >= MIN_TRIGGER_PAWNS_PLAYED) {
-      alerts.push({ pair: pairKey, triggerCount: matchedPlanCount });
-    }
-  }
-  return alerts;
-}
-
-function runTwoSurStrategyBenchmark(chron, game = 'lonaci', requestedWindow = 25) {
-  const options = STRATEGY_LOOKBACKS[game] || STRATEGY_LOOKBACKS.lonaci;
-  const n = chron.length;
-  if (n < 6) {
-    return {
-      testedDraws: 0,
-      totalDraws: n,
-      updatedAt: new Date().toISOString(),
-      strategies: options.map((o, i) => ({ rank: i + 1, lookback: o.v, label: o.label, hits: 0, misses: 0, triggered: 0, successRatePercent: 0, wilsonPercent: 0, hitDates: [], missedDates: [] }))
-    };
-  }
-  const maxTest = Math.max(1, Math.min(50, Math.round(Number(requestedWindow) || 25)));
-  const minHistory = Math.min(n - 1, 10);
-  const testedDraws = Math.max(1, Math.min(maxTest, n - minHistory));
-  const startIdx = n - testedDraws;
-
-  const strategies = options.map(opt => {
-    let hits = 0, misses = 0;
-    const hitDates = [], missedDates = [];
-    for (let t = startIdx; t < n; t++) {
-      const actualDraw = chron[t];
-      const gag = cleanFiveNums(actualDraw.gagnants);
-      const gagSet = new Set(gag);
-      const alerts = getAlertJourJForSlice(chron.slice(0, t), opt.v, game);
-      for (const al of alerts) {
-        const [pA, pB] = al.pair.split('-').map(Number);
-        const rec = {
-          pair: al.pair,
-          date: actualDraw.date,
-          slot: actualDraw.slot || 0,
-          label: actualDraw.label || 'Tirage',
-          gagnants: gag,
-          machine: cleanFiveNums(actualDraw.machine),
-          seqText: `${al.triggerCount} pions déclencheurs 100 % joués`
-        };
-        if (gagSet.has(pA) && gagSet.has(pB)) { hits++; hitDates.push(rec); }
-        else { misses++; missedDates.push(rec); }
-      }
-    }
-    const triggered = hits + misses;
-    const successRatePercent = triggered > 0 ? Math.round((hits / triggered) * 100) : 0;
-    hitDates.sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.slot - a.slot);
-    missedDates.sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.slot - a.slot);
-    return {
-      lookback: opt.v,
-      label: opt.label,
-      hits,
-      misses,
-      triggered,
-      successRatePercent,
-      wilsonPercent: wilsonScorePercent(hits, triggered),
-      hitDates: hitDates.slice(0, 20),
-      missedDates: missedDates.slice(0, 20)
-    };
-  });
-
-  strategies.sort((a, b) =>
-    (b.triggered > 0 ? 1 : 0) - (a.triggered > 0 ? 1 : 0) ||
-    b.successRatePercent - a.successRatePercent ||
-    b.hits - a.hits ||
-    a.misses - b.misses ||
-    b.triggered - a.triggered
-  );
-  strategies.forEach((s, i) => { s.rank = i + 1; });
-
-  return { testedDraws, totalDraws: n, updatedAt: new Date().toISOString(), strategies };
 }
 
 function buildTwoSurPatternsAndPlans(chron, minPairCount = 2, lookbackInput = null, game = 'lonaci') {
@@ -737,6 +620,171 @@ function buildTwoSurPatternsAndPlans(chron, minPairCount = 2, lookbackInput = nu
   const schemaCrossStats = buildSchemaCrossTwoSurStats(chron);
 
   return { schemaVersion: TWO_SUR_SCHEMA_VERSION, updatedAt: new Date().toISOString(), minPairCount, minTriggerPawnsPlayed: MIN_TRIGGER_PAWNS_PLAYED, lookback, totalDraws: n, totalPlayedPairs: playedPairs.length, totalPatterns: patterns.length, playedPairs: playedPairs.slice(0, 200), activePlans, displacementSingles, displacementPairs, schemaCrossStats };
+}
+
+/* --- Historique & Classement des réglages (calcul rapide sur tout l'historique réel) --- */
+function buildStrategyStatsForLookback(chron, lookback, label, pairIndices) {
+  const n = chron.length;
+  const lastIdx = n - 1;
+  let totalPlans = 0, realTriggeredCount = 0, realHits = 0, realMissed = 0;
+  const hitDates = [], missedDates = [];
+  const lastDrawHits = [], lastDrawMisses = [];
+  const seenEvent = new Set();
+
+  for (const [pairKey, idxs] of pairIndices.entries()) {
+    if (idxs.length < 2) continue;
+    const [pairA, pairB] = pairKey.split('-').map(Number);
+    const validIdxs = idxs.filter(idx => idx >= 1).slice(-20);
+    if (validIdxs.length < 2) continue;
+
+    const triggerSets = validIdxs.map(idx => getTriggerSetForIndex(chron, idx, lookback));
+    const pairPlanMap = new Map();
+
+    for (let a = 0; a < validIdxs.length; a++) {
+      for (let b = a + 1; b < validIdxs.length; b++) {
+        const sharedKeys = [];
+        for (const k of triggerSets[a]) if (triggerSets[b].has(k)) sharedKeys.push(k);
+        if (sharedKeys.length < MIN_TRIGGER_PAWNS_PLAYED) continue;
+        const triggers = sharedKeys
+          .map(k => { const [lag, num, source] = k.split('__'); return { lag: Number(lag), num: Number(num), source }; })
+          .sort((x, y) => y.lag - x.lag || (x.source === 'Gagnant' ? -1 : 1) || x.num - y.num)
+          .slice(0, 8);
+        const sig = triggers.map(t => `${t.lag}_${t.num}_${t.source}`).join('|');
+        if (pairPlanMap.has(sig)) continue;
+        let matchCount = 0;
+        for (let c = 0; c < validIdxs.length; c++) {
+          if (triggers.every(t => triggerSets[c].has(`${t.lag}__${t.num}__${t.source}`))) matchCount++;
+        }
+        if (matchCount < 2) continue;
+        pairPlanMap.set(sig, { sig, triggers });
+      }
+    }
+
+    const plans = Array.from(pairPlanMap.values());
+    totalPlans += plans.length;
+    plans.forEach((plan, pIdx) => {
+      const planLabel = `Plan #${pIdx + 1}`;
+      const maxLag = Math.max(...plan.triggers.map(t => t.lag));
+      for (let idx = maxLag; idx < n; idx++) {
+        if (!plan.triggers.every(t => drawContainsWithSource(chron[idx - t.lag], t.num, t.source))) continue;
+        const evKey = `${idx}__${pairKey}__${plan.sig}`;
+        if (seenEvent.has(evKey)) continue;
+        seenEvent.add(evKey);
+        realTriggeredCount++;
+        const d = chron[idx];
+        const g = cleanFiveNums(d.gagnants);
+        const m = cleanFiveNums(d.machine);
+        const won = g.includes(pairA) && g.includes(pairB);
+        const rec = { pair: pairKey, planLabel, date: d.date, slot: d.slot || 0, label: d.label || 'Tirage', gagnants: g, machine: m };
+        if (won) {
+          realHits++;
+          hitDates.push(rec);
+          if (idx === lastIdx) lastDrawHits.push(rec);
+        } else {
+          realMissed++;
+          missedDates.push(rec);
+          if (idx === lastIdx) lastDrawMisses.push(rec);
+        }
+      }
+    });
+  }
+
+  hitDates.sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.slot - a.slot);
+  missedDates.sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.slot - a.slot);
+  const successRatePercent = realTriggeredCount > 0 ? Math.round((realHits / realTriggeredCount) * 100) : 0;
+
+  return {
+    lookback,
+    label,
+    totalPlans,
+    realHits,
+    realMissed,
+    realTriggeredCount,
+    successRatePercent,
+    wonOnLastDraw: lastDrawHits.length > 0,
+    lastDrawHits: lastDrawHits.slice(0, 10),
+    lastDrawMisses: lastDrawMisses.slice(0, 10),
+    hitDates: hitDates.slice(0, 20),
+    missedDates: missedDates.slice(0, 20)
+  };
+}
+
+function buildAllStrategiesRanking(chron, game = 'lonaci') {
+  const n = chron.length;
+  const presets = game === 'ghana' ? STRATEGY_LOOKBACKS.ghana : STRATEGY_LOOKBACKS.lonaci;
+  const lastDraw = n > 0 ? chron[n - 1] : null;
+  const lastDrawInfo = lastDraw ? {
+    date: lastDraw.date,
+    label: lastDraw.label || 'Tirage',
+    gagnants: cleanFiveNums(lastDraw.gagnants)
+  } : null;
+
+  if (n < 3) {
+    return {
+      version: STRATEGY_RANKING_VERSION,
+      game,
+      totalDraws: n,
+      updatedAt: new Date().toISOString(),
+      lastDraw: lastDrawInfo,
+      winningSettingsOnLastDraw: [],
+      strategies: presets.map((p, i) => ({
+        rank: i + 1, lookback: p.v, label: p.label, totalPlans: 0,
+        realHits: 0, realMissed: 0, realTriggeredCount: 0, successRatePercent: 0,
+        wonOnLastDraw: false, lastDrawHits: [], lastDrawMisses: [], hitDates: [], missedDates: []
+      }))
+    };
+  }
+
+  const pairIndices = new Map();
+  for (let i = 0; i < n; i++) {
+    const g = [...new Set(cleanFiveNums(chron[i].gagnants))].sort((a, b) => a - b);
+    for (let a = 0; a < g.length; a++) {
+      for (let b = a + 1; b < g.length; b++) {
+        const k = `${pad2(g[a])}-${pad2(g[b])}`;
+        if (!pairIndices.has(k)) pairIndices.set(k, []);
+        pairIndices.get(k).push(i);
+      }
+    }
+  }
+
+  const strategies = presets.map(p => buildStrategyStatsForLookback(chron, p.v, p.label, pairIndices));
+  strategies.sort((a, b) =>
+    b.successRatePercent - a.successRatePercent ||
+    b.realHits - a.realHits ||
+    b.realTriggeredCount - a.realTriggeredCount ||
+    a.lookback - b.lookback
+  );
+  strategies.forEach((s, idx) => { s.rank = idx + 1; });
+
+  const winningSettingsOnLastDraw = strategies
+    .filter(s => s.wonOnLastDraw)
+    .map(s => ({
+      lookback: s.lookback,
+      label: s.label,
+      rank: s.rank,
+      pairs: Array.from(new Set(s.lastDrawHits.map(h => h.pair)))
+    }));
+
+  return {
+    version: STRATEGY_RANKING_VERSION,
+    game,
+    totalDraws: n,
+    updatedAt: new Date().toISOString(),
+    lastDraw: lastDrawInfo,
+    winningSettingsOnLastDraw,
+    strategies
+  };
+}
+
+async function refreshAndPersistStrategyRanking(game = 'lonaci') {
+  const cfg = getGameCfg(game);
+  const full = await getFullState(game);
+  const chron = sortDrawsChronologically(full.draws);
+  const payload = buildAllStrategiesRanking(chron, game);
+  ensureLocalDb(game);
+  fs.writeFileSync(cfg.rankingFile, JSON.stringify(payload, null, 2), 'utf8');
+  await saveSetting(game, 'twoSurStrategyRanking', payload);
+  return payload;
 }
 
 async function refreshAndPersistTwoSurPatterns(game = 'lonaci', minPairCount = 2, lookback = null) {
@@ -871,14 +919,29 @@ app.post('/api/two-sur-patterns/refresh', requireAdminPin, async (req, res) => {
   } catch (err) { res.status(500).json({ ok: false, error: err.message }); }
 });
 
-app.post('/api/two-sur-strategies/benchmark', requireAdminPin, async (req, res) => {
+app.get('/api/two-sur-strategies/ranking', requireAdminPin, async (req, res) => {
+  try {
+    const game = resolveGame(req), cfg = getGameCfg(game);
+    const full = await getFullState(game);
+    let payload = null;
+    if (dbMode === 'mongodb') {
+      const doc = await cfg.SettingModel.findOne({ key: 'twoSurStrategyRanking' }).lean();
+      payload = doc && doc.value ? doc.value : null;
+    } else if (fs.existsSync(cfg.rankingFile)) {
+      payload = JSON.parse(fs.readFileSync(cfg.rankingFile, 'utf8'));
+    }
+    if (!payload || payload.version !== STRATEGY_RANKING_VERSION || !Array.isArray(payload.strategies) || payload.totalDraws !== full.draws.length) {
+      payload = await refreshAndPersistStrategyRanking(game);
+    }
+    res.json({ ok: true, game, ...payload });
+  } catch (err) { res.status(500).json({ ok: false, error: err.message }); }
+});
+
+app.post('/api/two-sur-strategies/ranking/refresh', requireAdminPin, async (req, res) => {
   try {
     const game = resolveGame(req);
-    const requestedWindow = (req.body && req.body.window !== undefined) ? Number(req.body.window) : 25;
-    const full = await getFullState(game);
-    const chron = sortDrawsChronologically(full.draws);
-    const result = runTwoSurStrategyBenchmark(chron, game, requestedWindow);
-    res.json({ ok: true, game, ...result });
+    const payload = await refreshAndPersistStrategyRanking(game);
+    res.json({ ok: true, game, ...payload });
   } catch (err) { res.status(500).json({ ok: false, error: err.message }); }
 });
 
@@ -919,9 +982,14 @@ app.post('/api/draws', requireAdminPin, async (req, res) => {
     }
     if (dbMode === 'mongodb') { if (addedItems.length > 0) await cfg.DrawModel.insertMany(addedItems, { ordered: false }).catch(() => {}); }
     else if (addedItems.length > 0 || replacedItems.length > 0) { current.draws.push(...addedItems); writeLocalDb(game, current); }
-    if (addedItems.length > 0 || replacedItems.length > 0) { await refreshAndPersistTwoSurPatterns(game, 2, null).catch(() => {}); if (GEMINI_API_KEY) runAutoAgentAfterNewDraws(game, touched).catch(() => {}); }
+    let strategyRanking = null;
+    if (addedItems.length > 0 || replacedItems.length > 0) {
+      await refreshAndPersistTwoSurPatterns(game, 2, null).catch(() => {});
+      strategyRanking = await refreshAndPersistStrategyRanking(game).catch(() => null);
+      if (GEMINI_API_KEY) runAutoAgentAfterNewDraws(game, touched).catch(() => {});
+    }
     const updated = await getFullState(game);
-    res.json({ ok: true, game, dbMode, addedCount: addedItems.length, replacedCount: replacedItems.length, duplicatesSkipped: 0, agentTriggered: touched.length > 0 && Boolean(GEMINI_API_KEY), draws: updated.draws });
+    res.json({ ok: true, game, dbMode, addedCount: addedItems.length, replacedCount: replacedItems.length, duplicatesSkipped: 0, agentTriggered: touched.length > 0 && Boolean(GEMINI_API_KEY), strategyRanking, draws: updated.draws });
   } catch (err) { res.status(500).json({ ok: false, error: err.message }); }
 });
 
@@ -930,6 +998,7 @@ app.delete('/api/draws/:id', requireAdminPin, async (req, res) => {
     const game = resolveGame(req), cfg = getGameCfg(game), id = String(req.params.id || '').trim(); if (!id) return res.status(400).json({ ok: false, error: 'ID manquant.' });
     if (dbMode === 'mongodb') await cfg.DrawModel.deleteOne({ id }); else { const local = readLocalDb(game); local.draws = local.draws.filter(d => d.id !== id); writeLocalDb(game, local); }
     await refreshAndPersistTwoSurPatterns(game, 2, null).catch(() => {});
+    await refreshAndPersistStrategyRanking(game).catch(() => {});
     const updated = await getFullState(game); res.json({ ok: true, game, draws: updated.draws });
   } catch (err) { res.status(500).json({ ok: false, error: err.message }); }
 });
@@ -997,19 +1066,12 @@ function startSelfPing() {
   const pingUrl = `${SELF_PING_URL}/ping`;
   const client = pingUrl.startsWith('https://') ? https : http;
   const ping = () => {
-    const req = client.get(pingUrl, { timeout: 10000 }, (res) => {
-      res.resume();
-    });
+    const req = client.get(pingUrl, { timeout: 10000 }, (res) => { res.resume(); });
     req.on('timeout', () => req.destroy());
-    req.on('error', (err) => {
-      console.warn(`Auto-ping ignoré (${pingUrl}) : ${err.message}`);
-    });
+    req.on('error', (err) => { console.warn(`Auto-ping ignoré (${pingUrl}) : ${err.message}`); });
   };
   console.log(`Auto-ping actif toutes les 5 min vers ${pingUrl}`);
-  setTimeout(() => {
-    ping();
-    setInterval(ping, SELF_PING_INTERVAL_MS);
-  }, 30 * 1000);
+  setTimeout(() => { ping(); setInterval(ping, SELF_PING_INTERVAL_MS); }, 30 * 1000);
 }
 
 app.use((req, res) => { res.sendFile(path.join(__dirname, 'public', 'index.html')); });
