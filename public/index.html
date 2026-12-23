@@ -169,40 +169,39 @@
     .view-section.active{display:block;}
     .toast{position:fixed;top:calc(14px + env(safe-area-inset-top));right:14px;z-index:10000;background:var(--card-2);color:var(--text);border:1px solid var(--primary);padding:10px 14px;border-radius:11px;font-size:13px;max-width:calc(100% - 28px);display:none;}
 
-    /* Classement des réglages (maquette validée) */
-    .rank-win-banner{background:linear-gradient(135deg,rgba(0,158,96,0.22),rgba(16,185,129,0.10));border:1px solid var(--green-light);border-radius:14px;padding:12px;margin-top:10px;font-weight:400;}
-    .rank-win-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid rgba(52,211,153,0.25);}
-    .rank-win-title{font-size:11px;font-weight:900;letter-spacing:0.6px;text-transform:uppercase;color:var(--green-light);}
-    .rank-win-date{font-size:12px;font-weight:700;color:#ffffff;}
-    .rank-win-sub{font-size:11.5px;font-weight:700;color:#a7f3d0;margin-top:9px;margin-bottom:5px;}
-    .rank-win-chips{display:flex;flex-wrap:wrap;gap:6px;}
-    .rank-win-chip{display:inline-flex;align-items:center;padding:4px 9px;border-radius:999px;background:rgba(9,9,11,0.55);border:1px solid rgba(255,255,255,0.18);color:#ffffff;font-size:11.5px;font-weight:700;white-space:nowrap;}
-    .rank-win-chip.pair{background:rgba(0,158,96,0.28);border-color:var(--green-light);color:#dcfce7;font-size:12px;font-weight:800;}
-    .rank-win-row{margin-top:8px;padding-top:8px;border-top:1px dashed rgba(52,211,153,0.28);}
-    .rank-win-row-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:5px;}
-    .rank-win-row-name{font-size:12.5px;font-weight:800;color:#ffffff;}
-    .rank-win-row-count{font-size:11px;font-weight:700;color:#a7f3d0;}
-
-    .rank-row{background:var(--card-2);border:1px solid var(--border);border-radius:14px;padding:12px;margin-top:9px;cursor:pointer;transition:border-color 0.2s ease;}
-    .rank-row.is-top{border-color:var(--green-light);background:linear-gradient(135deg,var(--green-soft),var(--card-2) 65%);}
-    .rank-row.won-last{border-color:#34d399;box-shadow:0 0 0 1px rgba(52,211,153,0.35);}
-    .rank-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
-    .rank-left{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;}
-    .rank-badge{display:inline-flex;align-items:center;justify-content:center;min-width:30px;padding:2px 8px;border-radius:8px;background:var(--primary-soft);color:var(--primary);border:1px solid var(--primary);font-size:12px;font-weight:900;}
-    .rank-label{font-size:14.5px;font-weight:800;color:#ffffff;}
-    .rank-won-pill{display:inline-block;padding:2px 8px;border-radius:999px;background:var(--green-soft);color:var(--green-light);border:1px solid var(--green-light);font-size:10.5px;font-weight:800;white-space:nowrap;}
-    .rank-pct{display:inline-flex;align-items:center;justify-content:center;min-width:52px;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:900;color:#06120b;}
-    .rank-pct.good{background:#10b981;color:#052e16;}
-    .rank-pct.mid{background:#ff7f11;color:#120800;}
-    .rank-pct.low{background:#ef4444;color:#ffffff;}
-    .rank-bar-wrap{width:100%;height:6px;border-radius:999px;background:rgba(255,255,255,0.10);overflow:hidden;margin:9px 0 8px;}
+    /* Origine & Efficacité réelle (maquette validée) */
+    .rank-filter-row{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px;}
+    .rank-filter-pill{padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:var(--card-2);color:#e4e4e7;font-size:12px;font-weight:800;cursor:pointer;transition:all 0.15s ease;}
+    .rank-filter-pill.active{background-color:var(--primary);color:var(--primary-text);border-color:var(--primary);}
+    .rank-section-label{font-size:11px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:var(--muted);margin:12px 0 6px;}
+    .rank-src-card{background:var(--card-2);border:1px solid var(--border);border-radius:14px;padding:12px 13px;margin-top:8px;}
+    .rank-src-card.is-top{border-color:var(--green-light);background:linear-gradient(135deg,rgba(0,158,96,0.14),var(--card-2) 70%);}
+    .rank-src-top{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+    .rank-src-left{display:flex;align-items:center;gap:8px;min-width:0;}
+    .rank-src-badge{display:inline-flex;align-items:center;justify-content:center;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:900;flex-shrink:0;}
+    .rank-src-badge.r1{background:var(--green);color:#ffffff;}
+    .rank-src-badge.r2{background:var(--primary);color:var(--primary-text);}
+    .rank-src-badge.r3{background:#52525b;color:#f4f4f5;}
+    .rank-src-title{font-size:15px;font-weight:800;color:#ffffff;}
+    .rank-src-pct{font-size:21px;font-weight:900;letter-spacing:-0.3px;flex-shrink:0;}
+    .rank-src-pct.r1{color:var(--green-light);}
+    .rank-src-pct.r2{color:var(--primary);}
+    .rank-src-pct.r3{color:#a1a1aa;}
+    .rank-src-sub{font-size:12px;color:var(--muted);margin-top:3px;}
+    .rank-bar-wrap{width:100%;height:6px;border-radius:999px;background:rgba(255,255,255,0.09);overflow:hidden;margin:9px 0 6px;}
     .rank-bar-fill{height:100%;border-radius:999px;transition:width 0.35s ease;}
-    .rank-bar-fill.good{background:linear-gradient(90deg,#009e60,#34d399);}
-    .rank-bar-fill.mid{background:linear-gradient(90deg,#f59e0b,#ff7f11);}
-    .rank-bar-fill.low{background:linear-gradient(90deg,#dc2626,#f87171);}
-    .rank-meta{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted);}
-    .rank-meta strong{color:#ffffff;}
-    .rank-link{font-size:11.5px;color:var(--muted);font-weight:700;white-space:nowrap;}
+    .rank-bar-fill.r1{background:linear-gradient(90deg,#009e60,#34d399);}
+    .rank-bar-fill.r2{background:linear-gradient(90deg,#f59e0b,#ff7f11);}
+    .rank-bar-fill.r3{background:#71717a;}
+    .rank-src-best{font-size:11.5px;color:#9ca3af;}
+
+    .rank-origin-card{background:linear-gradient(135deg,rgba(0,158,96,0.16),rgba(12,12,16,0.92));border:1px solid var(--green-light);border-radius:14px;padding:12px 13px;margin-top:12px;}
+    .rank-origin-kicker{font-size:11px;font-weight:900;letter-spacing:0.6px;text-transform:uppercase;color:var(--green-light);}
+    .rank-origin-date{font-size:13.5px;font-weight:800;color:#ffffff;margin-top:2px;padding-bottom:8px;border-bottom:1px solid rgba(52,211,153,0.22);}
+    .rank-origin-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:8px;}
+    .rank-origin-pair{display:inline-flex;align-items:center;justify-content:center;padding:4px 12px;border-radius:999px;background:var(--green);color:#ffffff;font-size:12.5px;font-weight:900;letter-spacing:0.3px;flex-shrink:0;}
+    .rank-origin-tags{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end;}
+    .rank-origin-tag{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;background:rgba(9,9,11,0.7);border:1px solid var(--border);color:#e4e4e7;font-size:11px;font-weight:700;white-space:nowrap;}
 
     /* Célébration 2 phases : Vidéo Lion (5s) -> Champagne & Pronostic gagnant (3s) */
     #winCelebration{position:fixed;inset:0;z-index:10050;display:none;background:#000000;overflow:hidden;touch-action:manipulation;}
@@ -334,21 +333,22 @@
             </div>
           </div>
 
-          <!-- Section indépendante : Historique & Classement des réglages -->
+          <!-- Section indépendante : Origine & Efficacité réelle -->
           <div class="card" style="border-color:var(--primary);">
             <div class="sec-head" onclick="toggleSection('secRanking')">
               <div class="sec-head-title">
-                <div class="kicker">HISTORIQUE &amp; CLASSEMENT DES RÉGLAGES</div>
-                <div class="card-title">Quel réglage réussit le mieux ?</div>
+                <div class="kicker">ORIGINE &amp; EFFICACITÉ RÉELLE</div>
+                <div class="card-title">Quelle option gagne le plus ?</div>
               </div>
               <button type="button" class="toggle-sec-btn" id="btn_secRanking">Plier</button>
             </div>
             <div class="sec-body" id="secRanking">
-              <div class="muted">Historique réel des plans déclenchés à 100 % des pions. Se met à jour automatiquement à chaque nouveau tirage.</div>
-              <button id="btnRefreshRanking" type="button" class="btn amber" style="width:100%;" onclick="refreshStrategyRanking(true)">Actualiser le classement</button>
-              <div id="rankingLastDrawBanner" class="rank-win-banner" style="display:none;"></div>
-              <div id="rankingStatus" class="muted" style="margin-top:8px;"></div>
-              <div id="rankingList" class="muted" style="margin-top:6px;">Chargement du classement…</div>
+              <div id="rankingStatus" class="muted">Pronostics vérifiés strictement avant chaque tirage.</div>
+              <div id="rankingLookbackPills" class="rank-filter-row"></div>
+              <div class="rank-section-label">CLASSEMENT DES OPTIONS</div>
+              <div id="rankingList" class="muted">Chargement…</div>
+              <div id="rankingLastDrawBanner" class="rank-origin-card" style="display:none;"></div>
+              <button id="btnRefreshRanking" type="button" class="btn ghost" style="width:100%;margin-top:12px;" onclick="refreshStrategyRanking(true)">Actualiser les résultats</button>
             </div>
           </div>
 
@@ -390,7 +390,7 @@
       lonaci:{key:'lonaci',title:'Loto Lonaci 5/90',badge:"Côte d'Ivoire • 5/90",defaultPronoTitle:'Pronostic Yann jeux 10h',cacheKey:'lotopro_full_cache_lonaci',defaultLookback:30,lookbackOptions:[{v:10,label:'10 tirages (~1 jour)'},{v:20,label:'20 tirages (~2 jours)'},{v:30,label:'30 tirages (~3 jours — défaut)'},{v:50,label:'50 tirages (~5 jours)'},{v:70,label:'70 tirages (~7 jours)'},{v:100,label:'100 tirages (~10 jours)'}],pastePlaceholder:"Jeudi 17/12 — Digital Reveil 7h\nGagnants : 30 - 43 - 59 - 86 - 70\nMachine : 38 - 62 - 89 - 76 - 50"},
       ghana:{key:'ghana',title:'Loto Ghana 5/90',badge:'Ghana • 5/90',defaultPronoTitle:'Pronostic Ghana 5/90',cacheKey:'lotopro_full_cache_ghana',defaultLookback:10,lookbackOptions:[{v:3,label:'3 jours avant'},{v:5,label:'5 jours avant'},{v:7,label:'7 jours avant'},{v:10,label:'10 jours avant (défaut)'},{v:14,label:'14 jours avant'},{v:20,label:'20 jours avant'},{v:30,label:'30 jours avant'}],pastePlaceholder:"**19/12/2026 — 19H NATIONAL WEEKLY**\nGagnants : 81 – 20 – 49 – 27 – 87\nMachines : 48 – 09 – 76 – 44 – 24\n\n**18/12/2026 — 19H FRIDAY BONANZA**\nGagnants : 05 – 71 – 77 – 30 – 81\nMachines : 13 – 40 – 63 – 69 – 49"}
     };
-    const state={activeGame:'lonaci',draws:[],dailyProno:{title:'Pronostic Yann jeux 10h',date:new Date().toISOString().slice(0,10),slotLabel:'Jeu 10h',twoSur:'',perm:'',note:''},lastAgentReport:null,twoSurData:null,strategyRanking:null,activeTwoSurTab:'played',lookback:30,upcomingMinHits:2,dispFilters:{min3:false,confluence:false,rate60:false,together:false},crossWindow:'next',pin:localStorage.getItem('lotopro_admin_pin')||'',isAdmin:false,visitorDaysLimit:2,anticipatedNumbers:[],geminiChatHistory:[],geminiChatImage:null,pendingDraftDraws:[],batchDate:new Date().toISOString().slice(0,10),activeDraftTarget:'paste',isSavingDraw:false};
+    const state={activeGame:'lonaci',draws:[],dailyProno:{title:'Pronostic Yann jeux 10h',date:new Date().toISOString().slice(0,10),slotLabel:'Jeu 10h',twoSur:'',perm:'',note:''},lastAgentReport:null,twoSurData:null,strategyRanking:null,activeRankingLookback:'global',activeTwoSurTab:'played',lookback:30,upcomingMinHits:2,dispFilters:{min3:false,confluence:false,rate60:false,together:false},crossWindow:'next',pin:localStorage.getItem('lotopro_admin_pin')||'',isAdmin:false,visitorDaysLimit:2,anticipatedNumbers:[],geminiChatHistory:[],geminiChatImage:null,pendingDraftDraws:[],batchDate:new Date().toISOString().slice(0,10),activeDraftTarget:'paste',isSavingDraw:false};
     const MONTHS_FR={janvier:'01',fevrier:'02','février':'02',mars:'03',avril:'04',mai:'05',juin:'06',juillet:'07',aout:'08','août':'08',septembre:'09',octobre:'10',novembre:'11',decembre:'12','décembre':'12'};
     const currentMeta=()=>state.activeGame==='ghana'?GAME_META.ghana:GAME_META.lonaci, isGhana=()=>state.activeGame==='ghana';
     const apiUrl=p=>`${p}${p.includes('?')?'&':'?'}game=${encodeURIComponent(state.activeGame)}`;
@@ -597,120 +597,119 @@
       if(bMan){bMan.disabled=state.isSavingDraw;bMan.textContent=state.isSavingDraw?'Enregistrement en cours…':'Valider & écraser si même date/résultat';}
     }
 
-    /* --- Historique & Classement des réglages --- */
+    /* --- Origine & Efficacité réelle (3 sources, strictement avant chaque tirage) --- */
     function shortSettingLabel(label){
       return String(label||'')
         .replace(/\s*\(~?(\d+)\s*jours?\)/i,' (~$1j)')
         .replace(/\s*avant$/i,'')
         .trim();
     }
+    function setRankingLookback(val){
+      state.activeRankingLookback=String(val||'global');
+      renderStrategyRanking(state.strategyRanking);
+    }
     function renderStrategyRanking(payload){
+      const pillsEl=document.getElementById('rankingLookbackPills');
       const banner=document.getElementById('rankingLastDrawBanner');
       const status=document.getElementById('rankingStatus');
       const list=document.getElementById('rankingList');
       if(!list)return;
-      const strategies=(payload&&Array.isArray(payload.strategies))?payload.strategies:[];
-      if(!strategies.length){
+
+      if(!payload||!Array.isArray(payload.globalSources)){
+        if(pillsEl)pillsEl.innerHTML='';
         if(banner){banner.style.display='none';banner.innerHTML='';}
-        if(status)status.textContent='';
-        list.innerHTML='<div class="muted">Aucune donnée de classement pour l’instant.</div>';
+        list.innerHTML='<div class="muted">Aucune donnée pour l’instant.</div>';
         return;
       }
-      const winners=Array.isArray(payload.winningSettingsOnLastDraw)?payload.winningSettingsOnLastDraw:[];
+
+      const opts=Array.isArray(payload.lookbackOptions)&&payload.lookbackOptions.length?payload.lookbackOptions:currentMeta().lookbackOptions;
+      if(state.activeRankingLookback!=='global'&&!(payload.byLookback&&payload.byLookback[state.activeRankingLookback])){
+        state.activeRankingLookback='global';
+      }
+
+      if(pillsEl){
+        const allBtns=[{v:'global',text:'Global'}].concat(opts.map(o=>({v:String(o.v),text:String(o.v)})));
+        pillsEl.innerHTML=allBtns.map(b=>`<button type="button" class="rank-filter-pill${state.activeRankingLookback===b.v?' active':''}" onclick="setRankingLookback('${b.v}')">${escapeHtml(b.text)}</button>`).join('');
+      }
+
+      const isGlobal=state.activeRankingLookback==='global';
+      const activeData=isGlobal
+        ?{sources:payload.globalSources,lastDrawOrigins:payload.lastDrawOrigins||[]}
+        :(payload.byLookback[state.activeRankingLookback]||{sources:payload.globalSources,lastDrawOrigins:[]});
+
       const ld=payload.lastDraw;
-      if(banner){
-        if(winners.length>0){
-          banner.style.display='block';
-          const dateTxt=ld?`${ld.date} • ${ld.label}`:'Dernier tirage';
-          const pairSigs=winners.map(w=>Array.from(new Set(w.pairs||[])).sort().join('|'));
-          const allSamePairs=pairSigs.length>0&&pairSigs.every(sig=>sig===pairSigs[0]);
-          if(allSamePairs){
-            const commonPairs=Array.from(new Set(winners[0].pairs||[]));
-            const settingChips=winners.map(w=>`<span class="rank-win-chip">${escapeHtml(shortSettingLabel(w.label))}</span>`).join('');
-            const pairChips=commonPairs.map(p=>`<span class="rank-win-chip pair">${escapeHtml(p)}</span>`).join('');
-            banner.innerHTML=`<div class="rank-win-head"><span class="rank-win-title">Gagné au dernier tirage</span><span class="rank-win-date">${escapeHtml(dateTxt)}</span></div><div class="rank-win-sub">Réglages gagnants (${winners.length})</div><div class="rank-win-chips">${settingChips}</div><div class="rank-win-sub">Two sûr sortis (${commonPairs.length})</div><div class="rank-win-chips">${pairChips}</div>`;
-          }else{
-            const rowsHtml=winners.map(w=>{
-              const pList=Array.from(new Set(w.pairs||[]));
-              const pChips=pList.map(p=>`<span class="rank-win-chip pair">${escapeHtml(p)}</span>`).join('');
-              return `<div class="rank-win-row"><div class="rank-win-row-head"><span class="rank-win-row-name">${escapeHtml(shortSettingLabel(w.label))}</span><span class="rank-win-row-count">${pList.length} paire${pList.length>1?'s':''}</span></div><div class="rank-win-chips">${pChips}</div></div>`;
-            }).join('');
-            banner.innerHTML=`<div class="rank-win-head"><span class="rank-win-title">Gagné au dernier tirage</span><span class="rank-win-date">${escapeHtml(dateTxt)}</span></div>${rowsHtml}`;
-          }
-        }else{
-          banner.style.display='none';
-          banner.innerHTML='';
-        }
-      }
       if(status){
-        status.textContent=`Calculé sur ${payload.totalDraws||0} tirage(s)${ld?` • Dernier : ${ld.date} (${ld.label})`:''}`;
+        const scopeTxt=isGlobal?'Vue globale':`Réglage ${activeData.label||state.activeRankingLookback}`;
+        status.textContent=`${payload.totalDraws||0} tirages • ${scopeTxt}${ld?` • Dernier : ${ld.date} (${ld.label})`:''}`;
       }
-      list.innerHTML=strategies.map((s,i)=>{
+
+      const sources=Array.isArray(activeData.sources)?activeData.sources:[];
+      list.innerHTML=sources.map((s,i)=>{
+        const rCls=i===0?'r1':(i===1?'r2':'r3');
         const pct=Number(s.successRatePercent||0);
-        const tier=pct>=60?'good':(pct>=45?'mid':'low');
-        const isTop=i===0 && Number(s.realTriggeredCount||0)>0;
-        const wonLast=Boolean(s.wonOnLastDraw);
-        const wonPill=wonLast?`<span class="rank-won-pill">✓ Gagné au dernier tirage</span>`:'';
-        const lastHitsHtml=(Array.isArray(s.lastDrawHits)&&s.lastDrawHits.length)
-          ?`<div style="font-size:12px;color:var(--green-light);font-weight:800;margin-top:8px;">Gagnés sur le dernier tirage (${s.lastDrawHits.length}) :</div>${renderDrawDatesList(s.lastDrawHits)}`
-          :'';
-        const hitsHtml=(Array.isArray(s.hitDates)&&s.hitDates.length)
-          ?`<div style="font-size:12px;color:var(--green-light);font-weight:800;margin-top:8px;">Plans réussis récents (${s.realHits}) :</div>${renderDrawDatesList(s.hitDates)}`
-          :'<div class="muted" style="margin-top:8px;">Aucun plan réussi enregistré pour ce réglage.</div>';
-        const missHtml=(Array.isArray(s.missedDates)&&s.missedDates.length)
-          ?`<div style="font-size:12px;color:var(--red);font-weight:800;margin-top:10px;">Déclenchés à 100 % mais échoués (${s.realMissed}) :</div>${renderDrawDatesList(s.missedDates)}`
-          :'';
-        return `<div class="rank-row${isTop?' is-top':''}${wonLast?' won-last':''}" onclick="toggleBlock('rankDetail_${i}')">
-          <div class="rank-top">
-            <div class="rank-left">
-              <span class="rank-badge">#${s.rank||(i+1)}</span>
-              <span class="rank-label">${escapeHtml(s.label)}</span>
-              ${wonPill}
+        const unitLabel=s.key==='avenir'?'déclenchés':'proposés';
+        const bestNote=(isGlobal&&s.bestLookbackLabel)
+          ?`<div class="rank-src-best">Meilleur sur ${escapeHtml(shortSettingLabel(s.bestLookbackLabel))} (${s.bestLookbackRate} %)</div>`
+          :(s.key==='cross'?'<div class="rank-src-best">Indépendant du recul (J+1 après schéma ±1 / ±10)</div>':'');
+        return `<div class="rank-src-card${i===0&&s.total>0?' is-top':''}">
+          <div class="rank-src-top">
+            <div class="rank-src-left">
+              <span class="rank-src-badge ${rCls}">#${s.rank||(i+1)}</span>
+              <span class="rank-src-title">${escapeHtml(s.label)}</span>
             </div>
-            <span class="rank-pct ${tier}">${pct} %</span>
+            <span class="rank-src-pct ${rCls}">${pct} %</span>
           </div>
-          <div class="rank-bar-wrap"><div class="rank-bar-fill ${tier}" style="width:${Math.max(4,Math.min(100,pct))}%;"></div></div>
-          <div class="rank-meta">
-            <span>Réussis : <strong>${s.realHits}</strong> &nbsp;•&nbsp; Échoués : <strong>${s.realMissed}</strong> &nbsp;•&nbsp; Total : <strong>${s.realTriggeredCount}</strong></span>
-            <span class="rank-link">Toucher pour voir les dates ›</span>
-          </div>
-          <div id="rankDetail_${i}" style="display:none;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);">
-            ${lastHitsHtml}
-            ${hitsHtml}
-            ${missHtml}
-          </div>
+          <div class="rank-src-sub">${s.hits} réussis / ${s.total} ${unitLabel}</div>
+          <div class="rank-bar-wrap"><div class="rank-bar-fill ${rCls}" style="width:${s.total>0?Math.max(4,Math.min(100,pct)):0}%;"></div></div>
+          ${bestNote}
         </div>`;
       }).join('');
+
+      if(banner){
+        const origins=Array.isArray(activeData.lastDrawOrigins)?activeData.lastDrawOrigins:[];
+        const dateTxt=ld?`${ld.date} • ${ld.label}`:'Dernier tirage';
+        if(origins.length>0){
+          banner.style.display='block';
+          const rows=origins.map(o=>{
+            const tags=(o.sourceLabels||[]).map(l=>`<span class="rank-origin-tag">${escapeHtml(l)}</span>`).join('');
+            return `<div class="rank-origin-row"><span class="rank-origin-pair">${escapeHtml(o.pair)}</span><div class="rank-origin-tags">${tags}</div></div>`;
+          }).join('');
+          banner.innerHTML=`<div class="rank-origin-kicker">DERNIER TIRAGE • ORIGINE DES GAINS</div><div class="rank-origin-date">${escapeHtml(dateTxt)}</div>${rows}`;
+        }else{
+          banner.style.display='block';
+          banner.innerHTML=`<div class="rank-origin-kicker">DERNIER TIRAGE • ORIGINE DES GAINS</div><div class="rank-origin-date">${escapeHtml(dateTxt)}</div><div class="muted" style="margin-top:8px;">Aucune paire gagnante n'avait été prédite avant ce tirage pour ce filtre.</div>`;
+        }
+      }
     }
     async function refreshStrategyRanking(force=false){
       if(!state.isAdmin)return null;
       const btn=document.getElementById('btnRefreshRanking');
       const status=document.getElementById('rankingStatus');
       if(force&&btn){btn.disabled=true;btn.textContent='Actualisation…';}
-      if(force&&status)status.textContent='Calcul du classement en cours…';
+      if(force&&status)status.textContent='Analyse des pronostics avant chaque tirage…';
       try{
         const url=apiUrl(force?'/api/two-sur-strategies/ranking/refresh':'/api/two-sur-strategies/ranking');
         const res=await fetch(url,{method:force?'POST':'GET',headers:adminHeaders(),body:force?JSON.stringify({game:state.activeGame}):undefined});
         const d=await res.json().catch(()=>({}));
         if(!res.ok||!d.ok){
-          if(status)status.textContent=d.error||'Erreur lors du calcul du classement.';
+          if(status)status.textContent=d.error||'Erreur lors du calcul.';
           return null;
         }
         state.strategyRanking=d;
         renderStrategyRanking(d);
-        if(force)showToast('Classement des réglages actualisé.');
+        if(force)showToast('Origine & pourcentages actualisés.');
         return d;
       }catch(e){
         if(status)status.textContent=`Erreur réseau : ${e.message}`;
         return null;
       }finally{
-        if(force&&btn){btn.disabled=false;btn.textContent='Actualiser le classement';}
+        if(force&&btn){btn.disabled=false;btn.textContent='Actualiser les résultats';}
       }
     }
     function notifyIfStrategyWonLastDraw(ranking){
-      if(!ranking||!Array.isArray(ranking.winningSettingsOnLastDraw)||!ranking.winningSettingsOnLastDraw.length)return;
-      const w=ranking.winningSettingsOnLastDraw;
-      showToast(w.length===1?`Gagné au dernier tirage : ${shortSettingLabel(w[0].label)}`:`${w.length} réglages ont gagné au dernier tirage !`);
+      if(!ranking||!Array.isArray(ranking.lastDrawOrigins)||!ranking.lastDrawOrigins.length)return;
+      const n=ranking.lastDrawOrigins.length;
+      showToast(n===1?`1 paire gagnante prédite avant le tirage : ${ranking.lastDrawOrigins[0].pair}`:`${n} paires gagnantes prédites avant le dernier tirage !`);
     }
 
     function syncUpcomingFilterButtons(){
@@ -756,15 +755,16 @@
       document.getElementById('activeGameTitle').textContent=meta.title;
       document.getElementById('headerSummary').textContent='Chargement...';
       document.getElementById('pasteRawText').placeholder=meta.pastePlaceholder;
-      state.draws=[];state.lastAgentReport=null;state.twoSurData=null;state.strategyRanking=null;state.anticipatedNumbers=[];state.geminiChatHistory=[];state.pendingDraftDraws=[];state.visitorDaysLimit=target==='ghana'?7:2;
+      state.draws=[];state.lastAgentReport=null;state.twoSurData=null;state.strategyRanking=null;state.activeRankingLookback='global';state.anticipatedNumbers=[];state.geminiChatHistory=[];state.pendingDraftDraws=[];state.visitorDaysLimit=target==='ghana'?7:2;
       state.dailyProno={title:meta.defaultPronoTitle,date:new Date().toISOString().slice(0,10),slotLabel:target==='ghana'?'Tirage 19h':'Jeu 10h',twoSur:'',perm:'',note:''};
       populateLookbackSelect();syncUpcomingFilterButtons();syncDispFilterButtons();
       document.getElementById('pastePreview').innerHTML='';
       document.getElementById('updateImgPreview').innerHTML='';
       document.getElementById('dedupeStatus').textContent='';
+      const rp=document.getElementById('rankingLookbackPills');if(rp)rp.innerHTML='';
       const rb=document.getElementById('rankingLastDrawBanner');if(rb){rb.style.display='none';rb.innerHTML='';}
-      const rs=document.getElementById('rankingStatus');if(rs)rs.textContent='';
-      const rl=document.getElementById('rankingList');if(rl)rl.innerHTML='<div class="muted">Chargement du classement…</div>';
+      const rs=document.getElementById('rankingStatus');if(rs)rs.textContent='Pronostics vérifiés strictement avant chaque tirage.';
+      const rl=document.getElementById('rankingList');if(rl)rl.innerHTML='<div class="muted">Chargement…</div>';
       renderGeminiChatMessages();
       document.getElementById('gameSelectorScreen').classList.remove('visible');
       document.getElementById('appShell').classList.add('visible');
