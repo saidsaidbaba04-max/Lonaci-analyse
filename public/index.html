@@ -170,6 +170,19 @@
     .toast{position:fixed;top:calc(14px + env(safe-area-inset-top));right:14px;z-index:10000;background:var(--card-2);color:var(--text);border:1px solid var(--primary);padding:10px 14px;border-radius:11px;font-size:13px;max-width:calc(100% - 28px);display:none;}
 
     /* Classement des réglages (maquette validée) */
+    .rank-win-banner{background:linear-gradient(135deg,rgba(0,158,96,0.22),rgba(16,185,129,0.10));border:1px solid var(--green-light);border-radius:14px;padding:12px;margin-top:10px;font-weight:400;}
+    .rank-win-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid rgba(52,211,153,0.25);}
+    .rank-win-title{font-size:11px;font-weight:900;letter-spacing:0.6px;text-transform:uppercase;color:var(--green-light);}
+    .rank-win-date{font-size:12px;font-weight:700;color:#ffffff;}
+    .rank-win-sub{font-size:11.5px;font-weight:700;color:#a7f3d0;margin-top:9px;margin-bottom:5px;}
+    .rank-win-chips{display:flex;flex-wrap:wrap;gap:6px;}
+    .rank-win-chip{display:inline-flex;align-items:center;padding:4px 9px;border-radius:999px;background:rgba(9,9,11,0.55);border:1px solid rgba(255,255,255,0.18);color:#ffffff;font-size:11.5px;font-weight:700;white-space:nowrap;}
+    .rank-win-chip.pair{background:rgba(0,158,96,0.28);border-color:var(--green-light);color:#dcfce7;font-size:12px;font-weight:800;}
+    .rank-win-row{margin-top:8px;padding-top:8px;border-top:1px dashed rgba(52,211,153,0.28);}
+    .rank-win-row-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:5px;}
+    .rank-win-row-name{font-size:12.5px;font-weight:800;color:#ffffff;}
+    .rank-win-row-count{font-size:11px;font-weight:700;color:#a7f3d0;}
+
     .rank-row{background:var(--card-2);border:1px solid var(--border);border-radius:14px;padding:12px;margin-top:9px;cursor:pointer;transition:border-color 0.2s ease;}
     .rank-row.is-top{border-color:var(--green-light);background:linear-gradient(135deg,var(--green-soft),var(--card-2) 65%);}
     .rank-row.won-last{border-color:#34d399;box-shadow:0 0 0 1px rgba(52,211,153,0.35);}
@@ -333,7 +346,7 @@
             <div class="sec-body" id="secRanking">
               <div class="muted">Historique réel des plans déclenchés à 100 % des pions. Se met à jour automatiquement à chaque nouveau tirage.</div>
               <button id="btnRefreshRanking" type="button" class="btn amber" style="width:100%;" onclick="refreshStrategyRanking(true)">Actualiser le classement</button>
-              <div id="rankingLastDrawBanner" class="alert-banner-jj" style="display:none;margin-top:10px;margin-bottom:0;"></div>
+              <div id="rankingLastDrawBanner" class="rank-win-banner" style="display:none;"></div>
               <div id="rankingStatus" class="muted" style="margin-top:8px;"></div>
               <div id="rankingList" class="muted" style="margin-top:6px;">Chargement du classement…</div>
             </div>
@@ -585,6 +598,12 @@
     }
 
     /* --- Historique & Classement des réglages --- */
+    function shortSettingLabel(label){
+      return String(label||'')
+        .replace(/\s*\(~?(\d+)\s*jours?\)/i,' (~$1j)')
+        .replace(/\s*avant$/i,'')
+        .trim();
+    }
     function renderStrategyRanking(payload){
       const banner=document.getElementById('rankingLastDrawBanner');
       const status=document.getElementById('rankingStatus');
@@ -592,7 +611,7 @@
       if(!list)return;
       const strategies=(payload&&Array.isArray(payload.strategies))?payload.strategies:[];
       if(!strategies.length){
-        if(banner)banner.style.display='none';
+        if(banner){banner.style.display='none';banner.innerHTML='';}
         if(status)status.textContent='';
         list.innerHTML='<div class="muted">Aucune donnée de classement pour l’instant.</div>';
         return;
@@ -602,11 +621,25 @@
       if(banner){
         if(winners.length>0){
           banner.style.display='block';
-          const parts=winners.map(w=>`${w.label} (${w.pairs.join(', ')})`);
-          banner.textContent=`GAGNÉ SUR LE DERNIER TIRAGE (${ld?`${ld.date} • ${ld.label}`:'dernier tirage'}) : ${parts.join(' • ')}`;
+          const dateTxt=ld?`${ld.date} • ${ld.label}`:'Dernier tirage';
+          const pairSigs=winners.map(w=>Array.from(new Set(w.pairs||[])).sort().join('|'));
+          const allSamePairs=pairSigs.length>0&&pairSigs.every(sig=>sig===pairSigs[0]);
+          if(allSamePairs){
+            const commonPairs=Array.from(new Set(winners[0].pairs||[]));
+            const settingChips=winners.map(w=>`<span class="rank-win-chip">${escapeHtml(shortSettingLabel(w.label))}</span>`).join('');
+            const pairChips=commonPairs.map(p=>`<span class="rank-win-chip pair">${escapeHtml(p)}</span>`).join('');
+            banner.innerHTML=`<div class="rank-win-head"><span class="rank-win-title">Gagné au dernier tirage</span><span class="rank-win-date">${escapeHtml(dateTxt)}</span></div><div class="rank-win-sub">Réglages gagnants (${winners.length})</div><div class="rank-win-chips">${settingChips}</div><div class="rank-win-sub">Two sûr sortis (${commonPairs.length})</div><div class="rank-win-chips">${pairChips}</div>`;
+          }else{
+            const rowsHtml=winners.map(w=>{
+              const pList=Array.from(new Set(w.pairs||[]));
+              const pChips=pList.map(p=>`<span class="rank-win-chip pair">${escapeHtml(p)}</span>`).join('');
+              return `<div class="rank-win-row"><div class="rank-win-row-head"><span class="rank-win-row-name">${escapeHtml(shortSettingLabel(w.label))}</span><span class="rank-win-row-count">${pList.length} paire${pList.length>1?'s':''}</span></div><div class="rank-win-chips">${pChips}</div></div>`;
+            }).join('');
+            banner.innerHTML=`<div class="rank-win-head"><span class="rank-win-title">Gagné au dernier tirage</span><span class="rank-win-date">${escapeHtml(dateTxt)}</span></div>${rowsHtml}`;
+          }
         }else{
           banner.style.display='none';
-          banner.textContent='';
+          banner.innerHTML='';
         }
       }
       if(status){
@@ -676,8 +709,8 @@
     }
     function notifyIfStrategyWonLastDraw(ranking){
       if(!ranking||!Array.isArray(ranking.winningSettingsOnLastDraw)||!ranking.winningSettingsOnLastDraw.length)return;
-      const labels=ranking.winningSettingsOnLastDraw.map(w=>`${w.label} (${w.pairs.join(', ')})`).join(' • ');
-      showToast(`Réglage gagnant : ${labels}`);
+      const w=ranking.winningSettingsOnLastDraw;
+      showToast(w.length===1?`Gagné au dernier tirage : ${shortSettingLabel(w[0].label)}`:`${w.length} réglages ont gagné au dernier tirage !`);
     }
 
     function syncUpcomingFilterButtons(){
@@ -729,7 +762,7 @@
       document.getElementById('pastePreview').innerHTML='';
       document.getElementById('updateImgPreview').innerHTML='';
       document.getElementById('dedupeStatus').textContent='';
-      const rb=document.getElementById('rankingLastDrawBanner');if(rb){rb.style.display='none';rb.textContent='';}
+      const rb=document.getElementById('rankingLastDrawBanner');if(rb){rb.style.display='none';rb.innerHTML='';}
       const rs=document.getElementById('rankingStatus');if(rs)rs.textContent='';
       const rl=document.getElementById('rankingList');if(rl)rl.innerHTML='<div class="muted">Chargement du classement…</div>';
       renderGeminiChatMessages();
