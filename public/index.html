@@ -127,6 +127,7 @@
     .draft-row{background:rgba(9,9,11,0.72);}
     .plan-tag{display:inline-block;font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--primary-soft);color:var(--primary);border:1px solid var(--primary);margin-left:6px;vertical-align:middle;white-space:nowrap;}
     .plan-tag.green{background:var(--green-soft);color:var(--green-light);border-color:var(--green);}
+    .plan-tag.red{background:rgba(239,68,68,0.16);color:#fca5a5;border-color:var(--red);}
     .src-tag{display:inline-block;font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:999px;margin-left:4px;vertical-align:middle;white-space:nowrap;}
     .src-tag.gagnant{background:var(--green-soft);color:var(--green-light);border:1px solid var(--green);}
     .src-tag.machine{background:var(--primary-soft);color:var(--primary);border:1px solid var(--primary);}
@@ -168,6 +169,9 @@
     .view-section{display:none;}
     .view-section.active{display:block;}
     .toast{position:fixed;top:calc(14px + env(safe-area-inset-top));right:14px;z-index:10000;background:var(--card-2);color:var(--text);border:1px solid var(--primary);padding:10px 14px;border-radius:11px;font-size:13px;max-width:calc(100% - 28px);display:none;}
+    .bench-metrics{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:12.5px;}
+    .bench-rank{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:24px;padding:0 7px;border-radius:999px;background:var(--primary-soft);border:1px solid var(--primary);color:var(--primary);font-size:12px;font-weight:900;margin-right:6px;}
+    .bench-rank.top1{background:var(--green-soft);border-color:var(--green-light);color:var(--green-light);}
 
     /* Célébration 2 phases : Vidéo Lion (5s) -> Champagne & Pronostic gagnant (3s) */
     #winCelebration{position:fixed;inset:0;z-index:10050;display:none;background:#000000;overflow:hidden;touch-action:manipulation;}
@@ -298,6 +302,18 @@
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;"><button type="button" class="btn ghost" style="margin-top:0;" onclick="enableTwoSurNotifications()">Activer les alertes</button></div>
             </div>
           </div>
+          <div class="card" style="border-color:var(--primary);">
+            <div class="sec-head" onclick="toggleSection('secBench')"><div class="sec-head-title"><div class="kicker">CLASSEMENT DES STRATÉGIES (BACKTEST RÉEL • 100 % DES PIONS)</div><div class="card-title">Quel réglage est le plus efficace ?</div></div><button type="button" class="toggle-sec-btn" id="btn_secBench">Déplier</button></div>
+            <div class="sec-body collapsed" id="secBench">
+              <div class="muted">Teste tous les réglages du jeu actif en rejouant l'historique sans tricher (uniquement les plans déclenchés à 100 % des pions avant le tirage).</div>
+              <div class="lookback-bar" style="margin-top:10px;">
+                <div><label for="benchWindowSelect" style="margin-top:0;">Période de test</label><select id="benchWindowSelect"><option value="15">15 derniers tirages (rapide)</option><option value="25" selected>25 derniers tirages (recommandé)</option><option value="40">40 derniers tirages (long)</option></select></div>
+                <button id="btnRunBench" type="button" class="btn amber" style="margin-top:0;" onclick="runStrategyBenchmark()">Lancer le classement</button>
+              </div>
+              <div id="benchStatus" class="muted"></div>
+              <div id="benchResults" style="margin-top:8px;"></div>
+            </div>
+          </div>
           <div class="gemini-card"><div class="sec-head" onclick="toggleSection('secChat')"><div class="sec-head-title"><div class="kicker blue">DISCUTER AVEC L'AGENT IA — SCHÉMAS &amp; IMAGES</div><div class="card-title">Montre tes schémas à l'agent</div></div><button type="button" class="toggle-sec-btn" id="btn_secChat">Déplier</button></div><div class="sec-body collapsed" id="secChat"><div id="geminiChatMessages" class="chat-box" style="margin-top:0;"><div class="muted">Explique un schéma ou joins une image ci-dessous.</div></div><label for="geminiChatFile">Joindre une image / capture (optionnel)</label><input id="geminiChatFile" type="file" accept="image/*" onchange="onGeminiChatFileChange()" /><div id="geminiChatFilePreview" style="display:none;margin-top:8px;"><img id="geminiChatThumb" class="chat-thumb" alt="Aperçu" /><button type="button" class="btn danger" style="margin-top:6px;" onclick="clearGeminiChatImage()">Retirer l'image</button></div><label for="geminiChatInput">Ton message / schéma à analyser</label><textarea id="geminiChatInput" placeholder="Ex : Vérifie si quand 18 sort, le 79 revient au tirage suivant."></textarea><div style="display:flex;gap:8px;flex-wrap:wrap;"><button id="btnSendGeminiChat" class="btn blue" onclick="sendGeminiChat()">Envoyer à l'agent</button><button type="button" class="btn ghost" onclick="clearGeminiChat()">Nouvelle discussion</button></div></div></div>
           <div class="card" style="border-color:var(--primary);"><div class="sec-head" onclick="toggleSection('secFollower')"><div class="sec-head-title"><div class="kicker">SUIVI PAR NUMÉRO (GAGNANTS)</div><div class="card-title">Quels numéros sortent le plus après un numéro ?</div></div><button type="button" class="toggle-sec-btn" id="btn_secFollower">Déplier</button></div><div class="sec-body collapsed" id="secFollower"><label for="searchNumInput" style="margin-top:0;">Tape un numéro (1 à 90, ex. 10)</label><input id="searchNumInput" type="number" min="1" max="90" placeholder="ex. 10" oninput="runNumberFollowerSearch()" /><div id="numberFollowerResults"></div></div></div>
           <div class="card" style="border-color:var(--green);"><div class="sec-head" onclick="toggleSection('secProno')"><div class="sec-head-title"><div class="kicker">PUBLICATION VISITEUR</div><div class="card-title">Publier le pronostic du jour</div></div><button type="button" class="toggle-sec-btn" id="btn_secProno">Déplier</button></div><div class="sec-body collapsed" id="secProno"><label for="pronoTitle" style="margin-top:0;">Titre du pronostic</label><input id="pronoTitle" type="text" placeholder="ex. Pronostic Yann jeux 10h" /><div class="grid-2"><div><label for="pronoDate">Date</label><input id="pronoDate" type="date" /></div><div><label for="pronoSlotLabel">Jeu / Créneau</label><input id="pronoSlotLabel" type="text" placeholder="ex. Jeu 10h" /></div></div><div class="grid-2"><div><label for="pronoTwoSur">Two sur</label><input id="pronoTwoSur" type="text" placeholder="ex. 10-40" /></div><div><label for="pronoPerm">Perm</label><input id="pronoPerm" type="text" placeholder="ex. 10-40-20-50" /></div></div><label for="pronoNote">Note (optionnel)</label><textarea id="pronoNote"></textarea><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn" onclick="publishDailyProno()">Valider et afficher côté Visiteur</button><button class="btn amber" onclick="applyAnticipationToProno()">Appliquer les numéros chauds (local)</button></div></div></div>
@@ -331,7 +347,7 @@
   <div id="toast" class="toast"></div>
 
   <script>
-    const EMPTY_MACHINE=[0,0,0,0,0], ADMIN_SECTION_IDS=['secLocal','secAgent','secTwoSur','secChat','secFollower','secProno','secUpdate','secBackup','secHistory'];
+    const EMPTY_MACHINE=[0,0,0,0,0], ADMIN_SECTION_IDS=['secLocal','secAgent','secTwoSur','secBench','secChat','secFollower','secProno','secUpdate','secBackup','secHistory'];
     const GAME_META={
       lonaci:{key:'lonaci',title:'Loto Lonaci 5/90',badge:"Côte d'Ivoire • 5/90",defaultPronoTitle:'Pronostic Yann jeux 10h',cacheKey:'lotopro_full_cache_lonaci',defaultLookback:30,lookbackOptions:[{v:10,label:'10 tirages (~1 jour)'},{v:20,label:'20 tirages (~2 jours)'},{v:30,label:'30 tirages (~3 jours — défaut)'},{v:50,label:'50 tirages (~5 jours)'},{v:70,label:'70 tirages (~7 jours)'},{v:100,label:'100 tirages (~10 jours)'}],pastePlaceholder:"Jeudi 17/12 — Digital Reveil 7h\nGagnants : 30 - 43 - 59 - 86 - 70\nMachine : 38 - 62 - 89 - 76 - 50"},
       ghana:{key:'ghana',title:'Loto Ghana 5/90',badge:'Ghana • 5/90',defaultPronoTitle:'Pronostic Ghana 5/90',cacheKey:'lotopro_full_cache_ghana',defaultLookback:10,lookbackOptions:[{v:3,label:'3 jours avant'},{v:5,label:'5 jours avant'},{v:7,label:'7 jours avant'},{v:10,label:'10 jours avant (défaut)'},{v:14,label:'14 jours avant'},{v:20,label:'20 jours avant'},{v:30,label:'30 jours avant'}],pastePlaceholder:"**19/12/2026 — 19H NATIONAL WEEKLY**\nGagnants : 81 – 20 – 49 – 27 – 87\nMachines : 48 – 09 – 76 – 44 – 24\n\n**18/12/2026 — 19H FRIDAY BONANZA**\nGagnants : 05 – 71 – 77 – 30 – 81\nMachines : 13 – 40 – 63 – 69 – 49"}
@@ -343,6 +359,43 @@
     const escapeHtml=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     const lookbackStorageKey=g=>`lotopro_lookback_${g}`;
     const formatPotoLabel=(pos1,src)=>{const o=Number(pos1)===1?'1er poto':`${pos1}e poto`;return src==='Machine'?`${o} machine`:o;};
+
+    /* --- Classement des stratégies (Backtest réel indépendant) --- */
+    async function runStrategyBenchmark(){
+      if(!state.isAdmin)return showToast('Débloquez le PIN Admin.',true);
+      const btn=document.getElementById('btnRunBench'),st=document.getElementById('benchStatus'),box=document.getElementById('benchResults'),sel=document.getElementById('benchWindowSelect');
+      const win=Number(sel&&sel.value)||25;
+      btn.disabled=true;btn.textContent='Calcul en cours…';
+      st.textContent=`Test historique de tous les réglages ${state.activeGame.toUpperCase()} sur les ${win} derniers tirages…`;
+      box.innerHTML='';
+      try{
+        const res=await fetch(apiUrl('/api/two-sur-strategies/benchmark'),{method:'POST',headers:adminHeaders(),body:JSON.stringify({game:state.activeGame,window:win})});
+        const d=await res.json().catch(()=>({}));
+        if(!res.ok||!d.ok){st.textContent=d.error||'Erreur lors du calcul.';return showToast(d.error||'Erreur.',true);}
+        renderStrategyBenchmark(d);
+        st.textContent=`Classement prêt • ${d.testedDraws} tirages testés (sur ${d.totalDraws} en base).`;
+        showToast('Classement des stratégies mis à jour.');
+      }catch(e){
+        st.textContent='Erreur réseau : '+e.message;
+        showToast('Erreur réseau.',true);
+      }finally{
+        btn.disabled=false;btn.textContent='Lancer le classement';
+      }
+    }
+    function renderStrategyBenchmark(payload){
+      const box=document.getElementById('benchResults');if(!box)return;
+      const list=Array.isArray(payload&&payload.strategies)?payload.strategies:[];
+      if(!list.length){box.innerHTML='<div class="muted">Aucune donnée disponible.</div>';return;}
+      box.innerHTML=list.map((s,i)=>{
+        const pct=Number(s.successRatePercent||0);
+        const trig=Number(s.triggered||0);
+        const tagCls=trig===0?'':(pct>=50?'green':(pct>=20?'':'red'));
+        const borderCol=i===0&&trig>0?'var(--green-light)':(trig===0?'var(--border)':'var(--primary)');
+        const hitBlock=(Array.isArray(s.hitDates)&&s.hitDates.length)?`<div style="font-size:12px;color:var(--green-light);font-weight:800;margin-top:8px;">Réussis (${s.hits}) :</div>${renderDrawDatesList(s.hitDates)}`:'<div class="muted" style="margin-top:6px;">Aucune réussite sur cette période.</div>';
+        const missBlock=(Array.isArray(s.missedDates)&&s.missedDates.length)?`<div style="font-size:12px;color:var(--red);font-weight:800;margin-top:10px;">Échoués (${s.misses}) — 100 % des pions avaient joué :</div>${renderDrawDatesList(s.missedDates)}`:'';
+        return`<div class="insight-box" style="margin-top:8px;border-color:${borderCol};cursor:pointer;" onclick="toggleBlock('benchDet_${i}')"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><strong style="font-size:14.5px;"><span class="bench-rank ${i===0&&trig>0?'top1':''}">#${s.rank||i+1}</span>Stratégie • ${escapeHtml(s.label)}</strong><span class="plan-tag ${tagCls}">${trig>0?`${pct} %`:'0 décl.'}</span></div><div class="bench-metrics"><span style="color:var(--green-light);font-weight:800;">Réussis : ${s.hits}</span><span style="color:var(--red);font-weight:800;">Échoués : ${s.misses}</span><span class="muted">Total déclenchés : ${trig}</span></div><div class="muted" style="font-size:12px;margin-top:3px;">Toucher pour voir les dates</div><div id="benchDet_${i}" style="display:none;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);">${hitBlock}${missBlock}</div></div>`;
+      }).join('');
+    }
 
     /* --- Célébration 2 phases : Vidéo Lion (5s) -> Champagne + Pronostic (3s) --- */
     const winState={phase:'idle',hits:[],lionTimer:null,champTimer:null,fwRaf:null,fwParticles:[],fwBurstTimer:null};
@@ -576,7 +629,7 @@
     async function onLookbackChange(){const sel=document.getElementById('twoSurLookbackSelect');if(!sel)return;const val=Number(sel.value)||currentMeta().defaultLookback;state.lookback=val;localStorage.setItem(lookbackStorageKey(state.activeGame),String(val));const kicker=document.getElementById('twoSurKicker');if(kicker)kicker.textContent=`SUIVI TWO SÛR (PLANS MULTIPLES • RECUL J-${val} → J-1 • MIN 2 PIONS JOUÉS)`;await refreshTwoSurPlans(true);}
     function showToast(msg,isError=false){const el=document.getElementById('toast');el.textContent=msg;el.style.borderColor=isError?'var(--red)':'var(--primary)';el.style.display='block';clearTimeout(window._toastT);window._toastT=setTimeout(()=>{el.style.display='none';},3400);}
     function openGameSelector(){hideWinCelebration();document.getElementById('appShell').classList.remove('visible');document.getElementById('gameSelectorScreen').classList.add('visible');document.body.setAttribute('data-theme','lonaci');window.scrollTo({top:0,behavior:'auto'});}
-    async function selectGame(gameKey){hideWinCelebration();const target=gameKey==='ghana'?'ghana':'lonaci';state.activeGame=target;const meta=currentMeta();document.body.setAttribute('data-theme',target);document.getElementById('activeGameBadge').textContent=meta.badge;document.getElementById('activeGameTitle').textContent=meta.title;document.getElementById('headerSummary').textContent='Chargement...';document.getElementById('pasteRawText').placeholder=meta.pastePlaceholder;state.draws=[];state.lastAgentReport=null;state.twoSurData=null;state.anticipatedNumbers=[];state.geminiChatHistory=[];state.pendingDraftDraws=[];state.visitorDaysLimit=target==='ghana'?7:2;state.dailyProno={title:meta.defaultPronoTitle,date:new Date().toISOString().slice(0,10),slotLabel:target==='ghana'?'Tirage 19h':'Jeu 10h',twoSur:'',perm:'',note:''};populateLookbackSelect();syncUpcomingFilterButtons();syncDispFilterButtons();document.getElementById('pastePreview').innerHTML='';document.getElementById('updateImgPreview').innerHTML='';document.getElementById('dedupeStatus').textContent='';renderGeminiChatMessages();document.getElementById('gameSelectorScreen').classList.remove('visible');document.getElementById('appShell').classList.add('visible');openVisitorView();window.scrollTo({top:0,behavior:'auto'});await loadAllData();}
+    async function selectGame(gameKey){hideWinCelebration();const target=gameKey==='ghana'?'ghana':'lonaci';state.activeGame=target;const meta=currentMeta();document.body.setAttribute('data-theme',target);document.getElementById('activeGameBadge').textContent=meta.badge;document.getElementById('activeGameTitle').textContent=meta.title;document.getElementById('headerSummary').textContent='Chargement...';document.getElementById('pasteRawText').placeholder=meta.pastePlaceholder;state.draws=[];state.lastAgentReport=null;state.twoSurData=null;state.anticipatedNumbers=[];state.geminiChatHistory=[];state.pendingDraftDraws=[];state.visitorDaysLimit=target==='ghana'?7:2;state.dailyProno={title:meta.defaultPronoTitle,date:new Date().toISOString().slice(0,10),slotLabel:target==='ghana'?'Tirage 19h':'Jeu 10h',twoSur:'',perm:'',note:''};populateLookbackSelect();syncUpcomingFilterButtons();syncDispFilterButtons();document.getElementById('pastePreview').innerHTML='';document.getElementById('updateImgPreview').innerHTML='';document.getElementById('dedupeStatus').textContent='';document.getElementById('benchStatus').textContent='';document.getElementById('benchResults').innerHTML='';renderGeminiChatMessages();document.getElementById('gameSelectorScreen').classList.remove('visible');document.getElementById('appShell').classList.add('visible');openVisitorView();window.scrollTo({top:0,behavior:'auto'});await loadAllData();}
     function runStartupSequence(){const splash=document.getElementById('splashScreen'),selector=document.getElementById('gameSelectorScreen');if(sessionStorage.getItem('lotopro_splash_done')==='1'){selector.classList.add('visible');return;}sessionStorage.setItem('lotopro_splash_done','1');splash.classList.add('visible');setTimeout(()=>{selector.classList.add('visible');splash.classList.add('fade-out');setTimeout(()=>{splash.classList.remove('visible');splash.style.display='none';},600);},3000);}
     function toggleSection(id){const b=document.getElementById(id),btn=document.getElementById('btn_'+id);if(!b)return;const c=b.classList.toggle('collapsed');if(btn)btn.textContent=c?'Déplier':'Plier';}
     function setAllSections(open){ADMIN_SECTION_IDS.forEach(id=>{const b=document.getElementById(id),btn=document.getElementById('btn_'+id);if(!b)return;b.classList.toggle('collapsed',!open);if(btn)btn.textContent=open?'Plier':'Déplier';});}
