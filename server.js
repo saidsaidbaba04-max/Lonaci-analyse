@@ -1528,26 +1528,55 @@ const returnDayDiff = (a, b) => {
   if (!Number.isFinite(da) || !Number.isFinite(db)) return 0;
   return Math.max(0, Math.round((db - da) / 86400000));
 };
-function summarizeReturnDelays(delays, currentGap) {
+// horizon = décalage entre la dernière apparition et le tirage/jour CIBLE (prochain tirage).
+// draws : horizon 0 = tirage cible ; days : horizon 0 = jour du dernier tirage (Lonaci, plusieurs tirages/jour),
+//         horizon 1 = jour calendaire suivant (Ghana, 1 tirage/jour).
+function summarizeReturnDelays(delays, currentGap, horizon = 0) {
   const transitions = delays.length;
   const counts = new Map();
   for (const d of delays) counts.set(d, (counts.get(d) || 0) + 1);
   const sorted = Array.from(counts.entries()).map(([delay, count]) => ({ delay, count, ratePercent: transitions > 0 ? Math.round((count / transitions) * 1000) / 10 : 0 })).sort((a, b) => b.count - a.count || a.delay - b.delay);
   const topDelay = sorted[0] || null;
   const avgDelay = transitions > 0 ? Math.round((delays.reduce((u, v) => u + v, 0) / transitions) * 10) / 10 : 0;
-  const enough = transitions >= 2 && topDelay !== null && currentGap !== null;
-  const isDueNow = Boolean(enough && currentGap === topDelay.delay);
-  const isDueSoon = Boolean(enough && !isDueNow && Math.abs(currentGap - topDelay.delay) <= 1);
+  const nextGap = currentGap === null ? null : currentGap + horizon;
+  const enough = transitions >= 2 && topDelay !== null && nextGap !== null;
+  const isDueNow = Boolean(enough && nextGap === topDelay.delay);
+  const isDueSoon = Boolean(enough && !isDueNow && Math.abs(nextGap - topDelay.delay) === 1);
+  const remainingToPeak = topDelay && nextGap !== null ? topDelay.delay - nextGap : null;
   const strength = topDelay ? topDelay.count * 10 + topDelay.ratePercent : 0;
   const dueScore = Math.round(((isDueNow ? 100000 : isDueSoon ? 50000 : 0) + strength) * 10) / 10;
-  return { transitions, topDelay, top3Delays: sorted.slice(0, 3), avgDelay, currentGap, isDueNow, isDueSoon, dueScore, delayHistogram: sorted.slice().sort((a, b) => a.delay - b.delay).slice(0, 40) };
+  return { transitions, topDelay, top3Delays: sorted.slice(0, 3), avgDelay, currentGap, nextGap, remainingToPeak, isDueNow, isDueSoon, dueScore, delayHistogram: sorted.slice().sort((a, b) => a.delay - b.delay).slice(0, 40) };
 }
+
+const convergenceSide = (x, mode) => {
+  const m = x[mode], td = m.topDelay || { delay: null, count: 0, ratePercent: 0 };
+  return { num: x.num, delay: td.delay, count: td.count, transitions: m.transitions, ratePercent: td.ratePercent, wilsonPercent: wilsonScorePercent(td.count, m.transitions), lastSeenDate: x.lastSeenDate, lastSeenLabel: x.lastSeenLabel };
+};
+// Paires de numéros dont le délai de retour n°1 tombe sur le même tirage cible (remaining === targetRemaining).
+function buildReturnConvergences(numbers, mode, targetRemaining, horizonDraws) {
+  const due = numbers.filter(x => x[mode].topDelay && x[mode].transitions >= 2 && x[mode].remainingToPeak === targetRemaining);
+  const out = [];
+  for (let i = 0; i < due.length; i++) for (let j = i + 1; j < due.length; j++) {
+    const [xa, xb] = due[i].num < due[j].num ? [due[i], due[j]] : [due[j], due[i]];
+    const a = convergenceSide(xa, mode), b = convergenceSide(xb, mode);
+    const combinedRatePercent = Math.round(((a.ratePercent + b.ratePercent) / 2) * 10) / 10;
+    const minRatePercent = Math.min(a.ratePercent, b.ratePercent);
+    const totalCount = a.count + b.count;
+    const wilsonAvg = (a.wilsonPercent + b.wilsonPercent) / 2;
+    const score = Math.round((combinedRatePercent * 0.5 + minRatePercent * 0.3 + wilsonAvg * 0.2 + Math.min(totalCount, 20) * 1.5) * 100) / 100;
+    out.push({ pair: `${pad2(a.num)}-${pad2(b.num)}`, nums: [a.num, b.num], a, b, combinedRatePercent, minRatePercent, totalCount, score, horizonDraws, horizonLabel: horizonDraws === 1 ? 'Prochain tirage' : `Dans ${horizonDraws} tirages` });
+  }
+  return out.sort((x, y) => y.score - x.score || y.combinedRatePercent - x.combinedRatePercent || x.pair.localeCompare(y.pair)).slice(0, 30);
+}
+const formatConvergencePair = p => String(p).split('-').map(x => pad2(Number(x))).join(' - ');
+
 function computeNumberReturnStats(chron, game = 'lonaci') {
   const list = Array.isArray(chron) ? chron : [];
   const n = list.length;
   const lastDraw = n ? list[n - 1] : null;
   const idxByNum = Array.from({ length: 91 }, () => []);
   for (let i = 0; i < n; i++) for (const num of new Set(cleanFiveNums((list[i].gagnants || []).slice(0, 5)))) idxByNum[num].push(i);
+  const daysHorizon = game === 'ghana' ? 1 : 0; // Ghana : prochain tirage = jour suivant ; Lonaci : souvent le même jour
   const numbers = [];
   for (let num = 1; num <= 90; num++) {
     const idxs = idxByNum[num], appearances = idxs.length;
@@ -1560,6 +1589,10 @@ function computeNumberReturnStats(chron, game = 'lonaci') {
     const lastSeen = lastIdx >= 0 ? list[lastIdx] : null;
     const currentGapDays = lastSeen && lastDraw ? returnDayDiff(lastSeen.date, lastDraw.date) : null;
     const currentGapDraws = lastIdx >= 0 ? n - 1 - lastIdx : null;
+    const days = summarizeReturnDelays(dayDelays, currentGapDays, daysHorizon);
+    const draws = summarizeReturnDelays(drawDelays, currentGapDraws, 1);
+    days.nextGapDays = days.nextGap; days.daysRemainingToPeak = days.remainingToPeak;
+    draws.nextGapDraws = draws.nextGap; draws.drawsRemainingToPeak = draws.remainingToPeak;
     numbers.push({
       num,
       appearances,
@@ -1568,23 +1601,42 @@ function computeNumberReturnStats(chron, game = 'lonaci') {
       lastSeenLabel: lastSeen ? (lastSeen.label || 'Tirage') : null,
       currentGapDays,
       currentGapDraws,
-      days: summarizeReturnDelays(dayDelays, currentGapDays),
-      draws: summarizeReturnDelays(drawDelays, currentGapDraws)
+      nextGapDraws: currentGapDraws === null ? null : currentGapDraws + 1,
+      days,
+      draws
     });
   }
-  const pickDue = mode => numbers.filter(x => x[mode].isDueNow).sort((a, b) => b[mode].dueScore - a[mode].dueScore || a.num - b.num).slice(0, 12).map(x => ({ num: x.num, delay: x[mode].topDelay.delay, count: x[mode].topDelay.count, ratePercent: x[mode].topDelay.ratePercent, currentGap: x[mode].currentGap, dueScore: x[mode].dueScore }));
-  const pickSoon = mode => numbers.filter(x => x[mode].isDueSoon).sort((a, b) => b[mode].dueScore - a[mode].dueScore || a.num - b.num).slice(0, 12).map(x => ({ num: x.num, delay: x[mode].topDelay.delay, count: x[mode].topDelay.count, ratePercent: x[mode].topDelay.ratePercent, currentGap: x[mode].currentGap, dueScore: x[mode].dueScore }));
+  const pickDue = mode => numbers.filter(x => x[mode].isDueNow).sort((a, b) => b[mode].dueScore - a[mode].dueScore || a.num - b.num).slice(0, 12).map(x => ({ num: x.num, delay: x[mode].topDelay.delay, count: x[mode].topDelay.count, ratePercent: x[mode].topDelay.ratePercent, currentGap: x[mode].currentGap, nextGap: x[mode].nextGap, dueScore: x[mode].dueScore }));
+  const pickSoon = mode => numbers.filter(x => x[mode].isDueSoon).sort((a, b) => b[mode].dueScore - a[mode].dueScore || a.num - b.num).slice(0, 12).map(x => ({ num: x.num, delay: x[mode].topDelay.delay, count: x[mode].topDelay.count, ratePercent: x[mode].topDelay.ratePercent, currentGap: x[mode].currentGap, nextGap: x[mode].nextGap, dueScore: x[mode].dueScore }));
+  const convergentTwoSurDraws = n ? buildReturnConvergences(numbers, 'draws', 0, 1) : [];
+  const convergentTwoSurDays = n ? buildReturnConvergences(numbers, 'days', 0, 1) : [];
+  const upcomingConvergencesDraws = n ? buildReturnConvergences(numbers, 'draws', 1, 2) : [];
+  const upcomingConvergencesDays = n ? buildReturnConvergences(numbers, 'days', 1, 2) : [];
+  const alertPairs = convergentTwoSurDraws.map(p => formatConvergencePair(p.pair));
+  const alertSummary = alertPairs.length ? `Alerte Two sûr : ${alertPairs.slice(0, 3).join(', ')}${alertPairs.length > 3 ? ` (+${alertPairs.length - 3})` : ''} (${alertPairs.length > 1 ? 'tombent' : 'tombent'} ensemble au prochain tirage)` : '';
   return {
     game,
     totalDraws: n,
     lastDrawDate: lastDraw ? lastDraw.date : null,
     lastDrawLabel: lastDraw ? (lastDraw.label || 'Tirage') : null,
     updatedAt: new Date().toISOString(),
+    daysHorizon,
     numbers,
     dueNowDays: pickDue('days'),
     dueNowDraws: pickDue('draws'),
     dueSoonDays: pickSoon('days'),
-    dueSoonDraws: pickSoon('draws')
+    dueSoonDraws: pickSoon('draws'),
+    convergentTwoSur: convergentTwoSurDraws,
+    convergentTwoSurDraws,
+    convergentTwoSurDays,
+    upcomingConvergences: upcomingConvergencesDraws,
+    upcomingConvergencesDraws,
+    upcomingConvergencesDays,
+    convergentNumbersDraws: numbers.filter(x => x.draws.isDueNow).map(x => x.num),
+    convergentNumbersDays: numbers.filter(x => x.days.isDueNow).map(x => x.num),
+    hasAlert: convergentTwoSurDraws.length > 0,
+    hasAlertDays: convergentTwoSurDays.length > 0,
+    alertSummary
   };
 }
 
@@ -1660,7 +1712,7 @@ app.post('/api/prono', requireAdminPin, async (req, res) => {
 });
 
 app.post('/api/draws/dedupe', requireAdminPin, async (req, res) => {
-  try { const game = resolveGame(req); res.json({ ok: true, game, ...(await cleanupDuplicateDraws(game)) }); }
+  try { const game = resolveGame(req); const result = await cleanupDuplicateDraws(game); const fresh = await getFullState(game); let returnStats = null; try { returnStats = computeNumberReturnStats(sortDrawsChronologically(fresh.draws), game); } catch (_) {} res.json({ ok: true, game, ...result, draws: fresh.draws, returnStats }); }
   catch (err) { res.status(500).json({ ok: false, error: err.message }); }
 });
 
@@ -1695,7 +1747,9 @@ app.post('/api/draws', requireAdminPin, async (req, res) => {
       runAutoAgentAfterNewDraws(game, touched).catch(() => {});
     }
     const updated = await getFullState(game);
-    res.json({ ok: true, game, dbMode, addedCount: addedItems.length, replacedCount: replacedItems.length, duplicatesSkipped: 0, agentTriggered: touched.length > 0, strategyRanking, draws: updated.draws });
+    const updatedChron = sortDrawsChronologically(updated.draws);
+    let returnStats = null; try { returnStats = computeNumberReturnStats(updatedChron, game); } catch (_) {}
+    res.json({ ok: true, game, dbMode, addedCount: addedItems.length, replacedCount: replacedItems.length, duplicatesSkipped: 0, agentTriggered: touched.length > 0, strategyRanking, draws: updated.draws, returnStats });
   } catch (err) { res.status(500).json({ ok: false, error: err.message }); }
 });
 
@@ -1705,7 +1759,7 @@ app.delete('/api/draws/:id', requireAdminPin, async (req, res) => {
     if (dbMode === 'mongodb') await cfg.DrawModel.deleteOne({ id }); else { const local = readLocalDb(game); local.draws = local.draws.filter(d => d.id !== id); writeLocalDb(game, local); }
     await refreshAndPersistTwoSurPatterns(game, 2, null).catch(() => {});
     await refreshAndPersistStrategyRanking(game).catch(() => {});
-    const updated = await getFullState(game); res.json({ ok: true, game, draws: updated.draws });
+    const updated = await getFullState(game); let returnStats = null; try { returnStats = computeNumberReturnStats(sortDrawsChronologically(updated.draws), game); } catch (_) {} res.json({ ok: true, game, draws: updated.draws, returnStats });
   } catch (err) { res.status(500).json({ ok: false, error: err.message }); }
 });
 
