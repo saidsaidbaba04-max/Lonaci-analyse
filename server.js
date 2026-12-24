@@ -1519,11 +1519,87 @@ async function buildDeterministicPredictionReply(game, chron, opts = {}) {
   return { prediction, reply, explanation, explanationError, geminiUsed: Boolean(explanation) };
 }
 
+/* =====================================================================
+   STATISTIQUES DE RETOUR — PAR NUMÉRO (1 À 90)
+   Quand un numéro sort, au bout de combien de jours / tirages ressort-il ?
+   ===================================================================== */
+const returnDayDiff = (a, b) => {
+  const da = Date.parse(`${String(a || '').slice(0, 10)}T00:00:00Z`), db = Date.parse(`${String(b || '').slice(0, 10)}T00:00:00Z`);
+  if (!Number.isFinite(da) || !Number.isFinite(db)) return 0;
+  return Math.max(0, Math.round((db - da) / 86400000));
+};
+function summarizeReturnDelays(delays, currentGap) {
+  const transitions = delays.length;
+  const counts = new Map();
+  for (const d of delays) counts.set(d, (counts.get(d) || 0) + 1);
+  const sorted = Array.from(counts.entries()).map(([delay, count]) => ({ delay, count, ratePercent: transitions > 0 ? Math.round((count / transitions) * 1000) / 10 : 0 })).sort((a, b) => b.count - a.count || a.delay - b.delay);
+  const topDelay = sorted[0] || null;
+  const avgDelay = transitions > 0 ? Math.round((delays.reduce((u, v) => u + v, 0) / transitions) * 10) / 10 : 0;
+  const enough = transitions >= 2 && topDelay !== null && currentGap !== null;
+  const isDueNow = Boolean(enough && currentGap === topDelay.delay);
+  const isDueSoon = Boolean(enough && !isDueNow && Math.abs(currentGap - topDelay.delay) <= 1);
+  const strength = topDelay ? topDelay.count * 10 + topDelay.ratePercent : 0;
+  const dueScore = Math.round(((isDueNow ? 100000 : isDueSoon ? 50000 : 0) + strength) * 10) / 10;
+  return { transitions, topDelay, top3Delays: sorted.slice(0, 3), avgDelay, currentGap, isDueNow, isDueSoon, dueScore, delayHistogram: sorted.slice().sort((a, b) => a.delay - b.delay).slice(0, 40) };
+}
+function computeNumberReturnStats(chron, game = 'lonaci') {
+  const list = Array.isArray(chron) ? chron : [];
+  const n = list.length;
+  const lastDraw = n ? list[n - 1] : null;
+  const idxByNum = Array.from({ length: 91 }, () => []);
+  for (let i = 0; i < n; i++) for (const num of new Set(cleanFiveNums((list[i].gagnants || []).slice(0, 5)))) idxByNum[num].push(i);
+  const numbers = [];
+  for (let num = 1; num <= 90; num++) {
+    const idxs = idxByNum[num], appearances = idxs.length;
+    const dayDelays = [], drawDelays = [];
+    for (let k = 1; k < appearances; k++) {
+      dayDelays.push(returnDayDiff(list[idxs[k - 1]].date, list[idxs[k]].date));
+      drawDelays.push(idxs[k] - idxs[k - 1]);
+    }
+    const lastIdx = appearances ? idxs[appearances - 1] : -1;
+    const lastSeen = lastIdx >= 0 ? list[lastIdx] : null;
+    const currentGapDays = lastSeen && lastDraw ? returnDayDiff(lastSeen.date, lastDraw.date) : null;
+    const currentGapDraws = lastIdx >= 0 ? n - 1 - lastIdx : null;
+    numbers.push({
+      num,
+      appearances,
+      transitions: Math.max(0, appearances - 1),
+      lastSeenDate: lastSeen ? lastSeen.date : null,
+      lastSeenLabel: lastSeen ? (lastSeen.label || 'Tirage') : null,
+      currentGapDays,
+      currentGapDraws,
+      days: summarizeReturnDelays(dayDelays, currentGapDays),
+      draws: summarizeReturnDelays(drawDelays, currentGapDraws)
+    });
+  }
+  const pickDue = mode => numbers.filter(x => x[mode].isDueNow).sort((a, b) => b[mode].dueScore - a[mode].dueScore || a.num - b.num).slice(0, 12).map(x => ({ num: x.num, delay: x[mode].topDelay.delay, count: x[mode].topDelay.count, ratePercent: x[mode].topDelay.ratePercent, currentGap: x[mode].currentGap, dueScore: x[mode].dueScore }));
+  const pickSoon = mode => numbers.filter(x => x[mode].isDueSoon).sort((a, b) => b[mode].dueScore - a[mode].dueScore || a.num - b.num).slice(0, 12).map(x => ({ num: x.num, delay: x[mode].topDelay.delay, count: x[mode].topDelay.count, ratePercent: x[mode].topDelay.ratePercent, currentGap: x[mode].currentGap, dueScore: x[mode].dueScore }));
+  return {
+    game,
+    totalDraws: n,
+    lastDrawDate: lastDraw ? lastDraw.date : null,
+    lastDrawLabel: lastDraw ? (lastDraw.label || 'Tirage') : null,
+    updatedAt: new Date().toISOString(),
+    numbers,
+    dueNowDays: pickDue('days'),
+    dueNowDraws: pickDue('draws'),
+    dueSoonDays: pickSoon('days'),
+    dueSoonDraws: pickSoon('draws')
+  };
+}
+
 app.get('/ping', (_req, res) => { res.status(200).json({ ok: true, time: new Date().toISOString() }); });
 app.get('/api/health', (req, res) => { res.json({ ok: true, dbMode, games: ['lonaci', 'ghana'], aiConfigured: Boolean(GEMINI_API_KEY), geminiModel: GEMINI_MODEL, lastDbError }); });
 app.post('/api/auth', (req, res) => { const pin = String((req.body && req.body.pin) || '').trim(); return (!pin || pin !== ADMIN_PIN) ? res.status(401).json({ ok: false, error: 'Code PIN incorrect.' }) : res.json({ ok: true }); });
 app.get('/api/data', async (req, res) => { try { const game = resolveGame(req), d = await getFullState(game); res.json({ ok: true, game, dbMode, aiConfigured: Boolean(GEMINI_API_KEY), draws: d.draws, schemas: d.schemas, dailyProno: d.dailyProno, lastAgentReport: d.lastAgentReport }); } catch (err) { res.status(500).json({ ok: false, error: err.message }); } });
 app.get('/api/agent-report', requireAdminPin, async (req, res) => { try { const game = resolveGame(req), d = await getFullState(game); res.json({ ok: true, game, lastAgentReport: d.lastAgentReport || null }); } catch (err) { res.status(500).json({ ok: false, error: err.message }); } });
+
+app.get('/api/number-return-stats', requireAdminPin, async (req, res) => {
+  try {
+    const game = resolveGame(req), full = await getFullState(game), chron = sortDrawsChronologically(full.draws);
+    res.json({ ok: true, ...computeNumberReturnStats(chron, game) });
+  } catch (err) { res.status(500).json({ ok: false, error: err.message }); }
+});
 
 app.get('/api/two-sur-patterns', requireAdminPin, async (req, res) => {
   try {
