@@ -169,48 +169,36 @@
     .view-section.active{display:block;}
     .toast{position:fixed;top:calc(14px + env(safe-area-inset-top));right:14px;z-index:10000;background:var(--card-2);color:var(--text);border:1px solid var(--primary);padding:10px 14px;border-radius:11px;font-size:13px;max-width:calc(100% - 28px);display:none;}
 
-    /* Origine & Efficacité réelle (maquette validée) */
-    .rank-filter-row{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px;}
-    .rank-filter-pill{padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:var(--card-2);color:#e4e4e7;font-size:12px;font-weight:800;cursor:pointer;transition:all 0.15s ease;}
-    .rank-filter-pill.active{background-color:var(--primary);color:var(--primary-text);border-color:var(--primary);}
-    .rank-section-label{font-size:11px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:var(--muted);margin:12px 0 6px;}
-    .rank-src-card{background:var(--card-2);border:1px solid var(--border);border-radius:14px;padding:12px 13px;margin-top:8px;}
-    .rank-src-card.is-top{border-color:var(--green-light);background:linear-gradient(135deg,rgba(0,158,96,0.14),var(--card-2) 70%);}
-    .rank-src-top{display:flex;align-items:center;justify-content:space-between;gap:8px;}
-    .rank-src-left{display:flex;align-items:center;gap:8px;min-width:0;}
-    .rank-src-badge{display:inline-flex;align-items:center;justify-content:center;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:900;flex-shrink:0;}
-    .rank-src-badge.r1{background:var(--green);color:#ffffff;}
-    .rank-src-badge.r2{background:var(--primary);color:var(--primary-text);}
-    .rank-src-badge.r3{background:#52525b;color:#f4f4f5;}
-    .rank-src-title{font-size:15px;font-weight:800;color:#ffffff;}
-    .rank-src-pct{font-size:21px;font-weight:900;letter-spacing:-0.3px;flex-shrink:0;}
-    .rank-src-pct.r1{color:var(--green-light);}
-    .rank-src-pct.r2{color:var(--primary);}
-    .rank-src-pct.r3{color:#a1a1aa;}
-    .rank-src-sub{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:5px;}
-    .rank-hits-btn{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;background:var(--green-soft);border:1px solid var(--green-light);color:var(--green-light);font-size:12px;font-weight:800;cursor:pointer;}
-    .rank-hits-btn:active{transform:scale(0.97);}
-    .rank-hits-drawer{margin-top:9px;padding-top:8px;border-top:1px dashed rgba(52,211,153,0.3);display:flex;flex-direction:column;gap:7px;}
-    .rank-hit-row{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;background:rgba(9,9,11,0.55);border:1px solid var(--border);border-radius:10px;padding:8px 10px;}
-    .rank-hit-info{flex:1;min-width:0;}
-    .rank-hit-date{font-size:12px;font-weight:800;color:#ffffff;}
-    .rank-hit-nums{font-size:11.5px;color:var(--green-light);font-weight:700;margin-top:1px;}
-    .rank-bar-wrap{width:100%;height:6px;border-radius:999px;background:rgba(255,255,255,0.09);overflow:hidden;margin:9px 0 6px;}
-    .rank-bar-fill{height:100%;border-radius:999px;transition:width 0.35s ease;}
-    .rank-bar-fill.r1{background:linear-gradient(90deg,#009e60,#34d399);}
-    .rank-bar-fill.r2{background:linear-gradient(90deg,#f59e0b,#ff7f11);}
-    .rank-bar-fill.r3{background:#71717a;}
-    .rank-src-best{font-size:11.5px;color:#9ca3af;}
-    .rank-src-topk{font-size:11.5px;color:#d4d4d8;margin-top:4px;line-height:1.45;}
-    .rank-src-topk b{color:var(--green-light);font-weight:800;}
-
-    .rank-origin-card{background:linear-gradient(135deg,rgba(0,158,96,0.16),rgba(12,12,16,0.92));border:1px solid var(--green-light);border-radius:14px;padding:12px 13px;margin-top:12px;}
-    .rank-origin-kicker{font-size:11px;font-weight:900;letter-spacing:0.6px;text-transform:uppercase;color:var(--green-light);}
-    .rank-origin-date{font-size:13.5px;font-weight:800;color:#ffffff;margin-top:2px;padding-bottom:8px;border-bottom:1px solid rgba(52,211,153,0.22);}
-    .rank-origin-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:8px;}
-    .rank-origin-pair{display:inline-flex;align-items:center;justify-content:center;padding:4px 12px;border-radius:999px;background:var(--green);color:#ffffff;font-size:12.5px;font-weight:900;letter-spacing:0.3px;flex-shrink:0;}
-    .rank-origin-tags{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end;}
-    .rank-origin-tag{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;background:rgba(9,9,11,0.7);border:1px solid var(--border);color:#e4e4e7;font-size:11px;font-weight:700;white-space:nowrap;}
+    /* Statistiques de retour par numéro */
+    .ret-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:10px;}
+    .ret-mode-row{display:flex;gap:7px;flex-wrap:wrap;}
+    .ret-refresh-btn{margin-top:0;padding:7px 14px;font-size:12px;}
+    .ret-due-box{background:linear-gradient(135deg,rgba(0,158,96,0.16),rgba(12,12,16,0.92));border:1px solid var(--green-light);border-radius:14px;padding:12px 13px;margin-top:12px;}
+    .ret-due-kicker{font-size:11px;font-weight:900;letter-spacing:0.6px;text-transform:uppercase;color:var(--green-light);}
+    .ret-due-list{display:flex;flex-direction:column;gap:7px;margin-top:8px;}
+    .ret-due-item{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;text-align:left;background:rgba(9,9,11,0.6);border:1px solid var(--border);border-radius:12px;padding:7px 10px;color:#e4e4e7;font-size:12.5px;font-weight:700;cursor:pointer;}
+    .ret-due-item.soon{opacity:0.92;}
+    .ret-due-item:active{transform:scale(0.98);}
+    .ret-due-peak{color:#ffffff;font-weight:800;}
+    .ret-due-gap{color:var(--muted);font-weight:700;}
+    .ret-controls{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;}
+    .ret-controls input,.ret-controls select{margin-top:0;}
+    @media (max-width:420px){.ret-controls{grid-template-columns:1fr;}}
+    .ret-list{display:flex;flex-direction:column;gap:8px;margin-top:12px;}
+    .ret-card{background:var(--card-2);border:1px solid var(--border);border-radius:14px;padding:11px 12px;scroll-margin-top:80px;}
+    .ret-card.is-due{border-color:var(--green-light);background:linear-gradient(135deg,rgba(0,158,96,0.14),var(--card-2) 70%);}
+    .ret-card.is-soon{border-color:#f59e0b;}
+    .ret-card.is-focus{box-shadow:0 0 0 2px var(--primary);}
+    .ret-card-head{display:flex;align-items:center;gap:9px;}
+    .ret-card-head .ball{flex-shrink:0;}
+    .ret-badge{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;font-size:10.5px;font-weight:900;letter-spacing:0.4px;}
+    .ret-badge.due{background:var(--green);color:#ffffff;}
+    .ret-badge.soon{background:#f59e0b;color:#1c1917;}
+    .ret-app{margin-left:auto;font-size:11.5px;color:var(--muted);font-weight:700;}
+    .ret-main{font-size:14px;font-weight:800;color:#ffffff;margin-top:7px;line-height:1.4;}
+    .ret-main b{color:var(--green-light);}
+    .ret-sub{font-size:12px;color:#d4d4d8;margin-top:4px;line-height:1.5;}
+    .ret-sub span{color:var(--muted);font-weight:800;}
 
     /* Célébration 2 phases : Vidéo Lion (5s) -> Champagne & Pronostic gagnant (3s) */
     #winCelebration{position:fixed;inset:0;z-index:10050;display:none;background:#000000;overflow:hidden;touch-action:manipulation;}
@@ -299,7 +287,29 @@
         <div id="pinGateCard" class="card" style="border-color:var(--primary);"><div class="kicker">ACCÈS ADMINISTRATEUR</div><div class="card-title">Entrez votre code PIN Admin</div><input id="adminPinInput" type="password" placeholder="Code PIN" /><button class="btn amber" onclick="verifyAdminPin()">Débloquer l'espace Admin</button></div>
         <div id="adminWorkspace" style="display:none;">
           <div class="admin-toolbar"><div style="display:flex;gap:8px;flex-wrap:wrap;"><button type="button" class="btn ghost" style="margin-top:0;" onclick="setAllSections(true)">Tout déplier</button><button type="button" class="btn ghost" style="margin-top:0;" onclick="setAllSections(false)">Tout plier</button></div><button type="button" class="btn ghost" style="margin-top:0;" onclick="lockAdminView()">Verrouiller PIN</button></div>
-          <div class="alert-card"><div class="sec-head" onclick="toggleSection('secLocal')"><div class="sec-head-title"><div class="kicker">CALCUL LOCAL — NUMÉROS CHAUDS &amp; SUIVANTS (GAGNANTS)</div><div class="card-title">Chauds du moment &amp; Top 5 suivants</div></div><button type="button" class="toggle-sec-btn" id="btn_secLocal">Déplier</button></div><div class="sec-body collapsed" id="secLocal"><div id="autoPatternAlertBody" class="muted">Analyse en cours...</div></div></div>
+          <div class="card" style="border-color:var(--primary);" id="returnStatsCard">
+            <div class="sec-head" onclick="toggleSection('secReturnStats')"><div class="sec-head-title"><div class="kicker">STATISTIQUES DE RETOUR — PAR NUMÉRO (1 À 90)</div><div class="card-title">Quand un numéro sort, au bout de combien de jours/tirages ressort-il le plus souvent ?</div></div><button type="button" class="toggle-sec-btn" id="btn_secReturnStats">Plier</button></div>
+            <div class="sec-body" id="secReturnStats">
+              <div id="returnStatsStatus" class="muted">Chargement des statistiques de retour…</div>
+              <div class="ret-toolbar">
+                <div class="ret-mode-row">
+                  <button type="button" id="retModeDays" class="filter-pill active-green" onclick="setReturnStatsMode('days')">En jours (J+X)</button>
+                  <button type="button" id="retModeDraws" class="filter-pill" onclick="setReturnStatsMode('draws')">En tirages (T+X)</button>
+                </div>
+                <button type="button" id="btnRefreshReturnStats" class="btn ghost ret-refresh-btn" onclick="refreshNumberReturnStats(true)">Actualiser</button>
+              </div>
+              <div id="returnStatsDueBox" class="ret-due-box" style="display:none;"></div>
+              <div class="ret-controls">
+                <input id="returnStatsSearch" type="number" min="1" max="90" inputmode="numeric" placeholder="Rechercher un numéro (1-90)..." oninput="renderNumberReturnStats()" />
+                <select id="returnStatsSort" onchange="renderNumberReturnStats()">
+                  <option value="due">À surveiller en priorité</option>
+                  <option value="regular">Retour le plus régulier</option>
+                  <option value="num">Numéro 1 → 90</option>
+                </select>
+              </div>
+              <div id="returnStatsList" class="ret-list"><div class="muted">Chargement…</div></div>
+            </div>
+          </div>
           <div class="gemini-card"><div class="sec-head" onclick="toggleSection('secAgent')"><div class="sec-head-title"><div class="kicker blue">AGENT IA GEMINI — RÉSULTATS &amp; % HISTORIQUES</div><div class="card-title">Dernière proposition de l'agent</div></div><button type="button" class="toggle-sec-btn" id="btn_secAgent">Plier</button></div><div class="sec-body" id="secAgent"><div id="agentSingleResultBox" class="insight-box" style="margin-top:0;"><div class="muted">Aucune analyse pour l'instant. Ajoute un nouveau tirage ou clique sur vérifier.</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;"><button id="btnActivateGemini" class="btn blue" style="margin-top:0;" onclick="activateGeminiAnalysis()">Lancer une vérification</button><button type="button" class="btn ghost" style="margin-top:0;" onclick="refreshAutoAgentReport()">Actualiser</button></div></div></div>
           <div class="card" style="border-color:var(--green);">
             <div class="sec-head" onclick="toggleSection('secTwoSur')"><div class="sec-head-title"><div id="twoSurKicker" class="kicker">SUIVI TWO SÛR (PLANS MULTIPLES • MIN 2 PIONS JOUÉS • GAGNANTS &amp; MACHINE)</div><div class="card-title">Two sûr, déplacements X &amp; potos croisés</div></div><button type="button" class="toggle-sec-btn" id="btn_secTwoSur">Plier</button></div>
@@ -342,28 +352,9 @@
             </div>
           </div>
 
-          <!-- Section indépendante : Origine & Efficacité réelle -->
-          <div class="card" style="border-color:var(--primary);">
-            <div class="sec-head" onclick="toggleSection('secRanking')">
-              <div class="sec-head-title">
-                <div class="kicker">ORIGINE &amp; EFFICACITÉ RÉELLE</div>
-                <div class="card-title">Quelle option gagne le plus ?</div>
-              </div>
-              <button type="button" class="toggle-sec-btn" id="btn_secRanking">Plier</button>
-            </div>
-            <div class="sec-body" id="secRanking">
-              <div id="rankingStatus" class="muted">Pronostics vérifiés strictement avant chaque tirage.</div>
-              <div id="rankingLookbackPills" class="rank-filter-row"></div>
-              <div class="rank-section-label">CLASSEMENT DES OPTIONS</div>
-              <div id="rankingList" class="muted">Chargement…</div>
-              <div id="rankingLastDrawBanner" class="rank-origin-card" style="display:none;"></div>
-              <button id="btnRefreshRanking" type="button" class="btn ghost" style="width:100%;margin-top:12px;" onclick="refreshStrategyRanking(true)">Actualiser les résultats</button>
-            </div>
-          </div>
-
           <div class="gemini-card"><div class="sec-head" onclick="toggleSection('secChat')"><div class="sec-head-title"><div class="kicker blue">DISCUTER AVEC L'AGENT IA — SCHÉMAS &amp; IMAGES</div><div class="card-title">Montre tes schémas à l'agent</div></div><button type="button" class="toggle-sec-btn" id="btn_secChat">Déplier</button></div><div class="sec-body collapsed" id="secChat"><div id="geminiChatMessages" class="chat-box" style="margin-top:0;"><div class="muted">Explique un schéma ou joins une image ci-dessous.</div></div><label for="geminiChatFile">Joindre une image / capture (optionnel)</label><input id="geminiChatFile" type="file" accept="image/*" onchange="onGeminiChatFileChange()" /><div id="geminiChatFilePreview" style="display:none;margin-top:8px;"><img id="geminiChatThumb" class="chat-thumb" alt="Aperçu" /><button type="button" class="btn danger" style="margin-top:6px;" onclick="clearGeminiChatImage()">Retirer l'image</button></div><label for="geminiChatInput">Ton message / schéma à analyser</label><textarea id="geminiChatInput" placeholder="Ex : Vérifie si quand 18 sort, le 79 revient au tirage suivant."></textarea><div style="display:flex;gap:8px;flex-wrap:wrap;"><button id="btnSendGeminiChat" class="btn blue" onclick="sendGeminiChat()">Envoyer à l'agent</button><button type="button" class="btn ghost" onclick="clearGeminiChat()">Nouvelle discussion</button></div></div></div>
           <div class="card" style="border-color:var(--primary);"><div class="sec-head" onclick="toggleSection('secFollower')"><div class="sec-head-title"><div class="kicker">SUIVI PAR NUMÉRO (GAGNANTS)</div><div class="card-title">Quels numéros sortent le plus après un numéro ?</div></div><button type="button" class="toggle-sec-btn" id="btn_secFollower">Déplier</button></div><div class="sec-body collapsed" id="secFollower"><label for="searchNumInput" style="margin-top:0;">Tape un numéro (1 à 90, ex. 10)</label><input id="searchNumInput" type="number" min="1" max="90" placeholder="ex. 10" oninput="runNumberFollowerSearch()" /><div id="numberFollowerResults"></div></div></div>
-          <div class="card" style="border-color:var(--green);"><div class="sec-head" onclick="toggleSection('secProno')"><div class="sec-head-title"><div class="kicker">PUBLICATION VISITEUR</div><div class="card-title">Publier le pronostic du jour</div></div><button type="button" class="toggle-sec-btn" id="btn_secProno">Déplier</button></div><div class="sec-body collapsed" id="secProno"><label for="pronoTitle" style="margin-top:0;">Titre du pronostic</label><input id="pronoTitle" type="text" placeholder="ex. Pronostic Yann jeux 10h" /><div class="grid-2"><div><label for="pronoDate">Date</label><input id="pronoDate" type="date" /></div><div><label for="pronoSlotLabel">Jeu / Créneau</label><input id="pronoSlotLabel" type="text" placeholder="ex. Jeu 10h" /></div></div><div class="grid-2"><div><label for="pronoTwoSur">Two sur</label><input id="pronoTwoSur" type="text" placeholder="ex. 10-40" /></div><div><label for="pronoPerm">Perm</label><input id="pronoPerm" type="text" placeholder="ex. 10-40-20-50" /></div></div><label for="pronoNote">Note (optionnel)</label><textarea id="pronoNote"></textarea><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn" onclick="publishDailyProno()">Valider et afficher côté Visiteur</button><button class="btn amber" onclick="applyAnticipationToProno()">Appliquer les numéros chauds (local)</button></div></div></div>
+          <div class="card" style="border-color:var(--green);"><div class="sec-head" onclick="toggleSection('secProno')"><div class="sec-head-title"><div class="kicker">PUBLICATION VISITEUR</div><div class="card-title">Publier le pronostic du jour</div></div><button type="button" class="toggle-sec-btn" id="btn_secProno">Déplier</button></div><div class="sec-body collapsed" id="secProno"><label for="pronoTitle" style="margin-top:0;">Titre du pronostic</label><input id="pronoTitle" type="text" placeholder="ex. Pronostic Yann jeux 10h" /><div class="grid-2"><div><label for="pronoDate">Date</label><input id="pronoDate" type="date" /></div><div><label for="pronoSlotLabel">Jeu / Créneau</label><input id="pronoSlotLabel" type="text" placeholder="ex. Jeu 10h" /></div></div><div class="grid-2"><div><label for="pronoTwoSur">Two sur</label><input id="pronoTwoSur" type="text" placeholder="ex. 10-40" /></div><div><label for="pronoPerm">Perm</label><input id="pronoPerm" type="text" placeholder="ex. 10-40-20-50" /></div></div><label for="pronoNote">Note (optionnel)</label><textarea id="pronoNote"></textarea><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn" onclick="publishDailyProno()">Valider et afficher côté Visiteur</button></div></div></div>
           <div class="card" style="border-color:var(--primary);"><div class="sec-head" onclick="toggleSection('secUpdate')"><div class="sec-head-title"><div class="kicker">MISE À JOUR DES RÉSULTATS</div><div class="card-title">Copier-coller, Image ou Manuel</div></div><button type="button" class="toggle-sec-btn" id="btn_secUpdate">Déplier</button></div><div class="sec-body collapsed" id="secUpdate"><div class="sub-tabs" style="margin-top:0;"><button id="tabUpdatePaste" class="sub-tab active" onclick="switchUpdateTab('paste')">Option Copier-Coller</button><button id="tabUpdateImage" class="sub-tab" onclick="switchUpdateTab('image')">Option Image</button><button id="tabUpdateManual" class="sub-tab" onclick="switchUpdateTab('manual')">Option Manuel</button></div><div id="panelUpdatePaste"><label for="pasteDefaultDate">Date par défaut (si une ligne n'a pas de date)</label><input id="pasteDefaultDate" type="date" /><label for="pasteSourceIndex">Numéro de bloc / image</label><select id="pasteSourceIndex"><option value="1">Bloc / Image 1</option><option value="2">Bloc / Image 2 (suite de l'image 1)</option><option value="3">Bloc / Image 3 (suite de l'image 2)</option><option value="4">Bloc / Image 4 (suite de l'image 3)</option></select><label for="pasteRawText">Collez ici les tirages (jeux, gagnants, machines)</label><textarea id="pasteRawText" style="min-height:140px;" placeholder="Jeudi 17/12 — Digital Reveil 7h&#10;Gagnants : 30 - 43 - 59 - 86 - 70&#10;Machine : 38 - 62 - 89 - 76 - 50"></textarea><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn blue" onclick="parsePastedTextToDraft()">Analyser le copier-coller &amp; préparer l'aperçu</button><button class="btn ghost" onclick="document.getElementById('pasteRawText').value=''">Vider le texte</button></div><div id="pasteStatus" class="muted" style="margin-top:8px;"></div><div id="pastePreview"></div></div><div id="panelUpdateImage" style="display:none;"><label for="updateImgFiles">Captures de la liste qui défile</label><input id="updateImgFiles" type="file" accept="image/*" multiple /><label for="updateImgDate">Date par défaut</label><input id="updateImgDate" type="date" /><button class="btn blue" onclick="validateAndUpdateFromImage()">Extraire &amp; préparer l'aperçu modifiable</button><div id="updateImgStatus" class="muted" style="margin-top:8px;"></div><div id="updateImgPreview"></div></div><div id="panelUpdateManual" style="display:none;"><div class="grid-2"><div><label for="drawDate">Date</label><input id="drawDate" type="date" /></div><div><label for="drawLabel">Nom du tirage</label><input id="drawLabel" type="text" placeholder="ex. Digital 23h" /></div></div><div class="grid-2"><div><label for="drawGagnants">5 Gagnants</label><input id="drawGagnants" type="text" placeholder="ex. 29 - 31 - 86 - 27 - 30" /></div><div><label for="drawMachine">5 Machines (optionnel)</label><input id="drawMachine" type="text" placeholder="ex. 76 - 87 - 38 - 6 - 79" /></div></div><button id="btnAddManualDraw" class="btn" onclick="addAdminDraw()">Valider &amp; écraser si même date/résultat</button></div></div></div>
           <div class="card" style="border-color:var(--primary);"><div class="sec-head" onclick="toggleSection('secBackup')"><div class="sec-head-title"><div class="kicker">SAUVEGARDE &amp; RESTAURATION</div><div class="card-title">Exporter ou restaurer tous tes résultats</div></div><button type="button" class="toggle-sec-btn" id="btn_secBackup">Déplier</button></div><div class="sec-body collapsed" id="secBackup"><div class="muted">Garde une copie de tes tirages pour ce jeu afin de tout remettre en 1 clic.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;"><button type="button" class="btn amber" style="margin-top:0;" onclick="exportDrawsJson()">Télécharger (.json)</button><button type="button" class="btn ghost" style="margin-top:0;" onclick="copyDrawsAsText()">Copier en texte</button></div><label for="importBackupFile" style="margin-top:12px;">Restaurer depuis un fichier .json</label><input id="importBackupFile" type="file" accept=".json,application/json" onchange="importDrawsJson(event)" /><div id="backupStatus" class="muted" style="margin-top:8px;"></div></div></div>
           <div class="card"><div class="sec-head" onclick="toggleSection('secHistory')"><div class="sec-head-title"><div class="kicker">BASE DES RÉSULTATS</div><div class="card-title">Gérer ou supprimer des tirages</div></div><button type="button" class="toggle-sec-btn" id="btn_secHistory">Déplier</button></div><div class="sec-body collapsed" id="secHistory"><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;"><button id="btnDedupeDraws" type="button" class="btn amber" style="margin-top:0;" onclick="dedupeDrawsNow()">Supprimer les doublons en base</button></div><div id="dedupeStatus" class="muted" style="margin-bottom:8px;"></div><div id="adminDrawsList"></div></div></div>
@@ -394,12 +385,12 @@
   <div id="toast" class="toast"></div>
 
   <script>
-    const EMPTY_MACHINE=[0,0,0,0,0], ADMIN_SECTION_IDS=['secLocal','secAgent','secTwoSur','secRanking','secChat','secFollower','secProno','secUpdate','secBackup','secHistory'];
+    const EMPTY_MACHINE=[0,0,0,0,0], ADMIN_SECTION_IDS=['secReturnStats','secAgent','secTwoSur','secChat','secFollower','secProno','secUpdate','secBackup','secHistory'];
     const GAME_META={
       lonaci:{key:'lonaci',title:'Loto Lonaci 5/90',badge:"Côte d'Ivoire • 5/90",defaultPronoTitle:'Pronostic Yann jeux 10h',cacheKey:'lotopro_full_cache_lonaci',defaultLookback:30,lookbackOptions:[{v:10,label:'10 tirages (~1 jour)'},{v:20,label:'20 tirages (~2 jours)'},{v:30,label:'30 tirages (~3 jours — défaut)'},{v:50,label:'50 tirages (~5 jours)'},{v:70,label:'70 tirages (~7 jours)'},{v:100,label:'100 tirages (~10 jours)'}],pastePlaceholder:"Jeudi 17/12 — Digital Reveil 7h\nGagnants : 30 - 43 - 59 - 86 - 70\nMachine : 38 - 62 - 89 - 76 - 50"},
       ghana:{key:'ghana',title:'Loto Ghana 5/90',badge:'Ghana • 5/90',defaultPronoTitle:'Pronostic Ghana 5/90',cacheKey:'lotopro_full_cache_ghana',defaultLookback:10,lookbackOptions:[{v:3,label:'3 jours avant'},{v:5,label:'5 jours avant'},{v:7,label:'7 jours avant'},{v:10,label:'10 jours avant (défaut)'},{v:14,label:'14 jours avant'},{v:20,label:'20 jours avant'},{v:30,label:'30 jours avant'}],pastePlaceholder:"**19/12/2026 — 19H NATIONAL WEEKLY**\nGagnants : 81 – 20 – 49 – 27 – 87\nMachines : 48 – 09 – 76 – 44 – 24\n\n**18/12/2026 — 19H FRIDAY BONANZA**\nGagnants : 05 – 71 – 77 – 30 – 81\nMachines : 13 – 40 – 63 – 69 – 49"}
     };
-    const state={activeGame:'lonaci',draws:[],dailyProno:{title:'Pronostic Yann jeux 10h',date:new Date().toISOString().slice(0,10),slotLabel:'Jeu 10h',twoSur:'',perm:'',note:''},lastAgentReport:null,twoSurData:null,strategyRanking:null,activeRankingLookback:'global',activeTwoSurTab:'played',lookback:30,upcomingMinHits:2,dispFilters:{min3:false,confluence:false,rate60:false,together:false},crossWindow:'next',pin:localStorage.getItem('lotopro_admin_pin')||'',isAdmin:false,visitorDaysLimit:2,anticipatedNumbers:[],geminiChatHistory:[],geminiChatImage:null,pendingDraftDraws:[],batchDate:new Date().toISOString().slice(0,10),activeDraftTarget:'paste',isSavingDraw:false};
+    const state={activeGame:'lonaci',draws:[],dailyProno:{title:'Pronostic Yann jeux 10h',date:new Date().toISOString().slice(0,10),slotLabel:'Jeu 10h',twoSur:'',perm:'',note:''},lastAgentReport:null,twoSurData:null,returnStats:null,returnStatsMode:'days',returnStatsFocus:null,activeTwoSurTab:'played',lookback:30,upcomingMinHits:2,dispFilters:{min3:false,confluence:false,rate60:false,together:false},crossWindow:'next',pin:localStorage.getItem('lotopro_admin_pin')||'',isAdmin:false,visitorDaysLimit:2,geminiChatHistory:[],geminiChatImage:null,pendingDraftDraws:[],batchDate:new Date().toISOString().slice(0,10),activeDraftTarget:'paste',isSavingDraw:false};
     const MONTHS_FR={janvier:'01',fevrier:'02','février':'02',mars:'03',avril:'04',mai:'05',juin:'06',juillet:'07',aout:'08','août':'08',septembre:'09',octobre:'10',novembre:'11',decembre:'12','décembre':'12'};
     const currentMeta=()=>state.activeGame==='ghana'?GAME_META.ghana:GAME_META.lonaci, isGhana=()=>state.activeGame==='ghana';
     const apiUrl=p=>`${p}${p.includes('?')?'&':'?'}game=${encodeURIComponent(state.activeGame)}`;
@@ -606,139 +597,111 @@
       if(bMan){bMan.disabled=state.isSavingDraw;bMan.textContent=state.isSavingDraw?'Enregistrement en cours…':'Valider & écraser si même date/résultat';}
     }
 
-    /* --- Origine & Efficacité réelle (3 sources, strictement avant chaque tirage) --- */
-    function shortSettingLabel(label){
-      return String(label||'')
-        .replace(/\s*\(~?(\d+)\s*jours?\)/i,' (~$1j)')
-        .replace(/\s*avant$/i,'')
-        .trim();
+    /* --- Statistiques de retour par numéro (1 à 90) --- */
+    function retDelayLabel(mode,delay){return (mode==='draws'?'T+':'J+')+delay;}
+    function retGapLabel(mode,gap){if(gap===null||gap===undefined)return 'jamais sorti';return mode==='draws'?`${gap} tirage${gap>1?'s':''}`:`${gap} j`;}
+    function retNum1(v){const n=Number(v||0);return (Math.round(n*10)/10).toFixed(1).replace('.',',');}
+    function retPct(v){const n=Number(v||0);if(!Number.isFinite(n)||n<=0)return '0 %';return (n%1===0?String(n):n.toFixed(1).replace('.',','))+' %';}
+    function setReturnStatsMode(mode){
+      state.returnStatsMode=mode==='draws'?'draws':'days';
+      state.returnStatsFocus=null;
+      renderNumberReturnStats();
     }
-    function formatPctFr(val){
-      const n=Number(val||0);
-      if(!Number.isFinite(n)||n<=0)return'0 %';
-      return (n%1===0?String(n):n.toFixed(1).replace('.',','))+' %';
+    function focusReturnStatNumber(num){
+      const inp=document.getElementById('returnStatsSearch');
+      if(inp)inp.value=String(num);
+      state.returnStatsFocus=Number(num);
+      const body=document.getElementById('secReturnStats');
+      if(body&&body.classList.contains('collapsed'))toggleSection('secReturnStats');
+      renderNumberReturnStats();
+      const card=document.getElementById('retCard_'+Number(num));
+      if(card&&card.scrollIntoView)card.scrollIntoView({behavior:'smooth',block:'center'});
     }
-    function setRankingLookback(val){
-      state.activeRankingLookback=String(val||'global');
-      renderStrategyRanking(state.strategyRanking);
-    }
-    function renderStrategyRanking(payload){
-      const pillsEl=document.getElementById('rankingLookbackPills');
-      const banner=document.getElementById('rankingLastDrawBanner');
-      const status=document.getElementById('rankingStatus');
-      const list=document.getElementById('rankingList');
+    function renderNumberReturnStats(){
+      const status=document.getElementById('returnStatsStatus');
+      const dueBox=document.getElementById('returnStatsDueBox');
+      const list=document.getElementById('returnStatsList');
       if(!list)return;
-
-      if(!payload||!Array.isArray(payload.globalSources)){
-        if(pillsEl)pillsEl.innerHTML='';
-        if(banner){banner.style.display='none';banner.innerHTML='';}
+      const mode=state.returnStatsMode==='draws'?'draws':'days';
+      const bDays=document.getElementById('retModeDays'),bDraws=document.getElementById('retModeDraws');
+      if(bDays)bDays.classList.toggle('active-green',mode==='days');
+      if(bDraws)bDraws.classList.toggle('active-green',mode==='draws');
+      const data=state.returnStats;
+      if(!data||!Array.isArray(data.numbers)){
+        if(status)status.textContent=state.isAdmin?'Chargement des statistiques de retour…':'Débloquez le PIN Admin pour voir ces statistiques.';
+        if(dueBox){dueBox.style.display='none';dueBox.innerHTML='';}
         list.innerHTML='<div class="muted">Aucune donnée pour l’instant.</div>';
         return;
       }
+      if(status)status.textContent=`${data.totalDraws||0} tirages${data.lastDrawDate?` • Dernier tirage : ${data.lastDrawDate}${data.lastDrawLabel?` (${data.lastDrawLabel})`:''}`:''} • Mode ${mode==='days'?'en jours (J+X)':'en tirages (T+X)'}`;
 
-      const opts=Array.isArray(payload.lookbackOptions)&&payload.lookbackOptions.length?payload.lookbackOptions:currentMeta().lookbackOptions;
-      if(state.activeRankingLookback!=='global'&&!(payload.byLookback&&payload.byLookback[state.activeRankingLookback])){
-        state.activeRankingLookback='global';
+      if(dueBox){
+        const due=data.numbers.filter(x=>x[mode]&&x[mode].isDueNow).sort((a,b)=>b[mode].dueScore-a[mode].dueScore||a.num-b.num).slice(0,12);
+        const soon=data.numbers.filter(x=>x[mode]&&x[mode].isDueSoon).sort((a,b)=>b[mode].dueScore-a[mode].dueScore||a.num-b.num).slice(0,8);
+        const item=(x,isSoon)=>{const m=x[mode];return `<button type="button" class="ret-due-item${isSoon?' soon':''}" onclick="focusReturnStatNumber(${x.num})"><span class="ball">${String(x.num).padStart(2,'0')}</span><span class="ret-due-peak">Pic ${retDelayLabel(mode,m.topDelay.delay)} (${m.topDelay.count}x)</span><span class="ret-due-gap">• Absent ${retGapLabel(mode,m.currentGap)}</span>${isSoon?'<span class="ret-badge soon">PROCHE</span>':''}</button>`;};
+        dueBox.style.display='block';
+        let html=`<div class="ret-due-kicker">À SURVEILLER MAINTENANT</div>`;
+        html+=due.length?`<div class="ret-due-list">${due.map(x=>item(x,false)).join('')}</div>`:`<div class="muted" style="margin-top:8px;">Aucun numéro n'est exactement sur son délai de retour le plus fréquent ${mode==='days'?'aujourd’hui':'pour le prochain tirage'}.</div>`;
+        if(soon.length)html+=`<div class="ret-due-kicker" style="margin-top:10px;color:#fbbf24;">PROCHES DE LEUR PIC (±1)</div><div class="ret-due-list">${soon.map(x=>item(x,true)).join('')}</div>`;
+        dueBox.innerHTML=html;
       }
 
-      if(pillsEl){
-        const allBtns=[{v:'global',text:'Global'}].concat(opts.map(o=>({v:String(o.v),text:String(o.v)})));
-        pillsEl.innerHTML=allBtns.map(b=>`<button type="button" class="rank-filter-pill${state.activeRankingLookback===b.v?' active':''}" onclick="setRankingLookback('${b.v}')">${escapeHtml(b.text)}</button>`).join('');
+      const raw=(document.getElementById('returnStatsSearch')?.value||'').trim();
+      const sort=document.getElementById('returnStatsSort')?.value||'due';
+      let arr=data.numbers.slice();
+      if(raw){
+        const q=String(Number(raw));
+        arr=arr.filter(x=>String(x.num)===q||String(x.num).padStart(2,'0')===raw);
       }
+      const reg=(x)=>x[mode]&&x[mode].topDelay?x[mode].topDelay.ratePercent*1000+x[mode].topDelay.count:0;
+      if(sort==='num')arr.sort((a,b)=>a.num-b.num);
+      else if(sort==='regular')arr.sort((a,b)=>reg(b)-reg(a)||(b[mode]?.transitions||0)-(a[mode]?.transitions||0)||a.num-b.num);
+      else arr.sort((a,b)=>(b[mode]?.dueScore||0)-(a[mode]?.dueScore||0)||reg(b)-reg(a)||a.num-b.num);
 
-      const isGlobal=state.activeRankingLookback==='global';
-      const activeData=isGlobal
-        ?{sources:payload.globalSources,lastDrawOrigins:payload.lastDrawOrigins||[]}
-        :(payload.byLookback[state.activeRankingLookback]||{sources:payload.globalSources,lastDrawOrigins:[]});
-
-      const ld=payload.lastDraw;
-      if(status){
-        const scopeTxt=isGlobal?'Vue globale':`Réglage ${activeData.label||state.activeRankingLookback}`;
-        status.textContent=`${payload.totalDraws||0} tirages • ${scopeTxt}${ld?` • Dernier : ${ld.date} (${ld.label})`:''}${payload.rankingMethod==='wilson_top3_draw_hit'?' • Classé par fiabilité Top 3 (Wilson)':''}`;
-      }
-
-      const sources=Array.isArray(activeData.sources)?activeData.sources:[];
-      list.innerHTML=sources.map((s,i)=>{
-        const rCls=i===0?'r1':(i===1?'r2':'r3');
-        const pct=Number(s.successRatePercent||0);
-        const pctTxt=formatPctFr(pct);
-        const unitLabel=s.key==='avenir'?'déclenchés':'proposés';
-        const hitDetails=Array.isArray(s.hitDetails)?s.hitDetails:[];
-        const drawerId=`rankHits_${s.key}`;
-        const hitsBtn=s.hits>0
-          ?`<button type="button" class="rank-hits-btn" onclick="toggleBlock('${drawerId}')">${s.hits} réussi${s.hits>1?'s':''} ›</button>`
-          :`<span>0 réussi</span>`;
-        const drawerHtml=hitDetails.length
-          ?`<div id="${drawerId}" class="rank-hits-drawer" style="display:none;">${hitDetails.map(h=>`<div class="rank-hit-row"><span class="rank-origin-pair">${escapeHtml(h.pair)}</span><div class="rank-hit-info"><div class="rank-hit-date">${escapeHtml(h.date)} • ${escapeHtml(h.label||'Tirage')}</div><div class="rank-hit-nums">Gagnants : ${formatNumsDash(h.gagnants)}</div></div></div>`).join('')}</div>`
-          :'';
-        const topK=s.topK&&s.topK.top3?s.topK:null;
-        const topKNote=topK
-          ?`<div class="rank-src-topk">Top 3 paires : <b>${s.top3DrawHits||0}/${s.predictedDraws||0}</b> tirages touchés (${formatPctFr(s.top3DrawHitRatePercent||0)}) • Wilson <b>${formatPctFr(s.top3DrawHitWilsonPercent||0)}</b> • Top 1 : ${formatPctFr(s.top1DrawHitRatePercent||0)} • Top 5 : ${formatPctFr(s.top5DrawHitRatePercent||0)}</div>`
-          :'';
-        const bestNote=(isGlobal&&s.bestLookbackLabel)
-          ?`<div class="rank-src-best">Meilleur sur ${escapeHtml(shortSettingLabel(s.bestLookbackLabel))} (${formatPctFr(s.bestLookbackRate)})</div>`
-          :(s.key==='cross'?'<div class="rank-src-best">Indépendant du recul (J+1 après schéma ±1 / ±10)</div>':'');
-        return `<div class="rank-src-card${i===0&&s.total>0?' is-top':''}">
-          <div class="rank-src-top">
-            <div class="rank-src-left">
-              <span class="rank-src-badge ${rCls}">#${s.rank||(i+1)}</span>
-              <span class="rank-src-title">${escapeHtml(s.label)}</span>
-            </div>
-            <span class="rank-src-pct ${rCls}">${pctTxt}</span>
-          </div>
-          <div class="rank-src-sub">${hitsBtn}<span>/ ${s.total} ${unitLabel}</span></div>
-          ${topKNote}
-          <div class="rank-bar-wrap"><div class="rank-bar-fill ${rCls}" style="width:${s.total>0?Math.max(4,Math.min(100,pct)):0}%;"></div></div>
-          ${bestNote}
-          ${drawerHtml}
+      if(!arr.length){list.innerHTML='<div class="muted">Aucun numéro ne correspond à cette recherche.</div>';return;}
+      list.innerHTML=arr.map(x=>{
+        const m=x[mode]||{};
+        const badge=m.isDueNow?'<span class="ret-badge due">PIC ATTEINT</span>':(m.isDueSoon?'<span class="ret-badge soon">PROCHE</span>':'');
+        const cls=m.isDueNow?' is-due':(m.isDueSoon?' is-soon':'');
+        const focus=state.returnStatsFocus===x.num?' is-focus':'';
+        let main;
+        if(m.topDelay)main=`Revient le plus souvent à <b>${retDelayLabel(mode,m.topDelay.delay)}</b> (${m.topDelay.count} fois • ${retPct(m.topDelay.ratePercent)})`;
+        else if(x.appearances===1)main='Sorti 1 seule fois : pas encore de retour mesuré.';
+        else main='Jamais sorti dans la base.';
+        const top3=(m.top3Delays||[]).map(d=>`${retDelayLabel(mode,d.delay)} (${d.count}x)`).join(' • ')||'—';
+        const unit=mode==='days'?' j':' tir.';
+        const avg=m.transitions>0?`${retNum1(m.avgDelay)}${unit}`:'—';
+        const absent=m.currentGap===null||m.currentGap===undefined?'—':`${m.currentGap}${unit}`;
+        const last=x.lastSeenDate?` (dernier : ${escapeHtml(x.lastSeenDate)})`:'';
+        return `<div class="ret-card${cls}${focus}" id="retCard_${x.num}">
+          <div class="ret-card-head"><span class="ball">${String(x.num).padStart(2,'0')}</span>${badge}<span class="ret-app">${x.appearances} sortie${x.appearances>1?'s':''}</span></div>
+          <div class="ret-main">${main}</div>
+          <div class="ret-sub"><span>Top 3 :</span> ${top3} | <span>Moy. :</span> ${avg} | <span>Absent depuis :</span> ${absent}${last}</div>
         </div>`;
       }).join('');
-
-      if(banner){
-        const origins=Array.isArray(activeData.lastDrawOrigins)?activeData.lastDrawOrigins:[];
-        const dateTxt=ld?`${ld.date} • ${ld.label}`:'Dernier tirage';
-        if(origins.length>0){
-          banner.style.display='block';
-          const rows=origins.map(o=>{
-            const tags=(o.sourceLabels||[]).map(l=>`<span class="rank-origin-tag">${escapeHtml(l)}</span>`).join('');
-            return `<div class="rank-origin-row"><span class="rank-origin-pair">${escapeHtml(o.pair)}</span><div class="rank-origin-tags">${tags}</div></div>`;
-          }).join('');
-          banner.innerHTML=`<div class="rank-origin-kicker">DERNIER TIRAGE • ORIGINE DES GAINS</div><div class="rank-origin-date">${escapeHtml(dateTxt)}</div>${rows}`;
-        }else{
-          banner.style.display='block';
-          banner.innerHTML=`<div class="rank-origin-kicker">DERNIER TIRAGE • ORIGINE DES GAINS</div><div class="rank-origin-date">${escapeHtml(dateTxt)}</div><div class="muted" style="margin-top:8px;">Aucune paire gagnante n'avait été prédite avant ce tirage pour ce filtre.</div>`;
-        }
-      }
     }
-    async function refreshStrategyRanking(force=false){
+    async function refreshNumberReturnStats(force=false){
       if(!state.isAdmin)return null;
-      const btn=document.getElementById('btnRefreshRanking');
-      const status=document.getElementById('rankingStatus');
+      const btn=document.getElementById('btnRefreshReturnStats');
+      const status=document.getElementById('returnStatsStatus');
+      const reqGame=state.activeGame;
       if(force&&btn){btn.disabled=true;btn.textContent='Actualisation…';}
-      if(force&&status)status.textContent='Analyse des pronostics avant chaque tirage…';
+      if(force&&status)status.textContent='Calcul des retours par numéro…';
       try{
-        const url=apiUrl(force?'/api/two-sur-strategies/ranking/refresh':'/api/two-sur-strategies/ranking');
-        const res=await fetch(url,{method:force?'POST':'GET',headers:adminHeaders(),body:force?JSON.stringify({game:state.activeGame}):undefined});
+        const res=await fetch(apiUrl('/api/number-return-stats'),{headers:adminHeaders()});
         const d=await res.json().catch(()=>({}));
-        if(!res.ok||!d.ok){
-          if(status)status.textContent=d.error||'Erreur lors du calcul.';
-          return null;
-        }
-        state.strategyRanking=d;
-        renderStrategyRanking(d);
-        if(force)showToast('Origine & pourcentages actualisés.');
+        if(state.activeGame!==reqGame)return null;
+        if(!res.ok||!d.ok){if(status)status.textContent=d.error||'Erreur lors du calcul.';return null;}
+        state.returnStats=d;
+        renderNumberReturnStats();
+        if(force)showToast('Statistiques de retour actualisées.');
         return d;
       }catch(e){
         if(status)status.textContent=`Erreur réseau : ${e.message}`;
         return null;
       }finally{
-        if(force&&btn){btn.disabled=false;btn.textContent='Actualiser les résultats';}
+        if(force&&btn){btn.disabled=false;btn.textContent='Actualiser';}
       }
-    }
-    function notifyIfStrategyWonLastDraw(ranking){
-      if(!ranking||!Array.isArray(ranking.lastDrawOrigins)||!ranking.lastDrawOrigins.length)return;
-      const n=ranking.lastDrawOrigins.length;
-      showToast(n===1?`1 paire gagnante prédite avant le tirage : ${ranking.lastDrawOrigins[0].pair}`:`${n} paires gagnantes prédites avant le dernier tirage !`);
     }
 
     function syncUpcomingFilterButtons(){
@@ -784,16 +747,12 @@
       document.getElementById('activeGameTitle').textContent=meta.title;
       document.getElementById('headerSummary').textContent='Chargement...';
       document.getElementById('pasteRawText').placeholder=meta.pastePlaceholder;
-      state.draws=[];state.lastAgentReport=null;state.twoSurData=null;state.strategyRanking=null;state.activeRankingLookback='global';state.anticipatedNumbers=[];state.geminiChatHistory=[];state.pendingDraftDraws=[];state.visitorDaysLimit=target==='ghana'?7:2;
+      state.draws=[];state.lastAgentReport=null;state.twoSurData=null;state.returnStats=null;state.returnStatsFocus=null;state.geminiChatHistory=[];state.pendingDraftDraws=[];state.visitorDaysLimit=target==='ghana'?7:2;
       state.dailyProno={title:meta.defaultPronoTitle,date:new Date().toISOString().slice(0,10),slotLabel:target==='ghana'?'Tirage 19h':'Jeu 10h',twoSur:'',perm:'',note:''};
       populateLookbackSelect();syncUpcomingFilterButtons();syncDispFilterButtons();
       document.getElementById('pastePreview').innerHTML='';
       document.getElementById('updateImgPreview').innerHTML='';
       document.getElementById('dedupeStatus').textContent='';
-      const rp=document.getElementById('rankingLookbackPills');if(rp)rp.innerHTML='';
-      const rb=document.getElementById('rankingLastDrawBanner');if(rb){rb.style.display='none';rb.innerHTML='';}
-      const rs=document.getElementById('rankingStatus');if(rs)rs.textContent='Pronostics vérifiés strictement avant chaque tirage.';
-      const rl=document.getElementById('rankingList');if(rl)rl.innerHTML='<div class="muted">Chargement…</div>';
       renderGeminiChatMessages();
       document.getElementById('gameSelectorScreen').classList.remove('visible');
       document.getElementById('appShell').classList.add('visible');
@@ -899,7 +858,7 @@
     function exportDrawsJson(){const draws=getLatestFirstDraws(state.draws);if(!draws.length)return showToast('Aucun tirage à exporter.',true);const blob=new Blob([JSON.stringify({game:state.activeGame,exportedAt:new Date().toISOString(),draws},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`lotopro_${state.activeGame}_sauvegarde_${new Date().toISOString().slice(0,10)}.json`;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);showToast(`${draws.length} tirage(s) exporté(s) !`);}
     async function copyDrawsAsText(){const draws=getLatestFirstDraws(state.draws);if(!draws.length)return showToast('Aucun tirage à copier.',true);const txt=draws.map(d=>`${d.date} — ${d.label}\nGagnants : ${formatNumsDash(d.gagnants)}\nMachines : ${formatNumsDash(d.machine)}`).join('\n\n');try{await navigator.clipboard.writeText(txt);showToast(`${draws.length} tirage(s) copié(s) !`);}catch(_){document.getElementById('pasteRawText').value=txt;switchUpdateTab('paste');showToast('Texte placé dans Copier-Coller.');}}
     async function importDrawsJson(e){if(!state.isAdmin)return showToast('Débloquez le PIN Admin.',true);const file=e.target.files&&e.target.files[0],st=document.getElementById('backupStatus');if(!file)return;try{const raw=JSON.parse(await file.text()),list=Array.isArray(raw)?raw:(Array.isArray(raw.draws)?raw.draws:[]);if(!list.length){st.textContent='Fichier invalide ou vide.';return;}const res=await fetch(apiUrl('/api/draws'),{method:'POST',headers:adminHeaders(),body:JSON.stringify({game:state.activeGame,draws:list})}),d=await res.json().catch(()=>({}));if(!res.ok||!d.ok){st.textContent=d.error||'Erreur lors de la restauration.';return;}st.textContent=`Restauration terminée : ${d.addedCount||0} ajouté(s), ${d.replacedCount||0} remplacé(s).`;await loadAllData();showToast('Sauvegarde restaurée !');}catch(err){st.textContent='Erreur : '+err.message;}finally{e.target.value='';}}
-    async function dedupeDrawsNow(){if(!state.isAdmin)return showToast('Débloquez le PIN Admin.',true);const btn=document.getElementById('btnDedupeDraws'),st=document.getElementById('dedupeStatus');btn.disabled=true;btn.textContent='Nettoyage...';try{const res=await fetch(apiUrl('/api/draws/dedupe'),{method:'POST',headers:adminHeaders(),body:JSON.stringify({game:state.activeGame})}),d=await res.json().catch(()=>({}));if(!res.ok||!d.ok){st.textContent=d.error||'Erreur lors du nettoyage.';return showToast(d.error||'Erreur.',true);}state.draws=dedupePreserveOrder(d.draws||state.draws);localStorage.setItem(currentMeta().cacheKey,JSON.stringify({draws:state.draws,dailyProno:state.dailyProno}));document.getElementById('headerSummary').textContent=`${state.draws.length} tirages enregistrés`;const msg=d.removedCount>0?`${d.removedCount} doublon(s) supprimé(s). Il reste ${state.draws.length} tirage(s) unique(s).`:`Aucun doublon trouvé (${state.draws.length} tirage(s) unique(s)).`;st.textContent=msg;populateVisitorDateSelect();renderVisitorHistory();runAutoPatternEngine();runNumberFollowerSearch();renderAdminDraws();await refreshTwoSurPlans(false);await refreshStrategyRanking(false);showToast(msg);}catch(e){st.textContent='Erreur réseau : '+e.message;showToast('Erreur réseau.',true);}finally{btn.disabled=false;btn.textContent='Supprimer les doublons en base';}}
+    async function dedupeDrawsNow(){if(!state.isAdmin)return showToast('Débloquez le PIN Admin.',true);const btn=document.getElementById('btnDedupeDraws'),st=document.getElementById('dedupeStatus');btn.disabled=true;btn.textContent='Nettoyage...';try{const res=await fetch(apiUrl('/api/draws/dedupe'),{method:'POST',headers:adminHeaders(),body:JSON.stringify({game:state.activeGame})}),d=await res.json().catch(()=>({}));if(!res.ok||!d.ok){st.textContent=d.error||'Erreur lors du nettoyage.';return showToast(d.error||'Erreur.',true);}state.draws=dedupePreserveOrder(d.draws||state.draws);localStorage.setItem(currentMeta().cacheKey,JSON.stringify({draws:state.draws,dailyProno:state.dailyProno}));document.getElementById('headerSummary').textContent=`${state.draws.length} tirages enregistrés`;const msg=d.removedCount>0?`${d.removedCount} doublon(s) supprimé(s). Il reste ${state.draws.length} tirage(s) unique(s).`:`Aucun doublon trouvé (${state.draws.length} tirage(s) unique(s)).`;st.textContent=msg;populateVisitorDateSelect();renderVisitorHistory();refreshNumberReturnStats(false);runNumberFollowerSearch();renderAdminDraws();await refreshTwoSurPlans(false);showToast(msg);}catch(e){st.textContent='Erreur réseau : '+e.message;showToast('Erreur réseau.',true);}finally{btn.disabled=false;btn.textContent='Supprimer les doublons en base';}}
     function normalizeMachineArray(m){if(!Array.isArray(m)||m.length<5)return[...EMPTY_MACHINE];return m.slice(0,5).map(n=>{const v=Number(n);return Number.isFinite(v)&&v>=0&&v<=90?v:0;});}
     function normalizeDrawRecord(d,fb=''){return{id:d.id||d._id||fb||('draw_'+Date.now()+'_'+Math.random().toString(36).slice(2,7)),date:String(d.date||'').trim(),slot:Number(d.slot||0),label:String(d.label||'').trim(),gagnants:(d.gagnants||[]).slice(0,5).map(Number),machine:normalizeMachineArray(d.machine),createdAt:d.createdAt||''};}
     const drawLogicalKey=d=>{const dt=String(d.date||'').trim();if(isGhana())return dt;return`${dt}__${(d.gagnants||[]).slice(0,5).map(Number).sort((a,b)=>a-b).join('-')}`;};
@@ -922,9 +881,9 @@
     function switchUpdateTab(m){document.getElementById('tabUpdatePaste').classList.toggle('active',m==='paste');document.getElementById('tabUpdateImage').classList.toggle('active',m==='image');document.getElementById('tabUpdateManual').classList.toggle('active',m==='manual');document.getElementById('panelUpdatePaste').style.display=m==='paste'?'block':'none';document.getElementById('panelUpdateImage').style.display=m==='image'?'block':'none';document.getElementById('panelUpdateManual').style.display=m==='manual'?'block':'none';}
     const getDraftPreviewContainer=()=>document.getElementById(state.activeDraftTarget==='image'?'updateImgPreview':'pastePreview');
     function openVisitorView(){document.getElementById('btnModeVisitor').classList.add('active');document.getElementById('btnModeAdmin').classList.remove('active');document.getElementById('viewVisitor').classList.add('active');document.getElementById('viewAdmin').classList.remove('active');renderVisitorView();}
-    function openAdminView(){document.getElementById('btnModeAdmin').classList.add('active');document.getElementById('btnModeVisitor').classList.remove('active');document.getElementById('viewAdmin').classList.add('active');document.getElementById('viewVisitor').classList.remove('active');syncAdminGateUI();populateLookbackSelect();syncUpcomingFilterButtons();syncDispFilterButtons();runAutoPatternEngine();runNumberFollowerSearch();renderAutoAgentReport();refreshTwoSurPlans(false);refreshStrategyRanking(false);}
+    function openAdminView(){document.getElementById('btnModeAdmin').classList.add('active');document.getElementById('btnModeVisitor').classList.remove('active');document.getElementById('viewAdmin').classList.add('active');document.getElementById('viewVisitor').classList.remove('active');syncAdminGateUI();populateLookbackSelect();syncUpcomingFilterButtons();syncDispFilterButtons();refreshNumberReturnStats(false);runNumberFollowerSearch();renderAutoAgentReport();refreshTwoSurPlans(false);}
     function syncAdminGateUI(){document.getElementById('pinGateCard').style.display=state.isAdmin?'none':'block';document.getElementById('adminWorkspace').style.display=state.isAdmin?'block':'none';}
-    async function verifyAdminPin(){const pin=document.getElementById('adminPinInput').value.trim();if(!pin)return showToast('Entrez votre code PIN.',true);try{const res=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin})});if(!res.ok)return showToast('Code PIN incorrect.',true);state.pin=pin;state.isAdmin=true;localStorage.setItem('lotopro_admin_pin',pin);document.getElementById('adminPinInput').value='';syncAdminGateUI();populateLookbackSelect();syncUpcomingFilterButtons();syncDispFilterButtons();runAutoPatternEngine();runNumberFollowerSearch();renderAutoAgentReport();renderAdminDraws();refreshTwoSurPlans(false);refreshStrategyRanking(false);showToast('Espace Admin débloqué.');}catch(_){showToast('Erreur PIN.',true);}}
+    async function verifyAdminPin(){const pin=document.getElementById('adminPinInput').value.trim();if(!pin)return showToast('Entrez votre code PIN.',true);try{const res=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin})});if(!res.ok)return showToast('Code PIN incorrect.',true);state.pin=pin;state.isAdmin=true;localStorage.setItem('lotopro_admin_pin',pin);document.getElementById('adminPinInput').value='';syncAdminGateUI();populateLookbackSelect();syncUpcomingFilterButtons();syncDispFilterButtons();refreshNumberReturnStats(false);runNumberFollowerSearch();renderAutoAgentReport();renderAdminDraws();refreshTwoSurPlans(false);showToast('Espace Admin débloqué.');}catch(_){showToast('Erreur PIN.',true);}}
     function lockAdminView(){state.pin='';state.isAdmin=false;localStorage.removeItem('lotopro_admin_pin');syncAdminGateUI();}
     function renderRankedBalls(entries){if(!entries||!entries.length)return'<span class="muted">Pas encore assez de données.</span>';return`<div class="balls">${entries.map(([n,c])=>`<span class="ranked-ball-item"><span class="ball">${String(n).padStart(2,'0')}</span><span class="ranked-count">${c}x</span></span>`).join('')}</div>`;}
     async function activateGeminiAnalysis(){if(!state.isAdmin)return showToast('Débloquez le PIN Admin.',true);const btn=document.getElementById('btnActivateGemini');btn.disabled=true;btn.textContent='Vérification...';showSingleAgentResult('EN COURS','Analyse de la base...');try{const res=await fetch(apiUrl('/api/ai-predict'),{method:'POST',headers:adminHeaders(),body:JSON.stringify({game:state.activeGame})}),d=await res.json().catch(()=>({}));if(!res.ok||!d.ok)return showSingleAgentResult('ERREUR',d.error||'Erreur.',true);showSingleAgentResult(d.lastDrawLabel||'RÉSULTAT AGENT IA',d.reply||'');showToast('Analyse mise à jour.');}catch(e){showSingleAgentResult('ERREUR','Erreur réseau : '+e.message,true);}finally{btn.disabled=false;btn.textContent='Lancer une vérification';}}
@@ -933,10 +892,8 @@
     function clearGeminiChat(){state.geminiChatHistory=[];clearGeminiChatImage();renderGeminiChatMessages();}
     function renderGeminiChatMessages(){const box=document.getElementById('geminiChatMessages');if(!box)return;if(!state.geminiChatHistory.length){box.innerHTML='<div class="muted">Explique un schéma ou joins une image ci-dessous.</div>';return;}box.innerHTML=state.geminiChatHistory.map(m=>`<div class="chat-msg ${m.role==='user'?'user':'model'}"><div class="chat-msg-role">${m.role==='user'?'Toi':'Agent IA'}</div><div>${escapeHtml(m.text||'').replace(/\n/g,'<br>')}</div>${m.imageDataUrl?`<img class="chat-thumb" src="${m.imageDataUrl}" alt="Image" />`:''}${(m.role==='model'&&Array.isArray(m.savedSchemas)&&m.savedSchemas.length)?`<div style="margin-top:6px;font-size:12px;color:var(--green-light);font-weight:700;">Schéma enregistré : ${m.savedSchemas.map(s=>escapeHtml(s.title)).join(', ')}</div>`:''}</div>`).join('');box.scrollTop=box.scrollHeight;}
     async function sendGeminiChat(){if(!state.isAdmin)return showToast('Débloquez le PIN Admin.',true);const inp=document.getElementById('geminiChatInput'),btn=document.getElementById('btnSendGeminiChat'),txt=(inp.value||'').trim(),img=state.geminiChatImage;if(!txt&&!img)return showToast('Écris un message ou joins une image.',true);state.geminiChatHistory.push({role:'user',text:txt||'Analyse cette image.',imageDataUrl:img?img.dataUrl:null});renderGeminiChatMessages();inp.value='';btn.disabled=true;btn.textContent='Vérification...';const msgs=state.geminiChatHistory.map(m=>({role:m.role,text:m.text})),b64=img?img.base64:null,mt=img?img.mimeType:null;clearGeminiChatImage();try{const res=await fetch(apiUrl('/api/ai-chat'),{method:'POST',headers:adminHeaders(),body:JSON.stringify({game:state.activeGame,messages:msgs,imageBase64:b64,mimeType:mt})}),d=await res.json().catch(()=>({}));state.geminiChatHistory.push((!res.ok||!d.ok)?{role:'model',text:`Erreur : ${d.error||'Indisponible'}`}:{role:'model',text:d.response?.reply||'Analyse terminée.',savedSchemas:d.response?.savedSchemas||[]});}catch(e){state.geminiChatHistory.push({role:'model',text:`Erreur réseau : ${e.message}`});}finally{btn.disabled=false;btn.textContent="Envoyer à l'agent";renderGeminiChatMessages();}}
-    function runAutoPatternEngine(){const b=document.getElementById('autoPatternAlertBody');if(!b)return;const chron=getChronologicalDraws(state.draws);if(chron.length<2){b.textContent='Ajoutez au moins 2 tirages.';return;}const hot=new Map(),cur=chron[chron.length-1],curSet=new Set((cur.gagnants||[]).slice(0,5)),last5=new Set(chron.slice(-5).flatMap(d=>(d.gagnants||[]).slice(0,5)));for(const n of last5)for(let i=0;i<chron.length-1;i++)if((chron[i].gagnants||[]).includes(n))for(const nx of((i+2<chron.length)?chron[i+2]:chron[i+1]).gagnants.slice(0,5))if(nx>=1&&nx<=90)hot.set(nx,(hot.get(nx)||0)+1);const nxt=new Map();for(let i=0;i<chron.length-1;i++)if((chron[i].gagnants||[]).some(x=>curSet.has(x)))for(const nx of(chron[i+1].gagnants||[]).slice(0,5))if(nx>=1&&nx<=90)nxt.set(nx,(nxt.get(nx)||0)+1);const tH=Array.from(hot.entries()).sort((a,c)=>c[1]-a[1]||a[0]-c[0]).slice(0,5),tN=Array.from(nxt.entries()).sort((a,c)=>c[1]-a[1]||a[0]-c[0]).slice(0,5);state.anticipatedNumbers=tN.length?tN.map(([n])=>n):tH.map(([n])=>n);b.innerHTML=`<div class="kicker">NUMÉROS CHAUDS (5 DERNIERS GAGNANTS)</div>${renderRankedBalls(tH)}<div class="kicker" style="margin-top:12px;">TOP 5 SUIVANTS (${formatNumsDash(cur.gagnants)})</div>${renderRankedBalls(tN)}`;}
     function runNumberFollowerSearch(){const b=document.getElementById('numberFollowerResults'),raw=document.getElementById('searchNumInput')?.value||'';if(!b)return;if(!raw.trim()){b.innerHTML='';return;}const num=Number(raw);if(!Number.isInteger(num)||num<1||num>90){b.innerHTML='<div class="muted">Entre 1 et 90.</div>';return;}const chron=getChronologicalDraws(state.draws),c=new Map();let occ=0;for(let i=0;i<chron.length-1;i++)if((chron[i].gagnants||[]).includes(num)){occ++;for(const nx of((i+2<chron.length)?chron[i+2]:chron[i+1]).gagnants.slice(0,5))if(nx>=1&&nx<=90)c.set(nx,(c.get(nx)||0)+1);}const top=Array.from(c.entries()).sort((a,x)=>x[1]-a[1]||a[0]-x[0]).slice(0,5);b.innerHTML=`<div class="insight-box"><div class="kicker">QUAND ${String(num).padStart(2,'0')} SORT (${occ} FOIS) — TOP 5</div>${renderRankedBalls(top)}</div>`;}
-    function applyAnticipationToProno(){const n=state.anticipatedNumbers||[];if(n.length<2)return showToast('Pas assez de numéros.',true);document.getElementById('pronoTwoSur').value=n.slice(0,2).join('-');document.getElementById('pronoPerm').value=n.slice(0,4).join('-');showToast('Chiffres appliqués.');}
-    async function loadAllData(){const meta=currentMeta(),reqGame=state.activeGame,cached=JSON.parse(localStorage.getItem(meta.cacheKey)||'{}');try{const res=await fetch(apiUrl('/api/data'),{headers:{'x-game':reqGame}});if(res.ok){const d=await res.json();if(state.activeGame!==reqGame)return;const sd=dedupePreserveOrder(d.draws||[]),cd=dedupePreserveOrder(cached.draws||[]);state.draws=sd.length?sd:cd;if(d.dailyProno)state.dailyProno={...state.dailyProno,...d.dailyProno};state.lastAgentReport=d.lastAgentReport||null;localStorage.setItem(meta.cacheKey,JSON.stringify({draws:state.draws,dailyProno:state.dailyProno}));}}catch(_){state.draws=dedupePreserveOrder(cached.draws||[]);if(cached.dailyProno)state.dailyProno={...state.dailyProno,...cached.dailyProno};}if(state.pin){try{const chk=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:state.pin})});state.isAdmin=chk.ok;if(!chk.ok){state.pin='';localStorage.removeItem('lotopro_admin_pin');}}catch(_){}}document.getElementById('headerSummary').textContent=`${state.draws.length} tirages enregistrés`;populateVisitorDateSelect();populateLookbackSelect();syncUpcomingFilterButtons();syncDispFilterButtons();fillPronoFormFromState();renderVisitorView();runAutoPatternEngine();runNumberFollowerSearch();renderAutoAgentReport();renderAdminDraws();syncAdminGateUI();if(state.isAdmin){refreshTwoSurPlans(false);refreshStrategyRanking(false);}checkVisitorWinningCelebration();}
+    async function loadAllData(){const meta=currentMeta(),reqGame=state.activeGame,cached=JSON.parse(localStorage.getItem(meta.cacheKey)||'{}');try{const res=await fetch(apiUrl('/api/data'),{headers:{'x-game':reqGame}});if(res.ok){const d=await res.json();if(state.activeGame!==reqGame)return;const sd=dedupePreserveOrder(d.draws||[]),cd=dedupePreserveOrder(cached.draws||[]);state.draws=sd.length?sd:cd;if(d.dailyProno)state.dailyProno={...state.dailyProno,...d.dailyProno};state.lastAgentReport=d.lastAgentReport||null;localStorage.setItem(meta.cacheKey,JSON.stringify({draws:state.draws,dailyProno:state.dailyProno}));}}catch(_){state.draws=dedupePreserveOrder(cached.draws||[]);if(cached.dailyProno)state.dailyProno={...state.dailyProno,...cached.dailyProno};}if(state.pin){try{const chk=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:state.pin})});state.isAdmin=chk.ok;if(!chk.ok){state.pin='';localStorage.removeItem('lotopro_admin_pin');}}catch(_){}}document.getElementById('headerSummary').textContent=`${state.draws.length} tirages enregistrés`;populateVisitorDateSelect();populateLookbackSelect();syncUpcomingFilterButtons();syncDispFilterButtons();fillPronoFormFromState();renderVisitorView();refreshNumberReturnStats(false);runNumberFollowerSearch();renderAutoAgentReport();renderAdminDraws();syncAdminGateUI();if(state.isAdmin){refreshTwoSurPlans(false);}checkVisitorWinningCelebration();}
     function populateVisitorDateSelect(){const sel=document.getElementById('visitorDateSelect');if(!sel)return;const pv=sel.value||'recent2',dates=[...new Set(state.draws.map(d=>d.date))].sort((a,b)=>String(b).localeCompare(String(a)));sel.innerHTML=`<option value="recent2">${isGhana()?'7 derniers jours récents':'2 derniers jours récents'}</option><option value="all">Tous les jours disponibles</option>${dates.map(dt=>`<option value="${dt}">${formatFrenchDayHeading(dt)}</option>`).join('')}`;sel.value=Array.from(sel.options).some(o=>o.value===pv)?pv:'recent2';}
     function onVisitorDateChange(){const v=document.getElementById('visitorDateSelect').value;if(v==='all')state.visitorDaysLimit=Infinity;else if(v==='recent2')state.visitorDaysLimit=isGhana()?7:2;renderVisitorHistory();}
     function expandOlderDays(){state.visitorDaysLimit+=isGhana()?7:3;renderVisitorHistory();}
@@ -973,12 +930,10 @@
         getDraftPreviewContainer().innerHTML=`<div class="insight-box"><div class="kicker">ENREGISTRÉ (${added} ajouté(s), ${replaced} remplacé(s) — ${state.activeGame.toUpperCase()} • HTTP ${st})</div>${disp.map(d=>`<div style="margin-top:6px;padding-bottom:6px;border-bottom:1px solid var(--border);"><strong>${escapeHtml(d.date)} — ${escapeHtml(d.label)}</strong><div style="font-size:13px;color:var(--green-light);font-weight:700;">Gagnants : ${formatNumsDash(d.gagnants)}</div><div style="font-size:13px;color:var(--primary);font-weight:700;">Machines : ${formatNumsDash(d.machine)}</div></div>`).join('')}</div>`;
         const msg=`${added} ajouté(s), ${replaced} remplacé(s).`;
         document.getElementById(state.activeDraftTarget==='image'?'updateImgStatus':'pasteStatus').textContent=msg;
-        populateVisitorDateSelect();renderVisitorHistory();runAutoPatternEngine();runNumberFollowerSearch();renderAdminDraws();
+        populateVisitorDateSelect();renderVisitorHistory();refreshNumberReturnStats(false);runNumberFollowerSearch();renderAdminDraws();
         await refreshTwoSurPlans(false);
-        const ranking=rd.strategyRanking?(state.strategyRanking=rd.strategyRanking,renderStrategyRanking(rd.strategyRanking),rd.strategyRanking):await refreshStrategyRanking(false);
         showToast(msg);
         if(winHits.length)triggerWinCelebration(winHits);
-        else notifyIfStrategyWonLastDraw(ranking);
       }finally{
         setSavingButtonsState(false);
       }
@@ -1000,17 +955,15 @@
         localStorage.setItem(currentMeta().cacheKey,JSON.stringify({draws:state.draws,dailyProno:state.dailyProno}));
         document.getElementById('drawGagnants').value='';document.getElementById('drawMachine').value='';
         document.getElementById('headerSummary').textContent=`${state.draws.length} tirages enregistrés`;
-        populateVisitorDateSelect();renderVisitorHistory();runAutoPatternEngine();runNumberFollowerSearch();renderAdminDraws();
+        populateVisitorDateSelect();renderVisitorHistory();refreshNumberReturnStats(false);runNumberFollowerSearch();renderAdminDraws();
         await refreshTwoSurPlans(false);
-        const ranking=rd.strategyRanking?(state.strategyRanking=rd.strategyRanking,renderStrategyRanking(rd.strategyRanking),rd.strategyRanking):await refreshStrategyRanking(false);
         showToast(rd.replacedCount?'Tirage existant remplacé !':'Résultat enregistré !');
         if(winHits.length)triggerWinCelebration(winHits);
-        else notifyIfStrategyWonLastDraw(ranking);
       }finally{
         setSavingButtonsState(false);
       }
     }
-    async function deleteAdminDraw(id){if(!state.isAdmin)return showToast('Débloquez le PIN Admin.',true);try{await fetch(apiUrl('/api/draws/'+encodeURIComponent(id)),{method:'DELETE',headers:adminHeaders()});}catch(_){}state.draws=dedupePreserveOrder(state.draws.filter(d=>String(d.id)!==String(id)));localStorage.setItem(currentMeta().cacheKey,JSON.stringify({draws:state.draws,dailyProno:state.dailyProno}));document.getElementById('headerSummary').textContent=`${state.draws.length} tirages enregistrés`;populateVisitorDateSelect();renderVisitorHistory();runAutoPatternEngine();runNumberFollowerSearch();renderAdminDraws();await refreshTwoSurPlans(false);await refreshStrategyRanking(false);showToast('Tirage supprimé.');}
+    async function deleteAdminDraw(id){if(!state.isAdmin)return showToast('Débloquez le PIN Admin.',true);try{await fetch(apiUrl('/api/draws/'+encodeURIComponent(id)),{method:'DELETE',headers:adminHeaders()});}catch(_){}state.draws=dedupePreserveOrder(state.draws.filter(d=>String(d.id)!==String(id)));localStorage.setItem(currentMeta().cacheKey,JSON.stringify({draws:state.draws,dailyProno:state.dailyProno}));document.getElementById('headerSummary').textContent=`${state.draws.length} tirages enregistrés`;populateVisitorDateSelect();renderVisitorHistory();refreshNumberReturnStats(false);runNumberFollowerSearch();renderAdminDraws();await refreshTwoSurPlans(false);showToast('Tirage supprimé.');}
     function renderAdminDraws(){const el=document.getElementById('adminDrawsList'),clean=getLatestFirstDraws(state.draws);if(!clean.length){el.innerHTML='<div class="muted">Aucun tirage enregistré.</div>';return;}el.innerHTML=clean.map(d=>`<div class="history-item"><div class="history-head"><div><strong>${escapeHtml(d.date)} — ${escapeHtml(d.label||'')}</strong><div style="margin-top:4px;font-size:13px;color:var(--green-light);font-weight:700;">Gagnants : ${formatNumsDash(d.gagnants)}</div><div style="margin-top:2px;font-size:13px;color:var(--primary);font-weight:700;">Machines : ${formatNumsDash(d.machine)}</div></div><button class="btn danger" onclick="deleteAdminDraw('${d.id}')">Supprimer</button></div></div>`).join('');}
     const todayStr=new Date().toISOString().slice(0,10);['pronoDate','drawDate','updateImgDate','pasteDefaultDate'].forEach(id=>{document.getElementById(id).value=todayStr;});populateLookbackSelect();syncUpcomingFilterButtons();syncDispFilterButtons();runStartupSequence();
   </script>
