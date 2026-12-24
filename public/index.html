@@ -201,6 +201,8 @@
     .rank-bar-fill.r2{background:linear-gradient(90deg,#f59e0b,#ff7f11);}
     .rank-bar-fill.r3{background:#71717a;}
     .rank-src-best{font-size:11.5px;color:#9ca3af;}
+    .rank-src-topk{font-size:11.5px;color:#d4d4d8;margin-top:4px;line-height:1.45;}
+    .rank-src-topk b{color:var(--green-light);font-weight:800;}
 
     .rank-origin-card{background:linear-gradient(135deg,rgba(0,158,96,0.16),rgba(12,12,16,0.92));border:1px solid var(--green-light);border-radius:14px;padding:12px 13px;margin-top:12px;}
     .rank-origin-kicker{font-size:11px;font-weight:900;letter-spacing:0.6px;text-transform:uppercase;color:var(--green-light);}
@@ -652,7 +654,7 @@
       const ld=payload.lastDraw;
       if(status){
         const scopeTxt=isGlobal?'Vue globale':`Réglage ${activeData.label||state.activeRankingLookback}`;
-        status.textContent=`${payload.totalDraws||0} tirages • ${scopeTxt}${ld?` • Dernier : ${ld.date} (${ld.label})`:''}`;
+        status.textContent=`${payload.totalDraws||0} tirages • ${scopeTxt}${ld?` • Dernier : ${ld.date} (${ld.label})`:''}${payload.rankingMethod==='wilson_top3_draw_hit'?' • Classé par fiabilité Top 3 (Wilson)':''}`;
       }
 
       const sources=Array.isArray(activeData.sources)?activeData.sources:[];
@@ -669,6 +671,10 @@
         const drawerHtml=hitDetails.length
           ?`<div id="${drawerId}" class="rank-hits-drawer" style="display:none;">${hitDetails.map(h=>`<div class="rank-hit-row"><span class="rank-origin-pair">${escapeHtml(h.pair)}</span><div class="rank-hit-info"><div class="rank-hit-date">${escapeHtml(h.date)} • ${escapeHtml(h.label||'Tirage')}</div><div class="rank-hit-nums">Gagnants : ${formatNumsDash(h.gagnants)}</div></div></div>`).join('')}</div>`
           :'';
+        const topK=s.topK&&s.topK.top3?s.topK:null;
+        const topKNote=topK
+          ?`<div class="rank-src-topk">Top 3 paires : <b>${s.top3DrawHits||0}/${s.predictedDraws||0}</b> tirages touchés (${formatPctFr(s.top3DrawHitRatePercent||0)}) • Wilson <b>${formatPctFr(s.top3DrawHitWilsonPercent||0)}</b> • Top 1 : ${formatPctFr(s.top1DrawHitRatePercent||0)} • Top 5 : ${formatPctFr(s.top5DrawHitRatePercent||0)}</div>`
+          :'';
         const bestNote=(isGlobal&&s.bestLookbackLabel)
           ?`<div class="rank-src-best">Meilleur sur ${escapeHtml(shortSettingLabel(s.bestLookbackLabel))} (${formatPctFr(s.bestLookbackRate)})</div>`
           :(s.key==='cross'?'<div class="rank-src-best">Indépendant du recul (J+1 après schéma ±1 / ±10)</div>':'');
@@ -681,6 +687,7 @@
             <span class="rank-src-pct ${rCls}">${pctTxt}</span>
           </div>
           <div class="rank-src-sub">${hitsBtn}<span>/ ${s.total} ${unitLabel}</span></div>
+          ${topKNote}
           <div class="rank-bar-wrap"><div class="rank-bar-fill ${rCls}" style="width:${s.total>0?Math.max(4,Math.min(100,pct)):0}%;"></div></div>
           ${bestNote}
           ${drawerHtml}
