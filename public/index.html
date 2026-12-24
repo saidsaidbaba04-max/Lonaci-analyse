@@ -108,7 +108,7 @@
     .status-pill{font-size:11.5px;font-weight:800;padding:5px 10px;border-radius:999px;background:var(--green-soft);color:var(--green-light);border:1px solid var(--green);backdrop-filter:blur(6px);}
     .mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
     .sub-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 10px;}
-    .two-sur-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:8px 0 12px;}
+    .two-sur-tabs{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin:8px 0 12px;}
     .mode-btn,.sub-tab{padding:11px 6px;border-radius:13px;border:1px solid rgba(255,255,255,0.16);background:rgba(24,24,30,0.92);color:var(--text);font-size:12.5px;font-weight:800;cursor:pointer;backdrop-filter:blur(8px);}
     .mode-btn.visitor.active{background-color:var(--green);color:#ffffff;border-color:var(--green);}
     .mode-btn.admin.active{background-color:var(--primary);color:var(--primary-text);border-color:var(--primary);}
@@ -173,6 +173,14 @@
     .ret-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:10px;}
     .ret-mode-row{display:flex;gap:7px;flex-wrap:wrap;}
     .ret-refresh-btn{margin-top:0;padding:7px 14px;font-size:12px;}
+    .ret-conv-alert{background:linear-gradient(135deg,rgba(239,68,68,0.22),rgba(245,158,11,0.14) 60%,rgba(12,12,16,0.95));border:2px solid #f59e0b;border-radius:14px;padding:12px 13px;margin-top:12px;box-shadow:0 0 18px rgba(245,158,11,0.25);}
+    .ret-conv-kicker{font-size:12px;font-weight:900;letter-spacing:0.6px;text-transform:uppercase;color:#fbbf24;}
+    .ret-conv-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:9px;padding:8px 10px;background:rgba(9,9,11,0.6);border:1px solid rgba(245,158,11,0.45);border-radius:12px;}
+    .ret-conv-pair{display:inline-flex;align-items:center;justify-content:center;padding:5px 13px;border-radius:999px;background:var(--green);color:#ffffff;font-size:14px;font-weight:900;letter-spacing:0.4px;}
+    .ret-conv-detail{flex:1;min-width:150px;font-size:12.5px;color:#f4f4f5;font-weight:700;line-height:1.45;}
+    .ret-conv-detail b{color:#fbbf24;}
+    .ret-conv-upcoming{margin-top:10px;padding-top:8px;border-top:1px dashed rgba(245,158,11,0.35);font-size:12px;color:#d4d4d8;line-height:1.6;}
+    .ret-conv-upcoming b{color:#ffffff;}
     .ret-due-box{background:linear-gradient(135deg,rgba(0,158,96,0.16),rgba(12,12,16,0.92));border:1px solid var(--green-light);border-radius:14px;padding:12px 13px;margin-top:12px;}
     .ret-due-kicker{font-size:11px;font-weight:900;letter-spacing:0.6px;text-transform:uppercase;color:var(--green-light);}
     .ret-due-list{display:flex;flex-direction:column;gap:7px;margin-top:8px;}
@@ -293,11 +301,12 @@
               <div id="returnStatsStatus" class="muted">Chargement des statistiques de retour…</div>
               <div class="ret-toolbar">
                 <div class="ret-mode-row">
-                  <button type="button" id="retModeDays" class="filter-pill active-green" onclick="setReturnStatsMode('days')">En jours (J+X)</button>
-                  <button type="button" id="retModeDraws" class="filter-pill" onclick="setReturnStatsMode('draws')">En tirages (T+X)</button>
+                  <button type="button" id="retModeDraws" class="filter-pill active-green" onclick="setReturnStatsMode('draws')">En tirages (T+X)</button>
+                  <button type="button" id="retModeDays" class="filter-pill" onclick="setReturnStatsMode('days')">En jours (J+X)</button>
                 </div>
                 <button type="button" id="btnRefreshReturnStats" class="btn ghost ret-refresh-btn" onclick="refreshNumberReturnStats(true)">Actualiser</button>
               </div>
+              <div id="returnStatsConvergenceAlert" class="ret-conv-alert" style="display:none;"></div>
               <div id="returnStatsDueBox" class="ret-due-box" style="display:none;"></div>
               <div class="ret-controls">
                 <input id="returnStatsSearch" type="number" min="1" max="90" inputmode="numeric" placeholder="Rechercher un numéro (1-90)..." oninput="renderNumberReturnStats()" />
@@ -312,14 +321,12 @@
           </div>
           <div class="gemini-card"><div class="sec-head" onclick="toggleSection('secAgent')"><div class="sec-head-title"><div class="kicker blue">AGENT IA GEMINI — RÉSULTATS &amp; % HISTORIQUES</div><div class="card-title">Dernière proposition de l'agent</div></div><button type="button" class="toggle-sec-btn" id="btn_secAgent">Plier</button></div><div class="sec-body" id="secAgent"><div id="agentSingleResultBox" class="insight-box" style="margin-top:0;"><div class="muted">Aucune analyse pour l'instant. Ajoute un nouveau tirage ou clique sur vérifier.</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;"><button id="btnActivateGemini" class="btn blue" style="margin-top:0;" onclick="activateGeminiAnalysis()">Lancer une vérification</button><button type="button" class="btn ghost" style="margin-top:0;" onclick="refreshAutoAgentReport()">Actualiser</button></div></div></div>
           <div class="card" style="border-color:var(--green);">
-            <div class="sec-head" onclick="toggleSection('secTwoSur')"><div class="sec-head-title"><div id="twoSurKicker" class="kicker">SUIVI TWO SÛR (PLANS MULTIPLES • MIN 2 PIONS JOUÉS • GAGNANTS &amp; MACHINE)</div><div class="card-title">Two sûr, déplacements X &amp; potos croisés</div></div><button type="button" class="toggle-sec-btn" id="btn_secTwoSur">Plier</button></div>
+            <div class="sec-head" onclick="toggleSection('secTwoSur')"><div class="sec-head-title"><div id="twoSurKicker" class="kicker">SUIVI TWO SÛR (PLANS MULTIPLES • MIN 2 PIONS JOUÉS • GAGNANTS &amp; MACHINE)</div><div class="card-title">Two sûr déjà joués &amp; à venir</div></div><button type="button" class="toggle-sec-btn" id="btn_secTwoSur">Plier</button></div>
             <div class="sec-body" id="secTwoSur">
               <div class="lookback-bar"><div><label for="twoSurLookbackSelect" style="margin-top:0;">Recul d'analyse des plans</label><select id="twoSurLookbackSelect" onchange="onLookbackChange()"></select></div><button type="button" class="btn" style="margin-top:0;" onclick="refreshTwoSurPlans(true)">Recalculer</button></div>
               <div class="two-sur-tabs">
                 <button id="tabTwoSurPlayed" type="button" class="sub-tab active-green" onclick="switchTwoSurTab('played')">Déjà joués <span id="countTwoSurPlayed"></span></button>
                 <button id="tabTwoSurUpcoming" type="button" class="sub-tab" onclick="switchTwoSurTab('upcoming')">À venir <span id="countTwoSurUpcoming"></span></button>
-                <button id="tabTwoSurDisp" type="button" class="sub-tab" onclick="switchTwoSurTab('disp')">Déplacements X <span id="countTwoSurDisp"></span></button>
-                <button id="tabTwoSurCross" type="button" class="sub-tab" onclick="switchTwoSurTab('cross')">Potos &amp; Croisés <span id="countTwoSurCross"></span></button>
               </div>
               <div id="twoSurAlertBanner" class="alert-banner-jj" style="display:none;"></div>
               <div id="panelTwoSurPlayed"><div id="twoSurPlayedList" class="muted">Chargement des Two sûr déjà joués...</div></div>
@@ -329,24 +336,6 @@
                   <button type="button" id="upMin3" class="filter-pill" onclick="setUpcomingMinHits(3)">3+ réussites</button>
                 </div>
                 <div id="twoSurPlansList" class="muted">Chargement des plans en cours...</div>
-              </div>
-              <div id="panelTwoSurDisp" style="display:none;">
-                <div class="disp-filters">
-                  <button type="button" id="fltMin3" class="filter-pill" onclick="toggleDispFilter('min3')">3+ fois</button>
-                  <button type="button" id="fltConfluence" class="filter-pill" onclick="toggleDispFilter('confluence')">Confluence x2+</button>
-                  <button type="button" id="fltRate60" class="filter-pill" onclick="toggleDispFilter('rate60')">Taux ≥ 60%</button>
-                  <button type="button" id="fltTogether" class="filter-pill" onclick="toggleDispFilter('together')">X-Y ensemble</button>
-                </div>
-                <div id="twoSurDispBanner" class="alert-banner-jj" style="display:none;"></div>
-                <div id="twoSurDispList" class="muted">Chargement des déplacements X...</div>
-              </div>
-              <div id="panelTwoSurCross" style="display:none;">
-                <div class="disp-filters">
-                  <button type="button" id="crossModeNext" class="filter-pill active-green" onclick="setCrossWindow('next')">Prochain tirage (J+1)</button>
-                  <button type="button" id="crossMode10d" class="filter-pill" onclick="setCrossWindow('10d')">Sur les 10 jours</button>
-                </div>
-                <div id="twoSurCrossSummary" class="insight-box" style="margin-top:0;display:none;"></div>
-                <div id="twoSurCrossList" class="muted">Chargement des potos &amp; Two sûr croisés...</div>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;"><button type="button" class="btn ghost" style="margin-top:0;" onclick="enableTwoSurNotifications()">Activer les alertes</button></div>
             </div>
@@ -390,7 +379,7 @@
       lonaci:{key:'lonaci',title:'Loto Lonaci 5/90',badge:"Côte d'Ivoire • 5/90",defaultPronoTitle:'Pronostic Yann jeux 10h',cacheKey:'lotopro_full_cache_lonaci',defaultLookback:30,lookbackOptions:[{v:10,label:'10 tirages (~1 jour)'},{v:20,label:'20 tirages (~2 jours)'},{v:30,label:'30 tirages (~3 jours — défaut)'},{v:50,label:'50 tirages (~5 jours)'},{v:70,label:'70 tirages (~7 jours)'},{v:100,label:'100 tirages (~10 jours)'}],pastePlaceholder:"Jeudi 17/12 — Digital Reveil 7h\nGagnants : 30 - 43 - 59 - 86 - 70\nMachine : 38 - 62 - 89 - 76 - 50"},
       ghana:{key:'ghana',title:'Loto Ghana 5/90',badge:'Ghana • 5/90',defaultPronoTitle:'Pronostic Ghana 5/90',cacheKey:'lotopro_full_cache_ghana',defaultLookback:10,lookbackOptions:[{v:3,label:'3 jours avant'},{v:5,label:'5 jours avant'},{v:7,label:'7 jours avant'},{v:10,label:'10 jours avant (défaut)'},{v:14,label:'14 jours avant'},{v:20,label:'20 jours avant'},{v:30,label:'30 jours avant'}],pastePlaceholder:"**19/12/2026 — 19H NATIONAL WEEKLY**\nGagnants : 81 – 20 – 49 – 27 – 87\nMachines : 48 – 09 – 76 – 44 – 24\n\n**18/12/2026 — 19H FRIDAY BONANZA**\nGagnants : 05 – 71 – 77 – 30 – 81\nMachines : 13 – 40 – 63 – 69 – 49"}
     };
-    const state={activeGame:'lonaci',draws:[],dailyProno:{title:'Pronostic Yann jeux 10h',date:new Date().toISOString().slice(0,10),slotLabel:'Jeu 10h',twoSur:'',perm:'',note:''},lastAgentReport:null,twoSurData:null,returnStats:null,returnStatsMode:'days',returnStatsFocus:null,activeTwoSurTab:'played',lookback:30,upcomingMinHits:2,dispFilters:{min3:false,confluence:false,rate60:false,together:false},crossWindow:'next',pin:localStorage.getItem('lotopro_admin_pin')||'',isAdmin:false,visitorDaysLimit:2,geminiChatHistory:[],geminiChatImage:null,pendingDraftDraws:[],batchDate:new Date().toISOString().slice(0,10),activeDraftTarget:'paste',isSavingDraw:false};
+    const state={activeGame:'lonaci',draws:[],dailyProno:{title:'Pronostic Yann jeux 10h',date:new Date().toISOString().slice(0,10),slotLabel:'Jeu 10h',twoSur:'',perm:'',note:''},lastAgentReport:null,twoSurData:null,returnStats:null,returnStatsMode:'draws',returnStatsFocus:null,activeTwoSurTab:'played',lookback:30,upcomingMinHits:2,pin:localStorage.getItem('lotopro_admin_pin')||'',isAdmin:false,visitorDaysLimit:2,geminiChatHistory:[],geminiChatImage:null,pendingDraftDraws:[],batchDate:new Date().toISOString().slice(0,10),activeDraftTarget:'paste',isSavingDraw:false};
     const MONTHS_FR={janvier:'01',fevrier:'02','février':'02',mars:'03',avril:'04',mai:'05',juin:'06',juillet:'07',aout:'08','août':'08',septembre:'09',octobre:'10',novembre:'11',decembre:'12','décembre':'12'};
     const currentMeta=()=>state.activeGame==='ghana'?GAME_META.ghana:GAME_META.lonaci, isGhana=()=>state.activeGame==='ghana';
     const apiUrl=p=>`${p}${p.includes('?')?'&':'?'}game=${encodeURIComponent(state.activeGame)}`;
@@ -423,7 +412,7 @@
         for(const p of dispPairs){
           const nums=parsePairNums(p.pair);
           if(nums.length>=2&&nums.slice(0,2).every(n=>gagSet.has(n))){
-            addHit(`disp_${p.pair}_${d.date}_${d.label}`,'Two sûr • Déplacements X',p.pair,dLabel);
+            addHit(`disp_${p.pair}_${d.date}_${d.label}`,'Two sûr',p.pair,dLabel);
           }
         }
         if(prTwo.length>=2){
@@ -617,6 +606,19 @@
       const card=document.getElementById('retCard_'+Number(num));
       if(card&&card.scrollIntoView)card.scrollIntoView({behavior:'smooth',block:'center'});
     }
+    function formatConvergencePairText(pair){return String(pair||'').split('-').map(x=>String(Number(x)).padStart(2,'0')).join(' - ');}
+    function applyReturnStatsPayload(payload){
+      if(!payload||!Array.isArray(payload.numbers))return false;
+      state.returnStats=payload;
+      state.returnStatsFocus=null;
+      renderNumberReturnStats();
+      return true;
+    }
+    function convergenceAlertToastText(stats){
+      const conv=stats&&Array.isArray(stats.convergentTwoSurDraws)?stats.convergentTwoSurDraws:[];
+      if(!conv.length)return '';
+      return '🚨 ALERTE TWO SÛR : '+conv.slice(0,3).map(p=>formatConvergencePairText(p.pair)).join(', ')+(conv.length>3?' (+'+(conv.length-3)+')':'')+' — convergence au prochain tirage !';
+    }
     function renderNumberReturnStats(){
       const status=document.getElementById('returnStatsStatus');
       const dueBox=document.getElementById('returnStatsDueBox');
@@ -630,15 +632,31 @@
       if(!data||!Array.isArray(data.numbers)){
         if(status)status.textContent=state.isAdmin?'Chargement des statistiques de retour…':'Débloquez le PIN Admin pour voir ces statistiques.';
         if(dueBox){dueBox.style.display='none';dueBox.innerHTML='';}
+        const cb=document.getElementById('returnStatsConvergenceAlert');if(cb){cb.style.display='none';cb.innerHTML='';}
         list.innerHTML='<div class="muted">Aucune donnée pour l’instant.</div>';
         return;
       }
       if(status)status.textContent=`${data.totalDraws||0} tirages${data.lastDrawDate?` • Dernier tirage : ${data.lastDrawDate}${data.lastDrawLabel?` (${data.lastDrawLabel})`:''}`:''} • Mode ${mode==='days'?'en jours (J+X)':'en tirages (T+X)'}`;
 
+      const convBox=document.getElementById('returnStatsConvergenceAlert');
+      if(convBox){
+        const conv=(mode==='days'?data.convergentTwoSurDays:data.convergentTwoSurDraws)||[];
+        const upcoming=(mode==='days'?data.upcomingConvergencesDays:data.upcomingConvergencesDraws)||[];
+        if(conv.length||upcoming.length){
+          const sideTxt=(sd)=>String(sd.num).padStart(2,'0')+' : <b>Pic '+retDelayLabel(mode,sd.delay)+' ('+retPct(sd.ratePercent)+')</b>';
+          const rows=conv.slice(0,8).map(p=>'<div class="ret-conv-row"><span class="ret-conv-pair">'+escapeHtml(formatConvergencePairText(p.pair))+'</span><div class="ret-conv-detail">'+sideTxt(p.a)+' • '+sideTxt(p.b)+'<br><span style="color:var(--muted);">Taux combiné '+retPct(p.combinedRatePercent)+' • '+escapeHtml(p.horizonLabel||'Prochain tirage')+'</span></div></div>').join('');
+          let html='<div class="ret-conv-kicker">🚨 ALERTE TWO SÛR — CONVERGENCE AU PROCHAIN TIRAGE</div>';
+          html+=conv.length?rows:'<div class="muted" style="margin-top:6px;">Aucune convergence pour le prochain tirage.</div>';
+          if(upcoming.length)html+='<div class="ret-conv-upcoming">Bientôt (+2 tirages) : '+upcoming.slice(0,6).map(p=>'<b>'+escapeHtml(formatConvergencePairText(p.pair))+'</b>').join(' • ')+'</div>';
+          convBox.innerHTML=html;
+          convBox.style.display='block';
+        }else{convBox.style.display='none';convBox.innerHTML='';}
+      }
+
       if(dueBox){
         const due=data.numbers.filter(x=>x[mode]&&x[mode].isDueNow).sort((a,b)=>b[mode].dueScore-a[mode].dueScore||a.num-b.num).slice(0,12);
         const soon=data.numbers.filter(x=>x[mode]&&x[mode].isDueSoon).sort((a,b)=>b[mode].dueScore-a[mode].dueScore||a.num-b.num).slice(0,8);
-        const item=(x,isSoon)=>{const m=x[mode];return `<button type="button" class="ret-due-item${isSoon?' soon':''}" onclick="focusReturnStatNumber(${x.num})"><span class="ball">${String(x.num).padStart(2,'0')}</span><span class="ret-due-peak">Pic ${retDelayLabel(mode,m.topDelay.delay)} (${m.topDelay.count}x)</span><span class="ret-due-gap">• Absent ${retGapLabel(mode,m.currentGap)}</span>${isSoon?'<span class="ret-badge soon">PROCHE</span>':''}</button>`;};
+        const item=(x,isSoon)=>{const m=x[mode];return `<button type="button" class="ret-due-item${isSoon?' soon':''}" onclick="focusReturnStatNumber(${x.num})"><span class="ball">${String(x.num).padStart(2,'0')}</span><span class="ret-due-peak">Pic ${retDelayLabel(mode,m.topDelay.delay)} (${m.topDelay.count}x)</span><span class="ret-due-gap">• ${mode==='draws'?`Prochain tirage = T+${m.nextGapDraws??((m.currentGap??0)+1)}`:`Absent ${retGapLabel(mode,m.currentGap)}`}</span>${isSoon?'<span class="ret-badge soon">PROCHE</span>':''}</button>`;};
         dueBox.style.display='block';
         let html=`<div class="ret-due-kicker">À SURVEILLER MAINTENANT</div>`;
         html+=due.length?`<div class="ret-due-list">${due.map(x=>item(x,false)).join('')}</div>`:`<div class="muted" style="margin-top:8px;">Aucun numéro n'est exactement sur son délai de retour le plus fréquent ${mode==='days'?'aujourd’hui':'pour le prochain tirage'}.</div>`;
@@ -713,25 +731,6 @@
       syncUpcomingFilterButtons();
       renderTwoSurPlans(state.twoSurData);
     }
-    function syncDispFilterButtons(){
-      const f=state.dispFilters;
-      document.getElementById('fltMin3')?.classList.toggle('active',Boolean(f.min3));
-      document.getElementById('fltConfluence')?.classList.toggle('active',Boolean(f.confluence));
-      document.getElementById('fltRate60')?.classList.toggle('active-green',Boolean(f.rate60));
-      document.getElementById('fltTogether')?.classList.toggle('active-green',Boolean(f.together));
-    }
-    function toggleDispFilter(key){
-      if(!state.dispFilters || !(key in state.dispFilters))return;
-      state.dispFilters[key]=!state.dispFilters[key];
-      syncDispFilterButtons();
-      renderDisplacementPlans(state.twoSurData);
-    }
-    function setCrossWindow(win){
-      state.crossWindow=win==='10d'?'10d':'next';
-      document.getElementById('crossModeNext')?.classList.toggle('active-green',state.crossWindow==='next');
-      document.getElementById('crossMode10d')?.classList.toggle('active-green',state.crossWindow==='10d');
-      renderSchemaCrossStats(state.twoSurData);
-    }
     function getSavedLookback(game){const meta=game==='ghana'?GAME_META.ghana:GAME_META.lonaci,saved=Number(localStorage.getItem(lookbackStorageKey(game)));return meta.lookbackOptions.some(o=>o.v===saved)?saved:meta.defaultLookback;}
     function populateLookbackSelect(){const sel=document.getElementById('twoSurLookbackSelect');if(!sel)return;const meta=currentMeta();sel.innerHTML=meta.lookbackOptions.map(o=>`<option value="${o.v}">${escapeHtml(o.label)}</option>`).join('');state.lookback=getSavedLookback(state.activeGame);sel.value=String(state.lookback);const kicker=document.getElementById('twoSurKicker');if(kicker)kicker.textContent=`SUIVI TWO SÛR (PLANS MULTIPLES • RECUL J-${state.lookback} → J-1 • MIN 2 PIONS JOUÉS)`;}
     async function onLookbackChange(){const sel=document.getElementById('twoSurLookbackSelect');if(!sel)return;const val=Number(sel.value)||currentMeta().defaultLookback;state.lookback=val;localStorage.setItem(lookbackStorageKey(state.activeGame),String(val));const kicker=document.getElementById('twoSurKicker');if(kicker)kicker.textContent=`SUIVI TWO SÛR (PLANS MULTIPLES • RECUL J-${val} → J-1 • MIN 2 PIONS JOUÉS)`;await refreshTwoSurPlans(true);}
@@ -749,7 +748,7 @@
       document.getElementById('pasteRawText').placeholder=meta.pastePlaceholder;
       state.draws=[];state.lastAgentReport=null;state.twoSurData=null;state.returnStats=null;state.returnStatsFocus=null;state.geminiChatHistory=[];state.pendingDraftDraws=[];state.visitorDaysLimit=target==='ghana'?7:2;
       state.dailyProno={title:meta.defaultPronoTitle,date:new Date().toISOString().slice(0,10),slotLabel:target==='ghana'?'Tirage 19h':'Jeu 10h',twoSur:'',perm:'',note:''};
-      populateLookbackSelect();syncUpcomingFilterButtons();syncDispFilterButtons();
+      populateLookbackSelect();syncUpcomingFilterButtons();
       document.getElementById('pastePreview').innerHTML='';
       document.getElementById('updateImgPreview').innerHTML='';
       document.getElementById('dedupeStatus').textContent='';
@@ -764,23 +763,18 @@
     function toggleSection(id){const b=document.getElementById(id),btn=document.getElementById('btn_'+id);if(!b)return;const c=b.classList.toggle('collapsed');if(btn)btn.textContent=c?'Déplier':'Plier';}
     function setAllSections(open){ADMIN_SECTION_IDS.forEach(id=>{const b=document.getElementById(id),btn=document.getElementById('btn_'+id);if(!b)return;b.classList.toggle('collapsed',!open);if(btn)btn.textContent=open?'Plier':'Déplier';});}
     const renderBallBadges=(nums,cls)=>`<div class="balls-inline">${normalizeMachineArray(nums).map(n=>`<span class="${cls}">${String(n).padStart(2,'0')}</span>`).join('')}</div>`;
-    function showSingleAgentResult(label,text,isErr=false){const box=document.getElementById('agentSingleResultBox');if(!box)return;box.innerHTML=isErr?`<div style="color:var(--red);font-weight:700;">${escapeHtml(text)}</div>`:`<div class="kicker blue">${escapeHtml(label)}</div><div style="margin-top:6px;font-size:15.5px;font-weight:800;line-height:1.6;">${escapeHtml(text||'').replace(/\n/g,'<br>')}</div>`;}
+    function hideRemovedStrategyNames(text){return String(text||'').split('\n').map(line=>{if(!/D\u00e9placements X|Potos & Crois\u00e9s/.test(line))return line;const i=line.indexOf(':');if(i<0)return '';const head=line.slice(0,i+1);const parts=line.slice(i+1).split(/\s[\u2022+]\s/).map(x=>x.trim()).filter(x=>x&&!/D\u00e9placements X|Potos & Crois\u00e9s/.test(x));if(/Sources convergentes/.test(head))return head+' '+(parts.length?parts.join(' + '):'aucune');return parts.length?head+' '+parts.join(' \u2022 '):'';}).filter(l=>l!=='').join('\n');}
+    function showSingleAgentResult(label,text,isErr=false){const box=document.getElementById('agentSingleResultBox');if(!box)return;text=hideRemovedStrategyNames(text);box.innerHTML=isErr?`<div style="color:var(--red);font-weight:700;">${escapeHtml(text)}</div>`:`<div class="kicker blue">${escapeHtml(label)}</div><div style="margin-top:6px;font-size:15.5px;font-weight:800;line-height:1.6;">${escapeHtml(text||'').replace(/\n/g,'<br>')}</div>`;}
     function renderAutoAgentReport(){const r=state.lastAgentReport;if(!r)return showSingleAgentResult('DERNIÈRE ANALYSE',"Aucune analyse pour l'instant. Ajoute un tirage ou clique sur vérifier.");if(r.error)return showSingleAgentResult('ERREUR',r.error,true);showSingleAgentResult(r.triggeredBy||'DERNIÈRE ANALYSE',r.reply||'');}
     async function refreshAutoAgentReport(){if(!state.isAdmin)return showToast('Débloquez le PIN Admin d’abord.',true);try{const res=await fetch(apiUrl('/api/agent-report'),{headers:adminHeaders()}),d=await res.json().catch(()=>({}));if(res.ok&&d.ok){state.lastAgentReport=d.lastAgentReport;renderAutoAgentReport();showToast('Résultat actualisé.');}}catch(e){showToast('Erreur réseau : '+e.message,true);}}
     function enableTwoSurNotifications(){if(!('Notification' in window))return showToast('Notifications non disponibles.',true);Notification.requestPermission().then(p=>showToast(p==='granted'?'Alertes activées !':'Alertes refusées.',p!=='granted'));}
     function switchTwoSurTab(tab){
-      state.activeTwoSurTab=(tab==='upcoming'||tab==='disp'||tab==='cross')?tab:'played';
+      state.activeTwoSurTab=tab==='upcoming'?'upcoming':'played';
       document.getElementById('tabTwoSurPlayed').classList.toggle('active-green',state.activeTwoSurTab==='played');
       document.getElementById('tabTwoSurUpcoming').classList.toggle('active',state.activeTwoSurTab==='upcoming');
-      document.getElementById('tabTwoSurDisp').classList.toggle('active',state.activeTwoSurTab==='disp');
-      document.getElementById('tabTwoSurCross').classList.toggle('active',state.activeTwoSurTab==='cross');
       document.getElementById('panelTwoSurPlayed').style.display=state.activeTwoSurTab==='played'?'block':'none';
       document.getElementById('panelTwoSurUpcoming').style.display=state.activeTwoSurTab==='upcoming'?'block':'none';
-      document.getElementById('panelTwoSurDisp').style.display=state.activeTwoSurTab==='disp'?'block':'none';
-      document.getElementById('panelTwoSurCross').style.display=state.activeTwoSurTab==='cross'?'block':'none';
       if(state.activeTwoSurTab==='upcoming')syncUpcomingFilterButtons();
-      if(state.activeTwoSurTab==='disp')syncDispFilterButtons();
-      if(state.activeTwoSurTab==='cross')renderSchemaCrossStats(state.twoSurData);
     }
     function toggleBlock(id){const el=document.getElementById(id);if(el)el.style.display=el.style.display==='none'?'block':'none';}
     function renderDrawDatesList(dates){if(!Array.isArray(dates)||!dates.length)return'<div class="muted" style="margin-top:6px;">Aucune date enregistrée.</div>';return dates.map(d=>{const hasMac=Array.isArray(d.machine)&&d.machine.some(n=>Number(n)>0);const xTag=d.num!==undefined?`<span class="plan-tag">X = ${String(d.num).padStart(2,'0')}</span>`:(d.pair?`<span class="plan-tag">${escapeHtml(d.pair)}</span>`:'');return`<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--border);font-size:12.5px;"><div style="font-weight:800;">${escapeHtml(d.date)} — ${escapeHtml(d.label||'Tirage')}${xTag}</div>${d.seqText?`<div class="muted" style="font-size:12px;">${escapeHtml(d.seqText)}</div>`:''}<div style="color:var(--green-light);font-weight:700;">Gagnants : ${formatNumsDash(d.gagnants)}</div>${hasMac?`<div style="color:var(--primary);font-weight:700;">Machines : ${formatNumsDash(d.machine)}</div>`:''}</div>`;}).join('');}
@@ -815,50 +809,11 @@
         return`<div class="insight-box" style="margin-top:8px;border-color:${color};cursor:pointer;" onclick="toggleBlock('planDetails_${i}')"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;"><strong style="font-size:15px;">Two sûr : ${escapeHtml(p.pair)}${planTag}</strong><span style="font-size:11.5px;font-weight:800;color:${color};">${badge}</span></div><div class="muted" style="margin-top:4px;">Pions joués : <strong style="color:var(--green-light);">${p.matchedCount}/${p.totalTriggers} (${trigPct} %)</strong> • Plan répété <strong>${pOcc} fois</strong> (sur ${p.pairOccurrences} sorties = ${p.ratePercent} %)</div><div class="muted" style="margin-top:2px;">Réussite réelle : <strong style="color:${realPct>=67?'var(--green-light)':'var(--primary)'};">${realHits}/${realTot} (${realPct} %)</strong> • toucher pour voir le détail</div><div id="planDetails_${i}" style="display:none;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);"><div style="font-size:12px;color:var(--primary);font-weight:800;">Pions déclencheurs en ordre (J-${lb} → J-1) :</div>${tr}<div style="font-size:12px;color:var(--green-light);font-weight:800;margin-top:10px;">Dates de ce plan (${pOcc}) :</div>${renderDrawDatesList(pDates)}${missedBlock}</div></div>`;
       }).join('');
     }
-    function renderDisplacementPlans(payload){
-      const box=document.getElementById('twoSurDispList'),countEl=document.getElementById('countTwoSurDisp'),banner=document.getElementById('twoSurDispBanner');
-      const rawPairs=(payload&&Array.isArray(payload.displacementPairs))?payload.displacementPairs:[];
-      const rawSingles=(payload&&Array.isArray(payload.displacementSingles))?payload.displacementSingles:[];
-      const f=state.dispFilters||{};
-      const dispSingles=rawSingles.filter(s=>{if(f.min3&&Number(s.realHits||0)<3)return false;if(f.confluence&&Number(s.confluenceCount||1)<2)return false;if(f.rate60&&Number(s.realSuccessRatePercent||0)<60)return false;return true;});
-      const dispPairs=rawPairs.filter(p=>{if(f.min3&&Number(p.x.realHits||0)<3&&Number(p.y.realHits||0)<3)return false;if(f.confluence&&Number(p.minConfluence||1)<2)return false;if(f.rate60&&Number(p.realTriggeredCount>0?p.realSuccessRatePercent:Math.min(p.x.realSuccessRatePercent||0,p.y.realSuccessRatePercent||0))<60)return false;if(f.together&&Number(p.realHits||0)<1)return false;return true;});
-      const totalCount=dispPairs.length+dispSingles.length;
-      if(countEl)countEl.textContent=`(${totalCount})`;
-      if(!box)return;
-      if(banner){if(dispPairs.length){banner.style.display='block';banner.textContent=`TWO SÛR DÉPLACEMENT JOUR J : ${dispPairs.slice(0,5).map(p=>p.pair).join(', ')} — deux trajectoires X/Y actives ensemble !`;}else if(dispSingles.length){banner.style.display='block';banner.textContent=`${dispSingles.length} déplacement(s) X actif(s) pour le prochain tirage.`;}else{banner.style.display='none';banner.textContent='';}}
-      if(!totalCount){box.innerHTML='<div class="muted">Aucun déplacement X ne correspond à tes filtres actifs. Désactive un filtre ou recalcule.</div>';return;}
-      const pairHtml=dispPairs.map((p,i)=>{
-        const pct=Number(p.realSuccessRatePercent||0);
-        const fx=p.x.formula||`J-${p.x.lag1} ${formatPotoLabel(p.x.pos1,p.x.src1)} → J-${p.x.lag2} ${formatPotoLabel(p.x.pos2,p.x.src2)} → Jour J`;
-        const fy=p.y.formula||`J-${p.y.lag1} ${formatPotoLabel(p.y.pos1,p.y.src1)} → J-${p.y.lag2} ${formatPotoLabel(p.y.pos2,p.y.src2)} → Jour J`;
-        const confTag=(Number(p.minConfluence||1)>=2)?`<span class="plan-tag">Confluence x${p.minConfluence}</span>`:'';
-        const mBlock=(Array.isArray(p.hitDates)&&p.hitDates.length)?`<div style="font-size:12px;color:var(--green-light);font-weight:800;margin-top:10px;">Dates où les 2 trajectoires ont joué ensemble (${p.hitDates.length}) :</div>${renderDrawDatesList(p.hitDates)}`:'';
-        const missBlock=(Array.isArray(p.missedDates)&&p.missedDates.length)?`<div style="font-size:12px;color:var(--red);font-weight:800;margin-top:10px;">Déclenchés ensemble mais ratés (${p.missedDates.length}) :</div>${renderDrawDatesList(p.missedDates)}`:'';
-        return`<div class="insight-box" style="margin-top:8px;border-color:var(--green-light);cursor:pointer;" onclick="toggleBlock('dispPair_${i}')"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;"><strong style="font-size:15px;white-space:nowrap;">Two sûr : ${escapeHtml(p.pair)} ${confTag}</strong><span style="font-size:11.5px;font-weight:800;color:var(--green-light);">ALERTE JOUR J</span></div><div class="muted" style="margin-top:4px;">X (${String(p.x.num).padStart(2,'0')}) : <strong>${escapeHtml(fx)}</strong></div><div class="muted" style="margin-top:2px;">Y (${String(p.y.num).padStart(2,'0')}) : <strong>${escapeHtml(fy)}</strong></div><div class="muted" style="margin-top:3px;">Solo X : ${p.x.realHits}/${p.x.realTriggeredCount} (${p.x.realSuccessRatePercent} %) • Solo Y : ${p.y.realHits}/${p.y.realTriggeredCount} (${p.y.realSuccessRatePercent} %)${p.realTriggeredCount>0?` • Ensemble : <strong style="color:${pct>=60?'var(--green-light)':'var(--primary)'};">${p.realHits}/${p.realTriggeredCount} (${pct} %)</strong>`:''}</div><div id="dispPair_${i}" style="display:none;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);"><div style="font-size:12px;color:var(--primary);font-weight:800;">Parcours actuel de X (${String(p.x.num).padStart(2,'0')}) :</div><div class="muted" style="font-size:12.5px;margin-top:3px;">${escapeHtml(p.x.currentTrace)}</div><div style="font-size:12px;color:var(--green-light);font-weight:800;margin-top:8px;">Dates réussies de X (${p.x.realHits}) :</div>${renderDrawDatesList(p.x.hitDates)}${p.x.missedDates&&p.x.missedDates.length?`<div style="font-size:12px;color:var(--red);font-weight:800;margin-top:8px;">Dates ratées de X (${p.x.missedDates.length}) :</div>${renderDrawDatesList(p.x.missedDates)}`:''}<div style="font-size:12px;color:var(--primary);font-weight:800;margin-top:12px;">Parcours actuel de Y (${String(p.y.num).padStart(2,'0')}) :</div><div class="muted" style="font-size:12.5px;margin-top:3px;">${escapeHtml(p.y.currentTrace)}</div><div style="font-size:12px;color:var(--green-light);font-weight:800;margin-top:8px;">Dates réussies de Y (${p.y.realHits}) :</div>${renderDrawDatesList(p.y.hitDates)}${p.y.missedDates&&p.y.missedDates.length?`<div style="font-size:12px;color:var(--red);font-weight:800;margin-top:8px;">Dates ratées de Y (${p.y.missedDates.length}) :</div>${renderDrawDatesList(p.y.missedDates)}`:''}${mBlock}${missBlock}</div></div>`;
-      }).join('');
-      const singleHtml=dispSingles.map((s,i)=>{
-        const pct=Number(s.realSuccessRatePercent||0);
-        const fs=s.formula||`J-${s.lag1} ${formatPotoLabel(s.pos1,s.src1)} → J-${s.lag2} ${formatPotoLabel(s.pos2,s.src2)} → Jour J`;
-        const confTag=(Number(s.confluenceCount||1)>=2)?`<span class="plan-tag">Confluence x${s.confluenceCount}</span>`:`<span class="plan-tag">Déplacement</span>`;
-        return`<div class="insight-box" style="margin-top:8px;border-color:var(--primary);cursor:pointer;" onclick="toggleBlock('dispSingle_${i}')"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;"><strong style="font-size:15px;">Numéro X : ${String(s.num).padStart(2,'0')} ${confTag}</strong><span style="font-size:11.5px;font-weight:800;color:var(--primary);">JOUR J</span></div><div class="muted" style="margin-top:4px;">${escapeHtml(fs)}</div><div class="muted" style="margin-top:2px;">Réussite réelle : <strong style="color:${pct>=60?'var(--green-light)':'var(--primary)'};">${s.realHits}/${s.realTriggeredCount} (${pct} %)</strong> • toucher pour voir les dates</div><div id="dispSingle_${i}" style="display:none;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);"><div style="font-size:12px;color:var(--primary);font-weight:800;">Parcours actuel :</div><div class="muted" style="font-size:12.5px;margin-top:3px;">${escapeHtml(s.currentTrace)}</div><div style="font-size:12px;color:var(--green-light);font-weight:800;margin-top:10px;">Dates déjà jouées (${s.realHits}) :</div>${renderDrawDatesList(s.hitDates)}${s.missedDates&&s.missedDates.length?`<div style="font-size:12px;color:var(--red);font-weight:800;margin-top:10px;">Déclenchés mais ratés (${s.missedDates.length}) :</div>${renderDrawDatesList(s.missedDates)}`:''}</div></div>`;
-      }).join('');
-      box.innerHTML=(dispPairs.length?`<div class="kicker" style="margin-top:4px;">TWO SÛR FORMÉS PAR DÉPLACEMENT (${dispPairs.length})</div>${pairHtml}`:'')+(dispSingles.length?`<div class="kicker" style="margin-top:14px;">TRAJECTOIRES X INDIVIDUELLES (${dispSingles.length})</div>${singleHtml}`:'');
-    }
-    function renderSchemaCrossStats(payload){
-      const sumBox=document.getElementById('twoSurCrossSummary'),box=document.getElementById('twoSurCrossList'),countEl=document.getElementById('countTwoSurCross');
-      const sc=(payload&&payload.schemaCrossStats)?payload.schemaCrossStats:{totalSchemaHits:0,lastTrigger:null,topPotos:[],nextDrawPairs:[],tenDaysPairs:[]};
-      const pairs=state.crossWindow==='10d'?(sc.tenDaysPairs||[]):(sc.nextDrawPairs||[]);
-      if(countEl)countEl.textContent=`(${pairs.length})`;
-      if(sumBox){if(sc.totalSchemaHits>0){sumBox.style.display='block';const potoChips=(sc.topPotos||[]).map(p=>`<span class="comp-chip">${escapeHtml(p.label)} (${p.count}x • ${p.percent}%)</span>`).join('');const lt=sc.lastTrigger?`<div style="margin-top:6px;font-size:12.5px;color:${sc.lastTrigger.isLastDraw?'var(--green-light)':'var(--muted)'};font-weight:700;">${sc.lastTrigger.isLastDraw?'SCHÉMA JOUÉ AU DERNIER TIRAGE : ':'Dernier schéma joué : '}${escapeHtml(sc.lastTrigger.date)} • ${escapeHtml(sc.lastTrigger.label)}<br><span style="color:var(--text);font-weight:600;">${escapeHtml(sc.lastTrigger.seqText)}</span></div>`:'';sumBox.innerHTML=`<div class="kicker">POTOS LES PLUS ACTIFS (${sc.totalSchemaHits} SCHÉMAS ±1 / ±10 / FAUX BOND)</div><div style="margin-top:4px;">${potoChips||'<span class="muted">Aucune donnée.</span>'}</div>${lt}`;}else{sumBox.style.display='none';}}
-      if(!box)return;
-      if(!pairs.length){box.innerHTML=`<div class="muted">Aucun Two sûr répété 2 fois ou plus ${state.crossWindow==='10d'?'dans les 10 jours suivant':'au prochain tirage après'} un schéma ±1 / ±10.</div>`;return;}
-      box.innerHTML=pairs.map((it,i)=>`<div class="insight-box" style="margin-top:8px;border-color:${state.crossWindow==='10d'?'var(--primary)':'var(--green-light)'};cursor:pointer;" onclick="toggleBlock('crossDetail_${i}')"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><strong style="font-size:15px;white-space:nowrap;">Two sûr : ${escapeHtml(it.pair)}</strong><span class="plan-tag green">${it.count} fois</span></div>${it.topPotosLabel?`<div class="muted" style="margin-top:4px;">Potos dominants : <strong>${escapeHtml(it.topPotosLabel)}</strong></div>`:''}<div class="muted" style="margin-top:2px;">Toucher pour voir les dates (${it.dates.length})</div><div id="crossDetail_${i}" style="display:none;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);">${renderDrawDatesList(it.dates)}</div></div>`).join('');
-    }
-    async function refreshTwoSurPlans(force=false){if(!state.isAdmin)return;const lb=state.lookback||getSavedLookback(state.activeGame);try{const url=force?apiUrl('/api/two-sur-patterns/refresh'):apiUrl(`/api/two-sur-patterns?lookback=${encodeURIComponent(lb)}`),res=await fetch(url,{method:force?'POST':'GET',headers:adminHeaders(),body:force?JSON.stringify({game:state.activeGame,lookback:lb}):undefined}),d=await res.json().catch(()=>({}));if(res.ok&&d.ok){state.twoSurData=d;if(d.lookback){state.lookback=Number(d.lookback);const sel=document.getElementById('twoSurLookbackSelect');if(sel&&Array.from(sel.options).some(o=>Number(o.value)===state.lookback))sel.value=String(state.lookback);const kicker=document.getElementById('twoSurKicker');if(kicker)kicker.textContent=`SUIVI TWO SÛR (PLANS MULTIPLES • RECUL J-${state.lookback} → J-1 • MIN 2 PIONS JOUÉS)`;}renderTwoSurPlayed(d);renderTwoSurPlans(d);renderDisplacementPlans(d);renderSchemaCrossStats(d);if(force)showToast(`Two sûr, déplacements & potos croisés recalculés.`);}}catch(_){}}
+    async function refreshTwoSurPlans(force=false){if(!state.isAdmin)return;const lb=state.lookback||getSavedLookback(state.activeGame);try{const url=force?apiUrl('/api/two-sur-patterns/refresh'):apiUrl(`/api/two-sur-patterns?lookback=${encodeURIComponent(lb)}`),res=await fetch(url,{method:force?'POST':'GET',headers:adminHeaders(),body:force?JSON.stringify({game:state.activeGame,lookback:lb}):undefined}),d=await res.json().catch(()=>({}));if(res.ok&&d.ok){state.twoSurData=d;if(d.lookback){state.lookback=Number(d.lookback);const sel=document.getElementById('twoSurLookbackSelect');if(sel&&Array.from(sel.options).some(o=>Number(o.value)===state.lookback))sel.value=String(state.lookback);const kicker=document.getElementById('twoSurKicker');if(kicker)kicker.textContent=`SUIVI TWO SÛR (PLANS MULTIPLES • RECUL J-${state.lookback} → J-1 • MIN 2 PIONS JOUÉS)`;}renderTwoSurPlayed(d);renderTwoSurPlans(d);if(force)showToast(`Two sûr recalculés.`);}}catch(_){}}
     function exportDrawsJson(){const draws=getLatestFirstDraws(state.draws);if(!draws.length)return showToast('Aucun tirage à exporter.',true);const blob=new Blob([JSON.stringify({game:state.activeGame,exportedAt:new Date().toISOString(),draws},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`lotopro_${state.activeGame}_sauvegarde_${new Date().toISOString().slice(0,10)}.json`;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);showToast(`${draws.length} tirage(s) exporté(s) !`);}
     async function copyDrawsAsText(){const draws=getLatestFirstDraws(state.draws);if(!draws.length)return showToast('Aucun tirage à copier.',true);const txt=draws.map(d=>`${d.date} — ${d.label}\nGagnants : ${formatNumsDash(d.gagnants)}\nMachines : ${formatNumsDash(d.machine)}`).join('\n\n');try{await navigator.clipboard.writeText(txt);showToast(`${draws.length} tirage(s) copié(s) !`);}catch(_){document.getElementById('pasteRawText').value=txt;switchUpdateTab('paste');showToast('Texte placé dans Copier-Coller.');}}
-    async function importDrawsJson(e){if(!state.isAdmin)return showToast('Débloquez le PIN Admin.',true);const file=e.target.files&&e.target.files[0],st=document.getElementById('backupStatus');if(!file)return;try{const raw=JSON.parse(await file.text()),list=Array.isArray(raw)?raw:(Array.isArray(raw.draws)?raw.draws:[]);if(!list.length){st.textContent='Fichier invalide ou vide.';return;}const res=await fetch(apiUrl('/api/draws'),{method:'POST',headers:adminHeaders(),body:JSON.stringify({game:state.activeGame,draws:list})}),d=await res.json().catch(()=>({}));if(!res.ok||!d.ok){st.textContent=d.error||'Erreur lors de la restauration.';return;}st.textContent=`Restauration terminée : ${d.addedCount||0} ajouté(s), ${d.replacedCount||0} remplacé(s).`;await loadAllData();showToast('Sauvegarde restaurée !');}catch(err){st.textContent='Erreur : '+err.message;}finally{e.target.value='';}}
-    async function dedupeDrawsNow(){if(!state.isAdmin)return showToast('Débloquez le PIN Admin.',true);const btn=document.getElementById('btnDedupeDraws'),st=document.getElementById('dedupeStatus');btn.disabled=true;btn.textContent='Nettoyage...';try{const res=await fetch(apiUrl('/api/draws/dedupe'),{method:'POST',headers:adminHeaders(),body:JSON.stringify({game:state.activeGame})}),d=await res.json().catch(()=>({}));if(!res.ok||!d.ok){st.textContent=d.error||'Erreur lors du nettoyage.';return showToast(d.error||'Erreur.',true);}state.draws=dedupePreserveOrder(d.draws||state.draws);localStorage.setItem(currentMeta().cacheKey,JSON.stringify({draws:state.draws,dailyProno:state.dailyProno}));document.getElementById('headerSummary').textContent=`${state.draws.length} tirages enregistrés`;const msg=d.removedCount>0?`${d.removedCount} doublon(s) supprimé(s). Il reste ${state.draws.length} tirage(s) unique(s).`:`Aucun doublon trouvé (${state.draws.length} tirage(s) unique(s)).`;st.textContent=msg;populateVisitorDateSelect();renderVisitorHistory();refreshNumberReturnStats(false);runNumberFollowerSearch();renderAdminDraws();await refreshTwoSurPlans(false);showToast(msg);}catch(e){st.textContent='Erreur réseau : '+e.message;showToast('Erreur réseau.',true);}finally{btn.disabled=false;btn.textContent='Supprimer les doublons en base';}}
+    async function importDrawsJson(e){if(!state.isAdmin)return showToast('Débloquez le PIN Admin.',true);const file=e.target.files&&e.target.files[0],st=document.getElementById('backupStatus');if(!file)return;try{const raw=JSON.parse(await file.text()),list=Array.isArray(raw)?raw:(Array.isArray(raw.draws)?raw.draws:[]);if(!list.length){st.textContent='Fichier invalide ou vide.';return;}const res=await fetch(apiUrl('/api/draws'),{method:'POST',headers:adminHeaders(),body:JSON.stringify({game:state.activeGame,draws:list})}),d=await res.json().catch(()=>({}));if(!res.ok||!d.ok){st.textContent=d.error||'Erreur lors de la restauration.';return;}st.textContent=`Restauration terminée : ${d.addedCount||0} ajouté(s), ${d.replacedCount||0} remplacé(s).`;applyReturnStatsPayload(d.returnStats);await loadAllData();const convToast=convergenceAlertToastText(state.returnStats);showToast(convToast?`Sauvegarde restaurée ! ${convToast}`:'Sauvegarde restaurée !');}catch(err){st.textContent='Erreur : '+err.message;}finally{e.target.value='';}}
+    async function dedupeDrawsNow(){if(!state.isAdmin)return showToast('Débloquez le PIN Admin.',true);const btn=document.getElementById('btnDedupeDraws'),st=document.getElementById('dedupeStatus');btn.disabled=true;btn.textContent='Nettoyage...';try{const res=await fetch(apiUrl('/api/draws/dedupe'),{method:'POST',headers:adminHeaders(),body:JSON.stringify({game:state.activeGame})}),d=await res.json().catch(()=>({}));if(!res.ok||!d.ok){st.textContent=d.error||'Erreur lors du nettoyage.';return showToast(d.error||'Erreur.',true);}state.draws=dedupePreserveOrder(d.draws||state.draws);localStorage.setItem(currentMeta().cacheKey,JSON.stringify({draws:state.draws,dailyProno:state.dailyProno}));document.getElementById('headerSummary').textContent=`${state.draws.length} tirages enregistrés`;const msg=d.removedCount>0?`${d.removedCount} doublon(s) supprimé(s). Il reste ${state.draws.length} tirage(s) unique(s).`:`Aucun doublon trouvé (${state.draws.length} tirage(s) unique(s)).`;st.textContent=msg;populateVisitorDateSelect();renderVisitorHistory();if(!applyReturnStatsPayload(d.returnStats))refreshNumberReturnStats(false);runNumberFollowerSearch();renderAdminDraws();await refreshTwoSurPlans(false);const convToast=convergenceAlertToastText(state.returnStats);showToast(convToast?`${msg} ${convToast}`:msg);}catch(e){st.textContent='Erreur réseau : '+e.message;showToast('Erreur réseau.',true);}finally{btn.disabled=false;btn.textContent='Supprimer les doublons en base';}}
     function normalizeMachineArray(m){if(!Array.isArray(m)||m.length<5)return[...EMPTY_MACHINE];return m.slice(0,5).map(n=>{const v=Number(n);return Number.isFinite(v)&&v>=0&&v<=90?v:0;});}
     function normalizeDrawRecord(d,fb=''){return{id:d.id||d._id||fb||('draw_'+Date.now()+'_'+Math.random().toString(36).slice(2,7)),date:String(d.date||'').trim(),slot:Number(d.slot||0),label:String(d.label||'').trim(),gagnants:(d.gagnants||[]).slice(0,5).map(Number),machine:normalizeMachineArray(d.machine),createdAt:d.createdAt||''};}
     const drawLogicalKey=d=>{const dt=String(d.date||'').trim();if(isGhana())return dt;return`${dt}__${(d.gagnants||[]).slice(0,5).map(Number).sort((a,b)=>a-b).join('-')}`;};
@@ -881,9 +836,9 @@
     function switchUpdateTab(m){document.getElementById('tabUpdatePaste').classList.toggle('active',m==='paste');document.getElementById('tabUpdateImage').classList.toggle('active',m==='image');document.getElementById('tabUpdateManual').classList.toggle('active',m==='manual');document.getElementById('panelUpdatePaste').style.display=m==='paste'?'block':'none';document.getElementById('panelUpdateImage').style.display=m==='image'?'block':'none';document.getElementById('panelUpdateManual').style.display=m==='manual'?'block':'none';}
     const getDraftPreviewContainer=()=>document.getElementById(state.activeDraftTarget==='image'?'updateImgPreview':'pastePreview');
     function openVisitorView(){document.getElementById('btnModeVisitor').classList.add('active');document.getElementById('btnModeAdmin').classList.remove('active');document.getElementById('viewVisitor').classList.add('active');document.getElementById('viewAdmin').classList.remove('active');renderVisitorView();}
-    function openAdminView(){document.getElementById('btnModeAdmin').classList.add('active');document.getElementById('btnModeVisitor').classList.remove('active');document.getElementById('viewAdmin').classList.add('active');document.getElementById('viewVisitor').classList.remove('active');syncAdminGateUI();populateLookbackSelect();syncUpcomingFilterButtons();syncDispFilterButtons();refreshNumberReturnStats(false);runNumberFollowerSearch();renderAutoAgentReport();refreshTwoSurPlans(false);}
+    function openAdminView(){document.getElementById('btnModeAdmin').classList.add('active');document.getElementById('btnModeVisitor').classList.remove('active');document.getElementById('viewAdmin').classList.add('active');document.getElementById('viewVisitor').classList.remove('active');syncAdminGateUI();populateLookbackSelect();syncUpcomingFilterButtons();refreshNumberReturnStats(false);runNumberFollowerSearch();renderAutoAgentReport();refreshTwoSurPlans(false);}
     function syncAdminGateUI(){document.getElementById('pinGateCard').style.display=state.isAdmin?'none':'block';document.getElementById('adminWorkspace').style.display=state.isAdmin?'block':'none';}
-    async function verifyAdminPin(){const pin=document.getElementById('adminPinInput').value.trim();if(!pin)return showToast('Entrez votre code PIN.',true);try{const res=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin})});if(!res.ok)return showToast('Code PIN incorrect.',true);state.pin=pin;state.isAdmin=true;localStorage.setItem('lotopro_admin_pin',pin);document.getElementById('adminPinInput').value='';syncAdminGateUI();populateLookbackSelect();syncUpcomingFilterButtons();syncDispFilterButtons();refreshNumberReturnStats(false);runNumberFollowerSearch();renderAutoAgentReport();renderAdminDraws();refreshTwoSurPlans(false);showToast('Espace Admin débloqué.');}catch(_){showToast('Erreur PIN.',true);}}
+    async function verifyAdminPin(){const pin=document.getElementById('adminPinInput').value.trim();if(!pin)return showToast('Entrez votre code PIN.',true);try{const res=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin})});if(!res.ok)return showToast('Code PIN incorrect.',true);state.pin=pin;state.isAdmin=true;localStorage.setItem('lotopro_admin_pin',pin);document.getElementById('adminPinInput').value='';syncAdminGateUI();populateLookbackSelect();syncUpcomingFilterButtons();refreshNumberReturnStats(false);runNumberFollowerSearch();renderAutoAgentReport();renderAdminDraws();refreshTwoSurPlans(false);showToast('Espace Admin débloqué.');}catch(_){showToast('Erreur PIN.',true);}}
     function lockAdminView(){state.pin='';state.isAdmin=false;localStorage.removeItem('lotopro_admin_pin');syncAdminGateUI();}
     function renderRankedBalls(entries){if(!entries||!entries.length)return'<span class="muted">Pas encore assez de données.</span>';return`<div class="balls">${entries.map(([n,c])=>`<span class="ranked-ball-item"><span class="ball">${String(n).padStart(2,'0')}</span><span class="ranked-count">${c}x</span></span>`).join('')}</div>`;}
     async function activateGeminiAnalysis(){if(!state.isAdmin)return showToast('Débloquez le PIN Admin.',true);const btn=document.getElementById('btnActivateGemini');btn.disabled=true;btn.textContent='Vérification...';showSingleAgentResult('EN COURS','Analyse de la base...');try{const res=await fetch(apiUrl('/api/ai-predict'),{method:'POST',headers:adminHeaders(),body:JSON.stringify({game:state.activeGame})}),d=await res.json().catch(()=>({}));if(!res.ok||!d.ok)return showSingleAgentResult('ERREUR',d.error||'Erreur.',true);showSingleAgentResult(d.lastDrawLabel||'RÉSULTAT AGENT IA',d.reply||'');showToast('Analyse mise à jour.');}catch(e){showSingleAgentResult('ERREUR','Erreur réseau : '+e.message,true);}finally{btn.disabled=false;btn.textContent='Lancer une vérification';}}
@@ -893,7 +848,7 @@
     function renderGeminiChatMessages(){const box=document.getElementById('geminiChatMessages');if(!box)return;if(!state.geminiChatHistory.length){box.innerHTML='<div class="muted">Explique un schéma ou joins une image ci-dessous.</div>';return;}box.innerHTML=state.geminiChatHistory.map(m=>`<div class="chat-msg ${m.role==='user'?'user':'model'}"><div class="chat-msg-role">${m.role==='user'?'Toi':'Agent IA'}</div><div>${escapeHtml(m.text||'').replace(/\n/g,'<br>')}</div>${m.imageDataUrl?`<img class="chat-thumb" src="${m.imageDataUrl}" alt="Image" />`:''}${(m.role==='model'&&Array.isArray(m.savedSchemas)&&m.savedSchemas.length)?`<div style="margin-top:6px;font-size:12px;color:var(--green-light);font-weight:700;">Schéma enregistré : ${m.savedSchemas.map(s=>escapeHtml(s.title)).join(', ')}</div>`:''}</div>`).join('');box.scrollTop=box.scrollHeight;}
     async function sendGeminiChat(){if(!state.isAdmin)return showToast('Débloquez le PIN Admin.',true);const inp=document.getElementById('geminiChatInput'),btn=document.getElementById('btnSendGeminiChat'),txt=(inp.value||'').trim(),img=state.geminiChatImage;if(!txt&&!img)return showToast('Écris un message ou joins une image.',true);state.geminiChatHistory.push({role:'user',text:txt||'Analyse cette image.',imageDataUrl:img?img.dataUrl:null});renderGeminiChatMessages();inp.value='';btn.disabled=true;btn.textContent='Vérification...';const msgs=state.geminiChatHistory.map(m=>({role:m.role,text:m.text})),b64=img?img.base64:null,mt=img?img.mimeType:null;clearGeminiChatImage();try{const res=await fetch(apiUrl('/api/ai-chat'),{method:'POST',headers:adminHeaders(),body:JSON.stringify({game:state.activeGame,messages:msgs,imageBase64:b64,mimeType:mt})}),d=await res.json().catch(()=>({}));state.geminiChatHistory.push((!res.ok||!d.ok)?{role:'model',text:`Erreur : ${d.error||'Indisponible'}`}:{role:'model',text:d.response?.reply||'Analyse terminée.',savedSchemas:d.response?.savedSchemas||[]});}catch(e){state.geminiChatHistory.push({role:'model',text:`Erreur réseau : ${e.message}`});}finally{btn.disabled=false;btn.textContent="Envoyer à l'agent";renderGeminiChatMessages();}}
     function runNumberFollowerSearch(){const b=document.getElementById('numberFollowerResults'),raw=document.getElementById('searchNumInput')?.value||'';if(!b)return;if(!raw.trim()){b.innerHTML='';return;}const num=Number(raw);if(!Number.isInteger(num)||num<1||num>90){b.innerHTML='<div class="muted">Entre 1 et 90.</div>';return;}const chron=getChronologicalDraws(state.draws),c=new Map();let occ=0;for(let i=0;i<chron.length-1;i++)if((chron[i].gagnants||[]).includes(num)){occ++;for(const nx of((i+2<chron.length)?chron[i+2]:chron[i+1]).gagnants.slice(0,5))if(nx>=1&&nx<=90)c.set(nx,(c.get(nx)||0)+1);}const top=Array.from(c.entries()).sort((a,x)=>x[1]-a[1]||a[0]-x[0]).slice(0,5);b.innerHTML=`<div class="insight-box"><div class="kicker">QUAND ${String(num).padStart(2,'0')} SORT (${occ} FOIS) — TOP 5</div>${renderRankedBalls(top)}</div>`;}
-    async function loadAllData(){const meta=currentMeta(),reqGame=state.activeGame,cached=JSON.parse(localStorage.getItem(meta.cacheKey)||'{}');try{const res=await fetch(apiUrl('/api/data'),{headers:{'x-game':reqGame}});if(res.ok){const d=await res.json();if(state.activeGame!==reqGame)return;const sd=dedupePreserveOrder(d.draws||[]),cd=dedupePreserveOrder(cached.draws||[]);state.draws=sd.length?sd:cd;if(d.dailyProno)state.dailyProno={...state.dailyProno,...d.dailyProno};state.lastAgentReport=d.lastAgentReport||null;localStorage.setItem(meta.cacheKey,JSON.stringify({draws:state.draws,dailyProno:state.dailyProno}));}}catch(_){state.draws=dedupePreserveOrder(cached.draws||[]);if(cached.dailyProno)state.dailyProno={...state.dailyProno,...cached.dailyProno};}if(state.pin){try{const chk=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:state.pin})});state.isAdmin=chk.ok;if(!chk.ok){state.pin='';localStorage.removeItem('lotopro_admin_pin');}}catch(_){}}document.getElementById('headerSummary').textContent=`${state.draws.length} tirages enregistrés`;populateVisitorDateSelect();populateLookbackSelect();syncUpcomingFilterButtons();syncDispFilterButtons();fillPronoFormFromState();renderVisitorView();refreshNumberReturnStats(false);runNumberFollowerSearch();renderAutoAgentReport();renderAdminDraws();syncAdminGateUI();if(state.isAdmin){refreshTwoSurPlans(false);}checkVisitorWinningCelebration();}
+    async function loadAllData(){const meta=currentMeta(),reqGame=state.activeGame,cached=JSON.parse(localStorage.getItem(meta.cacheKey)||'{}');try{const res=await fetch(apiUrl('/api/data'),{headers:{'x-game':reqGame}});if(res.ok){const d=await res.json();if(state.activeGame!==reqGame)return;const sd=dedupePreserveOrder(d.draws||[]),cd=dedupePreserveOrder(cached.draws||[]);state.draws=sd.length?sd:cd;if(d.dailyProno)state.dailyProno={...state.dailyProno,...d.dailyProno};state.lastAgentReport=d.lastAgentReport||null;localStorage.setItem(meta.cacheKey,JSON.stringify({draws:state.draws,dailyProno:state.dailyProno}));}}catch(_){state.draws=dedupePreserveOrder(cached.draws||[]);if(cached.dailyProno)state.dailyProno={...state.dailyProno,...cached.dailyProno};}if(state.pin){try{const chk=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:state.pin})});state.isAdmin=chk.ok;if(!chk.ok){state.pin='';localStorage.removeItem('lotopro_admin_pin');}}catch(_){}}document.getElementById('headerSummary').textContent=`${state.draws.length} tirages enregistrés`;populateVisitorDateSelect();populateLookbackSelect();syncUpcomingFilterButtons();fillPronoFormFromState();renderVisitorView();refreshNumberReturnStats(false);runNumberFollowerSearch();renderAutoAgentReport();renderAdminDraws();syncAdminGateUI();if(state.isAdmin){refreshTwoSurPlans(false);}checkVisitorWinningCelebration();}
     function populateVisitorDateSelect(){const sel=document.getElementById('visitorDateSelect');if(!sel)return;const pv=sel.value||'recent2',dates=[...new Set(state.draws.map(d=>d.date))].sort((a,b)=>String(b).localeCompare(String(a)));sel.innerHTML=`<option value="recent2">${isGhana()?'7 derniers jours récents':'2 derniers jours récents'}</option><option value="all">Tous les jours disponibles</option>${dates.map(dt=>`<option value="${dt}">${formatFrenchDayHeading(dt)}</option>`).join('')}`;sel.value=Array.from(sel.options).some(o=>o.value===pv)?pv:'recent2';}
     function onVisitorDateChange(){const v=document.getElementById('visitorDateSelect').value;if(v==='all')state.visitorDaysLimit=Infinity;else if(v==='recent2')state.visitorDaysLimit=isGhana()?7:2;renderVisitorHistory();}
     function expandOlderDays(){state.visitorDaysLimit+=isGhana()?7:3;renderVisitorHistory();}
@@ -930,9 +885,10 @@
         getDraftPreviewContainer().innerHTML=`<div class="insight-box"><div class="kicker">ENREGISTRÉ (${added} ajouté(s), ${replaced} remplacé(s) — ${state.activeGame.toUpperCase()} • HTTP ${st})</div>${disp.map(d=>`<div style="margin-top:6px;padding-bottom:6px;border-bottom:1px solid var(--border);"><strong>${escapeHtml(d.date)} — ${escapeHtml(d.label)}</strong><div style="font-size:13px;color:var(--green-light);font-weight:700;">Gagnants : ${formatNumsDash(d.gagnants)}</div><div style="font-size:13px;color:var(--primary);font-weight:700;">Machines : ${formatNumsDash(d.machine)}</div></div>`).join('')}</div>`;
         const msg=`${added} ajouté(s), ${replaced} remplacé(s).`;
         document.getElementById(state.activeDraftTarget==='image'?'updateImgStatus':'pasteStatus').textContent=msg;
-        populateVisitorDateSelect();renderVisitorHistory();refreshNumberReturnStats(false);runNumberFollowerSearch();renderAdminDraws();
+        populateVisitorDateSelect();renderVisitorHistory();if(!applyReturnStatsPayload(rd.returnStats))refreshNumberReturnStats(false);runNumberFollowerSearch();renderAdminDraws();
         await refreshTwoSurPlans(false);
-        showToast(msg);
+        const convToast=convergenceAlertToastText(state.returnStats);
+        showToast(convToast?`${msg} ${convToast}`:msg);
         if(winHits.length)triggerWinCelebration(winHits);
       }finally{
         setSavingButtonsState(false);
@@ -955,17 +911,19 @@
         localStorage.setItem(currentMeta().cacheKey,JSON.stringify({draws:state.draws,dailyProno:state.dailyProno}));
         document.getElementById('drawGagnants').value='';document.getElementById('drawMachine').value='';
         document.getElementById('headerSummary').textContent=`${state.draws.length} tirages enregistrés`;
-        populateVisitorDateSelect();renderVisitorHistory();refreshNumberReturnStats(false);runNumberFollowerSearch();renderAdminDraws();
+        populateVisitorDateSelect();renderVisitorHistory();if(!applyReturnStatsPayload(rd.returnStats))refreshNumberReturnStats(false);runNumberFollowerSearch();renderAdminDraws();
         await refreshTwoSurPlans(false);
-        showToast(rd.replacedCount?'Tirage existant remplacé !':'Résultat enregistré !');
+        const baseMsg=rd.replacedCount?'Tirage existant remplacé !':'Résultat enregistré !';
+        const convToast=convergenceAlertToastText(state.returnStats);
+        showToast(convToast?`${baseMsg} ${convToast}`:baseMsg);
         if(winHits.length)triggerWinCelebration(winHits);
       }finally{
         setSavingButtonsState(false);
       }
     }
-    async function deleteAdminDraw(id){if(!state.isAdmin)return showToast('Débloquez le PIN Admin.',true);try{await fetch(apiUrl('/api/draws/'+encodeURIComponent(id)),{method:'DELETE',headers:adminHeaders()});}catch(_){}state.draws=dedupePreserveOrder(state.draws.filter(d=>String(d.id)!==String(id)));localStorage.setItem(currentMeta().cacheKey,JSON.stringify({draws:state.draws,dailyProno:state.dailyProno}));document.getElementById('headerSummary').textContent=`${state.draws.length} tirages enregistrés`;populateVisitorDateSelect();renderVisitorHistory();refreshNumberReturnStats(false);runNumberFollowerSearch();renderAdminDraws();await refreshTwoSurPlans(false);showToast('Tirage supprimé.');}
+    async function deleteAdminDraw(id){if(!state.isAdmin)return showToast('Débloquez le PIN Admin.',true);let dd={};try{const res=await fetch(apiUrl('/api/draws/'+encodeURIComponent(id)),{method:'DELETE',headers:adminHeaders()});dd=await res.json().catch(()=>({}));}catch(_){}state.draws=dedupePreserveOrder(state.draws.filter(d=>String(d.id)!==String(id)));localStorage.setItem(currentMeta().cacheKey,JSON.stringify({draws:state.draws,dailyProno:state.dailyProno}));document.getElementById('headerSummary').textContent=`${state.draws.length} tirages enregistrés`;populateVisitorDateSelect();renderVisitorHistory();if(!applyReturnStatsPayload(dd.returnStats))refreshNumberReturnStats(false);runNumberFollowerSearch();renderAdminDraws();await refreshTwoSurPlans(false);const convToast=convergenceAlertToastText(state.returnStats);showToast(convToast?`Tirage supprimé. ${convToast}`:'Tirage supprimé.');}
     function renderAdminDraws(){const el=document.getElementById('adminDrawsList'),clean=getLatestFirstDraws(state.draws);if(!clean.length){el.innerHTML='<div class="muted">Aucun tirage enregistré.</div>';return;}el.innerHTML=clean.map(d=>`<div class="history-item"><div class="history-head"><div><strong>${escapeHtml(d.date)} — ${escapeHtml(d.label||'')}</strong><div style="margin-top:4px;font-size:13px;color:var(--green-light);font-weight:700;">Gagnants : ${formatNumsDash(d.gagnants)}</div><div style="margin-top:2px;font-size:13px;color:var(--primary);font-weight:700;">Machines : ${formatNumsDash(d.machine)}</div></div><button class="btn danger" onclick="deleteAdminDraw('${d.id}')">Supprimer</button></div></div>`).join('');}
-    const todayStr=new Date().toISOString().slice(0,10);['pronoDate','drawDate','updateImgDate','pasteDefaultDate'].forEach(id=>{document.getElementById(id).value=todayStr;});populateLookbackSelect();syncUpcomingFilterButtons();syncDispFilterButtons();runStartupSequence();
+    const todayStr=new Date().toISOString().slice(0,10);['pronoDate','drawDate','updateImgDate','pasteDefaultDate'].forEach(id=>{document.getElementById(id).value=todayStr;});populateLookbackSelect();syncUpcomingFilterButtons();runStartupSequence();
   </script>
 </body>
 </html>
