@@ -189,7 +189,13 @@
     .ret-due-item:active{transform:scale(0.98);}
     .ret-due-peak{color:#ffffff;font-weight:800;}
     .ret-due-gap{color:var(--muted);font-weight:700;}
-    .ret-controls{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;}
+    .ret-jj-card{background:linear-gradient(135deg,rgba(0,158,96,0.18),rgba(9,9,11,0.7));border:1px solid var(--green-light);border-radius:12px;padding:9px 11px;}
+    .ret-jj-head{display:flex;align-items:center;gap:9px;}
+    .ret-jj-ratio{font-size:19px;font-weight:900;color:#ffffff;margin-top:6px;letter-spacing:0.2px;}
+    .ret-jj-ratio b{color:var(--green-light);}
+    .ret-jj-sub{font-size:12.5px;color:#d4d4d8;margin-top:3px;line-height:1.5;font-weight:700;}
+    .ret-jj-empty{margin-top:8px;font-size:13px;color:#d4d4d8;font-weight:700;}
+    .ret-controls{display:grid;grid-template-columns:1fr;gap:8px;margin-top:12px;}
     .ret-controls input,.ret-controls select{margin-top:0;}
     @media (max-width:420px){.ret-controls{grid-template-columns:1fr;}}
     .ret-list{display:flex;flex-direction:column;gap:8px;margin-top:12px;}
@@ -309,12 +315,7 @@
               <div id="returnStatsConvergenceAlert" class="ret-conv-alert" style="display:none;"></div>
               <div id="returnStatsDueBox" class="ret-due-box" style="display:none;"></div>
               <div class="ret-controls">
-                <input id="returnStatsSearch" type="number" min="1" max="90" inputmode="numeric" placeholder="Rechercher un numéro (1-90)..." oninput="renderNumberReturnStats()" />
-                <select id="returnStatsSort" onchange="renderNumberReturnStats()">
-                  <option value="due">À surveiller en priorité</option>
-                  <option value="regular">Retour le plus régulier</option>
-                  <option value="num">Numéro 1 → 90</option>
-                </select>
+                <input id="returnStatsSearch" type="number" min="1" max="90" inputmode="numeric" placeholder="Vérifier un numéro (1-90)..." oninput="renderNumberReturnStats()" />
               </div>
               <div id="returnStatsList" class="ret-list"><div class="muted">Chargement…</div></div>
             </div>
@@ -653,50 +654,56 @@
         }else{convBox.style.display='none';convBox.innerHTML='';}
       }
 
+      const pad=(v)=>String(v).padStart(2,'0');
+      const ratioLine=(x)=>{const m=x[mode]||{};const td=m.topDelay;if(!td)return `${pad(x.num)} = aucun retour mesuré`;return `${pad(x.num)} = ${td.count}/${m.transitions} (${retPct(td.ratePercent)})`;};
+      const lastTxt=(x)=>x.lastSeenDate?`Dernier : ${escapeHtml(x.lastSeenDate)}${x.lastSeenLabel?` (${escapeHtml(x.lastSeenLabel)})`:''}`:'Jamais sorti';
+      const rateOf=(x)=>x[mode]&&x[mode].topDelay?x[mode].topDelay.ratePercent:-1;
+      const countOf=(x)=>x[mode]&&x[mode].topDelay?x[mode].topDelay.count:0;
+
       if(dueBox){
-        const due=data.numbers.filter(x=>x[mode]&&x[mode].isDueNow).sort((a,b)=>b[mode].dueScore-a[mode].dueScore||a.num-b.num).slice(0,12);
-        const soon=data.numbers.filter(x=>x[mode]&&x[mode].isDueSoon).sort((a,b)=>b[mode].dueScore-a[mode].dueScore||a.num-b.num).slice(0,8);
-        const item=(x,isSoon)=>{const m=x[mode];return `<button type="button" class="ret-due-item${isSoon?' soon':''}" onclick="focusReturnStatNumber(${x.num})"><span class="ball">${String(x.num).padStart(2,'0')}</span><span class="ret-due-peak">Pic ${retDelayLabel(mode,m.topDelay.delay)} (${m.topDelay.count}x)</span><span class="ret-due-gap">• ${mode==='draws'?`Prochain tirage = T+${m.nextGapDraws??((m.currentGap??0)+1)}`:`Absent ${retGapLabel(mode,m.currentGap)}`}</span>${isSoon?'<span class="ret-badge soon">PROCHE</span>':''}</button>`;};
+        const due=data.numbers.filter(x=>x[mode]&&x[mode].isDueNow&&x[mode].topDelay).sort((a,b)=>rateOf(b)-rateOf(a)||countOf(b)-countOf(a)||a.num-b.num);
+        const expected=mode==='days'?"Attendu aujourd'hui (Jour J)":'Attendu au prochain tirage';
         dueBox.style.display='block';
-        let html=`<div class="ret-due-kicker">À SURVEILLER MAINTENANT</div>`;
-        html+=due.length?`<div class="ret-due-list">${due.map(x=>item(x,false)).join('')}</div>`:`<div class="muted" style="margin-top:8px;">Aucun numéro n'est exactement sur son délai de retour le plus fréquent ${mode==='days'?'aujourd’hui':'pour le prochain tirage'}.</div>`;
-        if(soon.length)html+=`<div class="ret-due-kicker" style="margin-top:10px;color:#fbbf24;">PROCHES DE LEUR PIC (±1)</div><div class="ret-due-list">${soon.map(x=>item(x,true)).join('')}</div>`;
+        let html=`<div class="ret-due-kicker">🎯 PRONOSTIC JOUR J — ${mode==='days'?"NUMÉROS ATTENDUS AUJOURD'HUI":"NUMÉROS ATTENDUS AU PROCHAIN TIRAGE"}</div>`;
+        if(due.length){
+          html+=`<div class="ret-due-list">${due.map(x=>{const m=x[mode];return `<div class="ret-jj-card" id="retDueCard_${x.num}"><div class="ret-jj-head"><span class="ball">${pad(x.num)}</span><span class="ret-badge due">PRONOSTIC JOUR J</span></div><div class="ret-jj-ratio">${pad(x.num)} = ${m.topDelay.count}/${m.transitions} <b>(${retPct(m.topDelay.ratePercent)})</b></div><div class="ret-jj-sub">Revient le plus souvent à ${retDelayLabel(mode,m.topDelay.delay)} • ${expected}<br>${lastTxt(x)}</div></div>`;}).join('')}</div>`;
+        }else{
+          html+=`<div class="ret-jj-empty">Aucun numéro ne tombe pile sur son pic ${mode==='days'?"pour aujourd'hui":"pour le prochain tirage"}.</div>`;
+        }
         dueBox.innerHTML=html;
       }
 
       const raw=(document.getElementById('returnStatsSearch')?.value||'').trim();
-      const sort=document.getElementById('returnStatsSort')?.value||'due';
-      let arr=data.numbers.slice();
-      if(raw){
-        const q=String(Number(raw));
-        arr=arr.filter(x=>String(x.num)===q||String(x.num).padStart(2,'0')===raw);
-      }
-      const reg=(x)=>x[mode]&&x[mode].topDelay?x[mode].topDelay.ratePercent*1000+x[mode].topDelay.count:0;
-      if(sort==='num')arr.sort((a,b)=>a.num-b.num);
-      else if(sort==='regular')arr.sort((a,b)=>reg(b)-reg(a)||(b[mode]?.transitions||0)-(a[mode]?.transitions||0)||a.num-b.num);
-      else arr.sort((a,b)=>(b[mode]?.dueScore||0)-(a[mode]?.dueScore||0)||reg(b)-reg(a)||a.num-b.num);
-
-      if(!arr.length){list.innerHTML='<div class="muted">Aucun numéro ne correspond à cette recherche.</div>';return;}
-      list.innerHTML=arr.map(x=>{
-        const m=x[mode]||{};
-        const badge=m.isDueNow?'<span class="ret-badge due">PIC ATTEINT</span>':(m.isDueSoon?'<span class="ret-badge soon">PROCHE</span>':'');
-        const cls=m.isDueNow?' is-due':(m.isDueSoon?' is-soon':'');
-        const focus=state.returnStatsFocus===x.num?' is-focus':'';
-        let main;
-        if(m.topDelay)main=`Revient le plus souvent à <b>${retDelayLabel(mode,m.topDelay.delay)}</b> (${m.topDelay.count} fois • ${retPct(m.topDelay.ratePercent)})`;
-        else if(x.appearances===1)main='Sorti 1 seule fois : pas encore de retour mesuré.';
-        else main='Jamais sorti dans la base.';
-        const top3=(m.top3Delays||[]).map(d=>`${retDelayLabel(mode,d.delay)} (${d.count}x)`).join(' • ')||'—';
-        const unit=mode==='days'?' j':' tir.';
-        const avg=m.transitions>0?`${retNum1(m.avgDelay)}${unit}`:'—';
-        const absent=m.currentGap===null||m.currentGap===undefined?'—':`${m.currentGap}${unit}`;
-        const last=x.lastSeenDate?` (dernier : ${escapeHtml(x.lastSeenDate)})`:'';
-        return `<div class="ret-card${cls}${focus}" id="retCard_${x.num}">
-          <div class="ret-card-head"><span class="ball">${String(x.num).padStart(2,'0')}</span>${badge}<span class="ret-app">${x.appearances} sortie${x.appearances>1?'s':''}</span></div>
-          <div class="ret-main">${main}</div>
-          <div class="ret-sub"><span>Top 3 :</span> ${top3} | <span>Moy. :</span> ${avg} | <span>Absent depuis :</span> ${absent}${last}</div>
+      if(!raw){list.innerHTML='';list.style.display='none';return;}
+      list.style.display='flex';
+      const qNum=Number(raw);
+      const found=Number.isInteger(qNum)&&qNum>=1&&qNum<=90?data.numbers.find(x=>x.num===qNum):null;
+      if(!found){list.innerHTML='<div class="muted">Numéro invalide : entrez un numéro de 1 à 90.</div>';return;}
+      const x=found,m=x[mode]||{};
+      const badge=m.isDueNow?'<span class="ret-badge due">PRONOSTIC JOUR J</span>':(m.isDueSoon?'<span class="ret-badge soon">PROCHE DU PIC</span>':'');
+      const cls=m.isDueNow?' is-due':(m.isDueSoon?' is-soon':'');
+      let sub;
+      if(m.topDelay){
+        const rem=mode==='draws'?m.drawsRemainingToPeak:m.daysRemainingToPeak;
+        const unit=mode==='draws'?'tirage':'jour';
+        let when='';
+        if(rem!==null&&rem!==undefined){
+          if(rem===0)when=mode==='days'?" • Attendu aujourd'hui (Jour J)":' • Attendu au prochain tirage';
+          else if(rem>0)when=` • Pic dans ${rem} ${unit}${rem>1?'s':''}`;
+          else when=` • Pic dépassé de ${-rem} ${unit}${rem<-1?'s':''}`;
+        }
+        sub=`Revient le plus souvent à ${retDelayLabel(mode,m.topDelay.delay)}${when}`;
+      }else sub=x.appearances===1?'Sorti 1 seule fois : pas encore de retour mesuré.':'Jamais sorti dans la base.';
+      const top3=(m.top3Delays||[]).map(d=>`${retDelayLabel(mode,d.delay)} (${d.count}x • ${retPct(d.ratePercent)})`).join(' • ')||'—';
+      const unit2=mode==='days'?' j':' tir.';
+      const avg=m.transitions>0?`${retNum1(m.avgDelay)}${unit2}`:'—';
+      const absent=m.currentGap===null||m.currentGap===undefined?'—':`${m.currentGap}${unit2}`;
+      list.innerHTML=`<div class="ret-card${cls}" id="retCard_${x.num}">
+          <div class="ret-card-head"><span class="ball">${pad(x.num)}</span>${badge}<span class="ret-app">${x.appearances} sortie${x.appearances>1?'s':''}</span></div>
+          <div class="ret-jj-ratio">${ratioLine(x)}</div>
+          <div class="ret-sub">${sub}<br>${lastTxt(x)}</div>
+          <div class="ret-sub"><span>Top 3 :</span> ${top3} | <span>Moy. :</span> ${avg} | <span>Absent depuis :</span> ${absent}</div>
         </div>`;
-      }).join('');
     }
     async function refreshNumberReturnStats(force=false){
       if(!state.isAdmin)return null;
