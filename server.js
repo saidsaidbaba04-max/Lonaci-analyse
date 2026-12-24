@@ -18,7 +18,7 @@ const SELF_PING_INTERVAL_MS = 5 * 60 * 1000;
 
 const DATA_DIR = path.join(__dirname, 'data');
 const TWO_SUR_SCHEMA_VERSION = 12;
-const STRATEGY_RANKING_VERSION = 3;
+const STRATEGY_RANKING_VERSION = 4; // v4 : évaluation Top-K à budget égal + classement Wilson
 const MIN_TRIGGER_PAWNS_PLAYED = 2;
 const SCAN_LAGS = [1, 2, 3, 4, 5, 7, 10];
 const SEQ_STEPS = [1, -1, 10, -10];
@@ -201,21 +201,67 @@ async function initDatabase() {
 const requireAdminPin = (req, res, next) => (String(req.headers['x-admin-pin'] || '').trim() === ADMIN_PIN) ? next() : res.status(401).json({ ok: false, error: 'PIN Admin invalide ou manquant.' });
 
 const WEIGHT_PROFILES = {
-  balanced: { name: 'equilibre', lag: 1.0, sameGame: 1.15, reversal: 1.2, gap: 0.45, pairAfterLast: 0.45, pairGlobal: 0.25 },
-  pairsFirst: { name: 'paires', lag: 0.9, sameGame: 1.1, reversal: 1.0, gap: 0.35, pairAfterLast: 0.8, pairGlobal: 0.45 },
-  reversalsFirst: { name: 'retournes', lag: 1.05, sameGame: 1.0, reversal: 2.1, gap: 0.5, pairAfterLast: 0.4, pairGlobal: 0.2 }
+  balanced: { name: 'equilibre', lag: 1.0, sameGame: 1.15, reversal: 1.2, gap: 0.45, pairAfterLast: 0.45, pairGlobal: 0.25, machine: 0.7 },
+  pairsFirst: { name: 'paires', lag: 0.9, sameGame: 1.1, reversal: 1.0, gap: 0.35, pairAfterLast: 0.8, pairGlobal: 0.45, machine: 0.55 },
+  reversalsFirst: { name: 'retournes', lag: 1.05, sameGame: 1.0, reversal: 2.1, gap: 0.5, pairAfterLast: 0.4, pairGlobal: 0.2, machine: 0.65 }
 };
 
+/* --- Pondération temporelle (décroissance exponentielle) --- */
+// Demi-vie proportionnelle à la longueur de l'historique (bornée) : les tirages récents pèsent plus.
+const recencyHalfLife = n => Math.max(12, Math.min(150, Math.round((Number(n) || 0) * 0.35)));
+const recencyWeight = (ageDraws, halfLife) => Math.pow(0.5, Math.max(0, ageDraws) / Math.max(1, halfLife));
+// Wilson sur effectifs pondérés : proportion pondérée + taille d'échantillon effective de Kish (Σw)²/Σw².
+const weightedWilsonPercent = (wHits, sumW, sumW2) => {
+  if (!(sumW > 0) || !(wHits > 0)) return 0;
+  const nEff = sumW2 > 0 ? (sumW * sumW) / sumW2 : sumW;
+  return wilsonScorePercent(Math.min(1, wHits / sumW) * nEff, nEff);
+};
+const round2 = x => Math.round((Number(x) || 0) * 100) / 100;
+
 function computeFollowersData(chron, num, step = 1, topK = 10) {
-  const counts = new Map(); let occurrences = 0;
-  for (let i = 0; i < chron.length - step; i++) if ((chron[i].gagnants || []).includes(num)) { occurrences++; for (const nxt of (chron[i + step].gagnants || []).slice(0, 5)) counts.set(nxt, (counts.get(nxt) || 0) + 1); }
-  return { number: num, step, occurrences, topFollowers: Array.from(counts.entries()).map(([n, count]) => ({ num: n, count, ratePercent: occurrences > 0 ? Math.round((count / occurrences) * 100) : 0, wilsonPercent: wilsonScorePercent(count, occurrences) })).sort((a, b) => b.wilsonPercent - a.wilsonPercent || b.count - a.count || a.num - b.num).slice(0, topK) };
+  const counts = new Map(), wCounts = new Map(), n = chron.length, hl = recencyHalfLife(n);
+  let occurrences = 0, wOcc = 0, wOcc2 = 0;
+  for (let i = 0; i < n - step; i++) if ((chron[i].gagnants || []).includes(num)) {
+    occurrences++;
+    const tIdx = i + step, w = recencyWeight((n - 1) - tIdx, hl);
+    wOcc += w; wOcc2 += w * w;
+    for (const nxt of (chron[tIdx].gagnants || []).slice(0, 5)) { counts.set(nxt, (counts.get(nxt) || 0) + 1); wCounts.set(nxt, (wCounts.get(nxt) || 0) + w); }
+  }
+  return { number: num, step, occurrences, weightedOccurrences: round2(wOcc), halfLife: hl, topFollowers: Array.from(counts.entries()).map(([f, count]) => ({
+    num: f, count, ratePercent: occurrences > 0 ? Math.round((count / occurrences) * 100) : 0, weightedCount: round2(wCounts.get(f) || 0),
+    weightedRatePercent: wOcc > 0 ? Math.round(((wCounts.get(f) || 0) / wOcc) * 100) : 0, wilsonPercent: weightedWilsonPercent(wCounts.get(f) || 0, wOcc, wOcc2)
+  })).sort((a, b) => b.wilsonPercent - a.wilsonPercent || b.count - a.count || a.num - b.num).slice(0, topK) };
+}
+
+/* Signal secondaire machine → gagnants : quand `num` est sorti dans les numéros machine, quels gagnants suivent `step` tirages plus tard. */
+function computeMachineFollowersData(chron, num, step = 1, topK = 6) {
+  const counts = new Map(), wCounts = new Map(), n = chron.length, hl = recencyHalfLife(n);
+  let occurrences = 0, wOcc = 0, wOcc2 = 0, selfReturns = 0, wSelf = 0;
+  for (let i = 0; i < n - step; i++) if (cleanFiveNums(chron[i].machine).includes(num)) {
+    occurrences++;
+    const tIdx = i + step, w = recencyWeight((n - 1) - tIdx, hl);
+    wOcc += w; wOcc2 += w * w;
+    const g = (chron[tIdx].gagnants || []).slice(0, 5);
+    if (g.includes(num)) { selfReturns++; wSelf += w; }
+    for (const nxt of g) { counts.set(nxt, (counts.get(nxt) || 0) + 1); wCounts.set(nxt, (wCounts.get(nxt) || 0) + w); }
+  }
+  return { number: num, step, occurrences, weightedOccurrences: round2(wOcc), selfReturns, selfReturnWilsonPercent: weightedWilsonPercent(wSelf, wOcc, wOcc2), topFollowers: Array.from(counts.entries()).map(([f, count]) => ({
+    num: f, count, ratePercent: occurrences > 0 ? Math.round((count / occurrences) * 100) : 0, weightedCount: round2(wCounts.get(f) || 0), wilsonPercent: weightedWilsonPercent(wCounts.get(f) || 0, wOcc, wOcc2)
+  })).sort((a, b) => b.wilsonPercent - a.wilsonPercent || b.count - a.count || a.num - b.num).slice(0, topK) };
 }
 function computeSameGameFollowers(chron, key, triggers, topK = 6) {
   if (!key) return { gameKey: '', occurrences: 0, topFollowers: [] };
-  const sameDraws = chron.filter(d => normalizeLabelKey(d.label) === key), counts = new Map(); let occurrences = 0;
-  for (let i = 0; i < sameDraws.length - 1; i++) { if (!triggers.some(t => (sameDraws[i].gagnants || []).slice(0, 5).includes(t))) continue; occurrences++; for (const nxt of (sameDraws[i + 1].gagnants || []).slice(0, 5)) counts.set(nxt, (counts.get(nxt) || 0) + 1); }
-  return { gameKey: key, sampleSize: sameDraws.length, occurrences, topFollowers: Array.from(counts.entries()).map(([num, count]) => ({ num, count, ratePercent: occurrences > 0 ? Math.round((count / occurrences) * 100) : 0, wilsonPercent: wilsonScorePercent(count, occurrences) })).sort((a, b) => b.wilsonPercent - a.wilsonPercent || b.count - a.count).slice(0, topK) };
+  const sameIdx = []; for (let i = 0; i < chron.length; i++) if (normalizeLabelKey(chron[i].label) === key) sameIdx.push(i);
+  const sameDraws = sameIdx.map(i => chron[i]), counts = new Map(), wCounts = new Map(), n = chron.length, hl = recencyHalfLife(n);
+  let occurrences = 0, wOcc = 0, wOcc2 = 0;
+  for (let i = 0; i < sameDraws.length - 1; i++) { if (!triggers.some(t => (sameDraws[i].gagnants || []).slice(0, 5).includes(t))) continue; occurrences++;
+    const tIdx = sameIdx[i + 1], w = recencyWeight((n - 1) - tIdx, hl);
+    wOcc += w; wOcc2 += w * w;
+    for (const nxt of (sameDraws[i + 1].gagnants || []).slice(0, 5)) { counts.set(nxt, (counts.get(nxt) || 0) + 1); wCounts.set(nxt, (wCounts.get(nxt) || 0) + w); } }
+  return { gameKey: key, sampleSize: sameDraws.length, occurrences, weightedOccurrences: round2(wOcc), topFollowers: Array.from(counts.entries()).map(([num, count]) => ({
+    num, count, ratePercent: occurrences > 0 ? Math.round((count / occurrences) * 100) : 0, weightedCount: round2(wCounts.get(num) || 0),
+    weightedRatePercent: wOcc > 0 ? Math.round(((wCounts.get(num) || 0) / wOcc) * 100) : 0, wilsonPercent: weightedWilsonPercent(wCounts.get(num) || 0, wOcc, wOcc2) }
+  )).sort((a, b) => b.wilsonPercent - a.wilsonPercent || b.count - a.count).slice(0, topK) };
 }
 function computeGapStats(chron) {
   const lastSeen = new Int32Array(91).fill(-1), totalGaps = new Float64Array(91), gapCounts = new Int32Array(91), n = chron.length;
@@ -231,17 +277,99 @@ function analyzeConsecutiveReversals(chron) {
 }
 function verifyPairTogether(chron, pair, triggers = [], step = 1) {
   const cp = cleanNumList(pair, 2); if (cp.length !== 2) return { error: 'Il faut exactement 2 numéros.' };
-  const [a, b] = cp, ct = cleanNumList(triggers, 8); let total = 0, bothHits = 0, anyHits = 0;
-  if (!ct.length) { total = chron.length; for (const d of chron) { const g = (d.gagnants || []).slice(0, 5), hA = g.includes(a), hB = g.includes(b); if (hA && hB) bothHits++; if (hA || hB) anyHits++; } }
-  else for (let i = 0; i < chron.length - step; i++) { if (!ct.some(t => (chron[i].gagnants || []).slice(0, 5).includes(t))) continue; total++; const gN = (chron[i + step].gagnants || []).slice(0, 5), hA = gN.includes(a), hB = gN.includes(b); if (hA && hB) bothHits++; if (hA || hB) anyHits++; }
-  return { pair: [a, b], triggers: ct, step, total, bothHits, bothRatePercent: total > 0 ? Math.round((bothHits / total) * 100) : 0, bothWilsonPercent: wilsonScorePercent(bothHits, total), anyHits, anyRatePercent: total > 0 ? Math.round((anyHits / total) * 100) : 0 };
+  const [a, b] = cp, ct = cleanNumList(triggers, 8), n = chron.length, hl = recencyHalfLife(n);
+  let total = 0, bothHits = 0, anyHits = 0, sumW = 0, sumW2 = 0, wBoth = 0, wAny = 0;
+  const observe = (targetIdx, g) => {
+    const hA = g.includes(a), hB = g.includes(b), w = recencyWeight((n - 1) - targetIdx, hl);
+    total++; sumW += w; sumW2 += w * w;
+    if (hA && hB) { bothHits++; wBoth += w; }
+    if (hA || hB) { anyHits++; wAny += w; }
+  };
+  if (!ct.length) { for (let i = 0; i < n; i++) observe(i, (chron[i].gagnants || []).slice(0, 5)); }
+  else for (let i = 0; i < n - step; i++) { if (!ct.some(t => (chron[i].gagnants || []).slice(0, 5).includes(t))) continue; observe(i + step, (chron[i + step].gagnants || []).slice(0, 5)); }
+  return {
+    pair: [a, b], triggers: ct, step, total, bothHits, bothRatePercent: total > 0 ? Math.round((bothHits / total) * 100) : 0,
+    bothWilsonPercent: weightedWilsonPercent(wBoth, sumW, sumW2), rawBothWilsonPercent: wilsonScorePercent(bothHits, total),
+    weightedBothHits: round2(wBoth), weightedTotal: round2(sumW), weightedBothRatePercent: sumW > 0 ? Math.round((wBoth / sumW) * 100) : 0,
+    anyHits, anyRatePercent: total > 0 ? Math.round((anyHits / total) * 100) : 0, weightedAnyRatePercent: sumW > 0 ? Math.round((wAny / sumW) * 100) : 0
+  };
 }
+
+// Mémoïsation de la synergie de paires (clé = contenu des tirages), pour accélérer le backtest.
+const pairSynergyCache = new Map();
+function pairSynergyWilson(chron, a, b) {
+  const key = `${chron.length}|${a < b ? a : b}-${a < b ? b : a}|${chron.map(d => (d.gagnants || []).slice(0, 5).join('.')).join(',')}`;
+  if (pairSynergyCache.has(key)) return pairSynergyCache.get(key);
+  const v = verifyPairTogether(chron, [a, b], [], 1);
+  const res = { bothWilsonPercent: v.bothWilsonPercent || 0, bothHits: v.bothHits || 0 };
+  if (pairSynergyCache.size > 20000) pairSynergyCache.clear();
+  pairSynergyCache.set(key, res);
+  return res;
+}
+
+/* Perm de 4 numéros par cohésion : part du Two sûr puis ajoute, un par un, le candidat qui maximise
+   score individuel + synergie historique (Wilson pondéré) avec les numéros déjà retenus. */
+function buildCohesivePerm(chron, seedPair, pool, rankedAll, size = 4) {
+  const scoreByNum = new Map();
+  for (const x of (rankedAll || [])) scoreByNum.set(x.num, x.score);
+  for (const x of (pool || [])) if (!scoreByNum.has(x.num)) scoreByNum.set(x.num, x.score);
+  const valid = x => Number.isInteger(x) && x >= 1 && x <= 90;
+  const selected = [];
+  for (const x of (seedPair || [])) if (valid(x) && !selected.includes(x)) selected.push(x);
+  const candidates = [];
+  for (const x of [...(pool || []).map(p => p.num), ...(rankedAll || []).map(p => p.num)]) if (valid(x) && !candidates.includes(x)) candidates.push(x);
+  if (selected.length < 2) for (const x of candidates) { if (selected.length >= 2) break; if (!selected.includes(x)) selected.push(x); }
+  const maxScore = Math.max(1e-9, ...candidates.map(x => scoreByNum.get(x) || 0), ...selected.map(x => scoreByNum.get(x) || 0));
+  const steps = [];
+  while (selected.length < size) {
+    let best = null;
+    for (const c of candidates) {
+      if (selected.includes(c)) continue;
+      const indiv = (scoreByNum.get(c) || 0) / maxScore;
+      const syn = selected.map(s => pairSynergyWilson(chron, c, s).bothWilsonPercent / 100);
+      const synergy = syn.length ? syn.reduce((u, v) => u + v, 0) / syn.length : 0;
+      const blend = 0.6 * indiv + 0.4 * synergy * 4; // synergie ~0-0.25 (Wilson), remise à l'échelle
+      if (!best || blend > best.blend + 1e-12 || (Math.abs(blend - best.blend) <= 1e-12 && c < best.num)) best = { num: c, blend, indiv, synergy };
+    }
+    if (!best) break;
+    selected.push(best.num);
+    steps.push({ num: best.num, individualScore: round2(scoreByNum.get(best.num) || 0), avgSynergyWilsonPercent: round2(best.synergy * 100), blend: round2(best.blend) });
+  }
+  // Dernier recours (historique minuscule) : complète avec les plus petits numéros valides.
+  for (let x = 1; selected.length < size && x <= 90; x++) if (!selected.includes(x)) selected.push(x);
+  return { perm: selected.slice(0, size), steps };
+}
+
 function scoreCandidatesWithProfile(chron, profile) {
   const totalDraws = chron.length, lastDraw = chron[totalDraws - 1], lastNums = new Set((lastDraw.gagnants || []).slice(0, 5)), scores = new Map(), signalCounts = new Map();
   const addScore = (n, w) => { if (n < 1 || n > 90 || !Number.isFinite(w) || w <= 0) return; scores.set(n, (scores.get(n) || 0) + w); signalCounts.set(n, (signalCounts.get(n) || 0) + 1); };
   const lagWeights = { 1: 1.4, 2: 1.15, 3: 1.1, 4: 0.95, 5: 1.0, 7: 0.85, 10: 1.0 };
-  for (const lag of SCAN_LAGS) { if (totalDraws <= lag) continue; const lw = (lagWeights[lag] || 0.9) * profile.lag; for (const t of (chron[totalDraws - lag].gagnants || []).slice(0, 5)) { const s = computeFollowersData(chron, t, lag, 6); if (s.occurrences < 2) continue; for (const f of s.topFollowers) if (f.count >= 2) addScore(f.num, (f.wilsonPercent / 100) * Math.min(f.count, 6) * lw); } }
-  const sameGame = computeSameGameFollowers(chron, normalizeLabelKey(lastDraw.label), [...lastNums], 6); if (sameGame.occurrences >= 2) for (const f of sameGame.topFollowers) if (f.count >= 2) addScore(f.num, (f.wilsonPercent / 100) * Math.min(f.count, 5) * profile.sameGame);
+  for (const lag of SCAN_LAGS) { if (totalDraws <= lag) continue; const lw = (lagWeights[lag] || 0.9) * profile.lag; for (const t of (chron[totalDraws - lag].gagnants || []).slice(0, 5)) {
+    const s = computeFollowersData(chron, t, lag, 6); if (s.occurrences < 2) continue;
+    for (const f of s.topFollowers) if (f.count >= 2) addScore(f.num, (f.wilsonPercent / 100) * Math.min(f.count, 6) * lw); } }
+  const sameGame = computeSameGameFollowers(chron, normalizeLabelKey(lastDraw.label), [...lastNums], 6);
+  if (sameGame.occurrences >= 2) for (const f of sameGame.topFollowers) if (f.count >= 2) addScore(f.num, (f.wilsonPercent / 100) * Math.min(f.count, 5) * profile.sameGame);
+  // Signal machine → gagnants (ignoré proprement si aucun tirage n'a de numéros machine)
+  const machineWeight = Number.isFinite(profile.machine) ? profile.machine : 0.7;
+  const machineDrawsUsed = chron.filter(d => cleanFiveNums(d.machine).length > 0).length;
+  const machineSignals = [];
+  if (machineWeight > 0 && machineDrawsUsed > 0) {
+    for (const lag of SCAN_LAGS) {
+      if (totalDraws <= lag) continue;
+      const mNums = cleanFiveNums(chron[totalDraws - lag].machine);
+      if (!mNums.length) continue;
+      const lw = (lagWeights[lag] || 0.9) * machineWeight;
+      for (const t of mNums) {
+        const s = computeMachineFollowersData(chron, t, lag, 6);
+        if (s.occurrences < 2) continue;
+        if (s.selfReturns >= 2) addScore(t, (s.selfReturnWilsonPercent / 100) * Math.min(s.selfReturns, 5) * lw * 0.6);
+        for (const f of s.topFollowers) if (f.count >= 2) {
+          addScore(f.num, (f.wilsonPercent / 100) * Math.min(f.count, 6) * lw * 0.8);
+          if (machineSignals.length < 40) machineSignals.push({ machineNum: t, lag, follower: f.num, count: f.count, wilsonPercent: f.wilsonPercent });
+        }
+      }
+    }
+  }
   const reversals = analyzeConsecutiveReversals(chron); for (const sig of reversals.activeSignals) addScore(sig.anticipated, (0.9 + sig.wilsonPercent / 100) * profile.reversal);
   const gapStats = computeGapStats(chron); for (let num = 1; num <= 90; num++) { const gs = gapStats[num]; if (gs.ratio >= 1.1 && gs.ratio <= 2.6) addScore(num, Math.min(gs.ratio - 0.8, 1.5) * profile.gap); }
   const rankedAll = Array.from(scores.entries()).map(([num, score]) => ({ num, score: Math.round(score * 100) / 100, signals: signalCounts.get(num) || 0, gap: gapStats[num] ? gapStats[num].currentGap : 0, gapRatio: gapStats[num] ? gapStats[num].ratio : 1, isRepeatFromLast: lastNums.has(num) })).sort((a, b) => b.score - a.score || b.signals - a.signals);
@@ -251,9 +379,12 @@ function scoreCandidatesWithProfile(chron, profile) {
     pairCandidates.push({ pair: [a, b], globalBothHits: gp.bothHits, globalTotal: gp.total, globalBothRatePercent: gp.bothRatePercent, afterLastBothHits: ap.bothHits, afterLastTotal: ap.total, afterLastBothRatePercent: ap.bothRatePercent, afterLastWilsonPercent: ap.bothWilsonPercent, afterLastAnyRatePercent: ap.anyRatePercent, score: Math.round(((topPool[i].score + topPool[j].score) * 0.45 + ap.bothWilsonPercent * profile.pairAfterLast + gp.bothWilsonPercent * profile.pairGlobal + ap.anyRatePercent * 0.08) * 100) / 100 });
   }
   pairCandidates.sort((a, b) => b.score - a.score || b.afterLastWilsonPercent - a.afterLastWilsonPercent);
-  const bestPair = pairCandidates[0] || null, bestPerm = topPool.slice(0, 4).map(x => x.num); let permTotal = 0, permHits2Plus = 0, permHitsAny = 0;
+  const bestPair = pairCandidates[0] || null;
+  const cohesive = buildCohesivePerm(chron, bestPair ? bestPair.pair : [], topPool, rankedAll, 4);
+  const bestPerm = cohesive.perm;
+  let permTotal = 0, permHits2Plus = 0, permHitsAny = 0;
   for (let i = 0; i < chron.length - 1; i++) { if (!(chron[i].gagnants || []).slice(0, 5).some(t => lastNums.has(t))) continue; permTotal++; const c = bestPerm.filter(t => (chron[i + 1].gagnants || []).slice(0, 5).includes(t)).length; if (c >= 1) permHitsAny++; if (c >= 2) permHits2Plus++; }
-  return { lastDraw: { date: lastDraw.date, label: lastDraw.label, gagnants: lastDraw.gagnants }, sameGame, reversals, rankedNew: rankedNew.slice(0, 8), strongRepeatFromLast: topRepeat && topRepeat.score >= ((rankedNew[0] && rankedNew[0].score) || 0) * 0.85 ? topRepeat : null, bestPair, topPairs: pairCandidates.slice(0, 5), bestPerm, permHits2Plus, permTotal, perm2PlusRatePercent: permTotal > 0 ? Math.round((permHits2Plus / permTotal) * 100) : 0, perm2PlusWilsonPercent: wilsonScorePercent(permHits2Plus, permTotal), permAnyRatePercent: permTotal > 0 ? Math.round((permHitsAny / permTotal) * 100) : 0 };
+  return { lastDraw: { date: lastDraw.date, label: lastDraw.label, gagnants: lastDraw.gagnants }, sameGame, reversals, machineSignal: { drawsWithMachine: machineDrawsUsed, weight: machineWeight, halfLife: recencyHalfLife(totalDraws), topSignals: machineSignals.sort((a, b) => b.wilsonPercent - a.wilsonPercent || b.count - a.count).slice(0, 8) }, rankedAll: rankedAll.slice(0, 20), rankedNew: rankedNew.slice(0, 8), strongRepeatFromLast: topRepeat && topRepeat.score >= ((rankedNew[0] && rankedNew[0].score) || 0) * 0.85 ? topRepeat : null, bestPair, topPairs: pairCandidates.slice(0, 5), bestPerm, permConstruction: cohesive.steps, permTotal, permHits2Plus, perm2PlusRatePercent: permTotal > 0 ? Math.round((permHits2Plus / permTotal) * 100) : 0, perm2PlusWilsonPercent: wilsonScorePercent(permHits2Plus, permTotal), permAnyRatePercent: permTotal > 0 ? Math.round((permHitsAny / permTotal) * 100) : 0 };
 }
 function runWalkForwardBacktest(chron, maxWindow = 25) {
   const n = chron.length; if (n < 18) return { testedDraws: 0, bestProfileKey: 'balanced', bestProfileName: 'equilibre', note: 'Pas assez de tirages (min 18).' };
@@ -266,10 +397,11 @@ function runWalkForwardBacktest(chron, maxWindow = 25) {
   const best = Object.values(results).sort((a, b) => b.totalScore - a.totalScore)[0];
   return { testedDraws: w, bestProfileKey: best.profileKey, bestProfileName: best.profileName, bestSummary: best, allProfiles: results };
 }
-function scanAllPatterns(chron) {
+function scanAllPatterns(chron, game = 'lonaci') {
   if (chron.length < 2) return { error: 'Pas assez de tirages dans la base.' };
   const bt = runWalkForwardBacktest(chron, 25), prof = WEIGHT_PROFILES[bt.bestProfileKey] || WEIGHT_PROFILES.balanced;
-  return { totalDraws: chron.length, activeProfile: prof.name, backtest: { testedDraws: bt.testedDraws, bestProfileName: bt.bestProfileName, twoSurExact2: bt.bestSummary ? bt.bestSummary.twoSurExact2 : 0, twoSurExact2RatePercent: bt.bestSummary ? bt.bestSummary.twoSurExact2RatePercent : 0, perm2Plus: bt.bestSummary ? bt.bestSummary.perm2Plus : 0, perm2PlusRatePercent: bt.bestSummary ? bt.bestSummary.perm2PlusRatePercent : 0 }, ...scoreCandidatesWithProfile(chron, prof) };
+  const unified = computeUnifiedPrediction(chron, game);
+  return { totalDraws: chron.length, unifiedPrediction: unified && !unified.error ? { twoSur: unified.twoSur, perm: unified.perm, confidence: unified.confidence, convergentSources: unified.convergentSources, strategyWeights: unified.strategyWeights, topUnifiedPairs: unified.topUnifiedPairs } : null, activeProfile: prof.name, backtest: { testedDraws: bt.testedDraws, bestProfileName: bt.bestProfileName, twoSurExact2: bt.bestSummary ? bt.bestSummary.twoSurExact2 : 0, twoSurExact2RatePercent: bt.bestSummary ? bt.bestSummary.twoSurExact2RatePercent : 0, perm2Plus: bt.bestSummary ? bt.bestSummary.perm2Plus : 0, perm2PlusRatePercent: bt.bestSummary ? bt.bestSummary.perm2PlusRatePercent : 0 }, ...scoreCandidatesWithProfile(chron, prof) };
 }
 
 const drawContainsWithSource = (d, num, src) => d ? (src === 'Machine' ? cleanFiveNums(d.machine).includes(num) : cleanFiveNums(d.gagnants).includes(num)) : false;
@@ -629,10 +761,14 @@ const SOURCE_META = {
   cross: { key: 'cross', label: 'Potos & Croisés', shortLabel: 'Potos & Croisés' }
 };
 
-const addPred = (map, idx, pairKey) => {
-  if (!map.has(idx)) map.set(idx, new Set());
-  map.get(idx).add(pairKey);
+// predMap : Map<idx, Map<pairKey, score>> — le score sert à classer les paires d'un même tirage (Top-K).
+const addPred = (map, idx, pairKey, score = 1, accumulate = false) => {
+  if (!map.has(idx)) map.set(idx, new Map());
+  const m = map.get(idx), prev = m.get(pairKey), sc = Number.isFinite(score) ? score : 0;
+  m.set(pairKey, prev === undefined ? sc : (accumulate ? prev + sc : Math.max(prev, sc)));
 };
+const predEntries = pairMap => pairMap instanceof Map ? Array.from(pairMap.entries()) : Array.from(pairMap || []).map(pk => [pk, 1]);
+const rankPredPairs = pairMap => predEntries(pairMap).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))).map(x => x[0]);
 
 function drawHasSchemaTriggerAt(chron, idx) {
   if (idx < 2) return false;
@@ -686,7 +822,7 @@ function buildAvenirPredsForLookback(chron, lookback, pairIndices) {
         const startIdx = Math.max(maxLag, activeAfterIdx + 1);
         for (let idx = startIdx; idx < n; idx++) {
           if (triggers.every(t => drawContainsWithSource(chron[idx - t.lag], t.num, t.source))) {
-            addPred(preds, idx, pairKey);
+            addPred(preds, idx, pairKey, priorOccs.length, true);
           }
         }
       }
@@ -744,7 +880,7 @@ function buildDisplacementPredsForLookback(chron, lookback) {
       for (let i = 0; i < topNums.length; i++) {
         for (let j = i + 1; j < topNums.length; j++) {
           const [pA, pB] = topNums[i] < topNums[j] ? [topNums[i], topNums[j]] : [topNums[j], topNums[i]];
-          addPred(preds, idx, `${pad2(pA)}-${pad2(pB)}`);
+          addPred(preds, idx, `${pad2(pA)}-${pad2(pB)}`, (activeScores.get(topNums[i]) || 0) + (activeScores.get(topNums[j]) || 0));
         }
       }
     }
@@ -778,7 +914,7 @@ function buildCrossPredsForHistory(chron) {
         .filter(([, c]) => c >= 2)
         .sort((a, b) => b[1] - a[1])
         .slice(0, 15);
-      for (const [pairKey] of candidates) addPred(preds, idx, pairKey);
+      for (const [pairKey, c] of candidates) addPred(preds, idx, pairKey, c);
 
       const g = [...new Set(cleanFiveNums(chron[idx].gagnants))].sort((a, b) => a - b);
       for (let i = 0; i < g.length; i++) {
@@ -793,32 +929,71 @@ function buildCrossPredsForHistory(chron) {
   return preds;
 }
 
+const TOPK_BUDGETS = [1, 3, 5];
+const pairKeyHitsDraw = (pairKey, winSet) => { const [a, b] = String(pairKey).split('-').map(Number); return winSet.has(a) && winSet.has(b); };
+
 function scorePredMap(chron, predMap) {
   let hits = 0, missed = 0;
   const hitDetails = [];
-  for (const [idx, pairSet] of predMap.entries()) {
+  const topK = {};
+  for (const k of TOPK_BUDGETS) topK[k] = { k, draws: 0, drawHits: 0, evaluatedPairs: 0, hits: 0 };
+  const idxs = Array.from(predMap.keys()).sort((a, b) => a - b);
+  for (const idx of idxs) {
+    const pairMap = predMap.get(idx);
     const d = chron[idx];
+    if (!d) continue;
     const gag = cleanFiveNums(d.gagnants);
     const winSet = new Set(gag);
-    for (const pairKey of pairSet) {
-      const [a, b] = pairKey.split('-').map(Number);
-      if (winSet.has(a) && winSet.has(b)) {
+    const ranked = rankPredPairs(pairMap);
+    for (const pairKey of ranked) {
+      if (pairKeyHitsDraw(pairKey, winSet)) {
         hits++;
         hitDetails.push({ idx, pair: pairKey, date: d.date, slot: d.slot || 0, label: d.label || 'Tirage', gagnants: gag });
       } else {
         missed++;
       }
     }
+    if (!ranked.length) continue;
+    for (const k of TOPK_BUDGETS) {
+      const top = ranked.slice(0, k);
+      const h = top.filter(pk => pairKeyHitsDraw(pk, winSet)).length;
+      const t = topK[k];
+      t.draws++; t.evaluatedPairs += top.length; t.hits += h;
+      if (h >= 1) t.drawHits++;
+    }
   }
   hitDetails.sort((a, b) => b.idx - a.idx);
   const total = hits + missed;
   const successRatePercent = total > 0 ? Math.round((hits / total) * 1000) / 10 : 0;
+  const pct = (a, b) => b > 0 ? Math.round((a / b) * 1000) / 10 : 0;
+  const topKOut = {};
+  for (const k of TOPK_BUDGETS) {
+    const t = topK[k];
+    topKOut[`top${k}`] = {
+      k, draws: t.draws, drawHits: t.drawHits,
+      drawHitRatePercent: pct(t.drawHits, t.draws),
+      drawHitWilsonPercent: wilsonScorePercent(t.drawHits, t.draws),
+      evaluatedPairs: t.evaluatedPairs, hits: t.hits,
+      pairHitRatePercent: pct(t.hits, t.evaluatedPairs),
+      pairHitWilsonPercent: wilsonScorePercent(t.hits, t.evaluatedPairs),
+      avgPairsPerDraw: t.draws > 0 ? Math.round((t.evaluatedPairs / t.draws) * 100) / 100 : 0
+    };
+  }
+  const t3 = topKOut.top3;
   return {
     hits,
     missed,
     total,
     successRatePercent,
-    hitDetails: hitDetails.slice(0, 30).map(({ idx, ...rest }) => rest)
+    hitDetails: hitDetails.slice(0, 30).map(({ idx, ...rest }) => rest),
+    topK: topKOut,
+    predictedDraws: t3.draws,
+    top3DrawHits: t3.drawHits,
+    top3DrawHitRatePercent: t3.drawHitRatePercent,
+    top3DrawHitWilsonPercent: t3.drawHitWilsonPercent,
+    top1DrawHitRatePercent: topKOut.top1.drawHitRatePercent,
+    top5DrawHitRatePercent: topKOut.top5.drawHitRatePercent,
+    rankingScore: t3.drawHitWilsonPercent
   };
 }
 
@@ -826,11 +1001,10 @@ function computeLastDrawOrigins(lastIdx, lastGagnants, predMapsBySource) {
   const winSet = new Set(lastGagnants);
   const byPair = new Map();
   for (const srcKey of ['avenir', 'disp', 'cross']) {
-    const pairSet = predMapsBySource[srcKey].get(lastIdx);
-    if (!pairSet) continue;
-    for (const pairKey of pairSet) {
-      const [a, b] = pairKey.split('-').map(Number);
-      if (!winSet.has(a) || !winSet.has(b)) continue;
+    const pairMap = predMapsBySource[srcKey] ? predMapsBySource[srcKey].get(lastIdx) : null;
+    if (!pairMap) continue;
+    for (const [pairKey] of predEntries(pairMap)) {
+      if (!pairKeyHitsDraw(pairKey, winSet)) continue;
       if (!byPair.has(pairKey)) byPair.set(pairKey, []);
       byPair.get(pairKey).push(srcKey);
     }
@@ -844,10 +1018,13 @@ function computeLastDrawOrigins(lastIdx, lastGagnants, predMapsBySource) {
     .sort((a, b) => b.sources.length - a.sources.length || a.pair.localeCompare(b.pair));
 }
 
+const EMPTY_TOPK_STATS = () => ({ topK: { top1: { k: 1, draws: 0, drawHits: 0, drawHitRatePercent: 0, drawHitWilsonPercent: 0, evaluatedPairs: 0, hits: 0, pairHitRatePercent: 0, pairHitWilsonPercent: 0, avgPairsPerDraw: 0 }, top3: { k: 3, draws: 0, drawHits: 0, drawHitRatePercent: 0, drawHitWilsonPercent: 0, evaluatedPairs: 0, hits: 0, pairHitRatePercent: 0, pairHitWilsonPercent: 0, avgPairsPerDraw: 0 }, top5: { k: 5, draws: 0, drawHits: 0, drawHitRatePercent: 0, drawHitWilsonPercent: 0, evaluatedPairs: 0, hits: 0, pairHitRatePercent: 0, pairHitWilsonPercent: 0, avgPairsPerDraw: 0 } }, predictedDraws: 0, top3DrawHits: 0, top3DrawHitRatePercent: 0, top3DrawHitWilsonPercent: 0, top1DrawHitRatePercent: 0, top5DrawHitRatePercent: 0, rankingScore: 0 });
+
 function rankSourcesObj(statsByKey, bestBySource = null) {
   const arr = ['disp', 'avenir', 'cross'].map(key => {
-    const s = statsByKey[key];
+    const s = statsByKey[key] || { hits: 0, missed: 0, total: 0, successRatePercent: 0, hitDetails: [] };
     const best = bestBySource ? bestBySource[key] : null;
+    const tk = s.topK ? s : { ...s, ...EMPTY_TOPK_STATS() };
     return {
       key,
       label: SOURCE_META[key].label,
@@ -859,10 +1036,20 @@ function rankSourcesObj(statsByKey, bestBySource = null) {
       hitDetails: Array.isArray(s.hitDetails) ? s.hitDetails : [],
       bestLookback: best ? best.lookback : null,
       bestLookbackLabel: best ? best.label : null,
-      bestLookbackRate: best ? best.rate : 0
+      bestLookbackRate: best ? best.rate : 0,
+      bestLookbackTop3Wilson: best && Number.isFinite(best.top3Wilson) ? best.top3Wilson : null,
+      topK: tk.topK,
+      predictedDraws: tk.predictedDraws,
+      top3DrawHits: tk.top3DrawHits,
+      top3DrawHitRatePercent: tk.top3DrawHitRatePercent,
+      top3DrawHitWilsonPercent: tk.top3DrawHitWilsonPercent,
+      top1DrawHitRatePercent: tk.top1DrawHitRatePercent,
+      top5DrawHitRatePercent: tk.top5DrawHitRatePercent,
+      rankingScore: tk.rankingScore
     };
   });
-  arr.sort((a, b) => b.successRatePercent - a.successRatePercent || b.hits - a.hits || b.total - a.total);
+  // Classement équitable : borne basse de Wilson du taux de tirages touchés par au moins 1 paire du Top 3.
+  arr.sort((a, b) => b.rankingScore - a.rankingScore || b.top3DrawHitRatePercent - a.top3DrawHitRatePercent || b.top3DrawHits - a.top3DrawHits || b.successRatePercent - a.successRatePercent || b.hits - a.hits);
   arr.forEach((item, idx) => { item.rank = idx + 1; });
   return arr;
 }
@@ -878,7 +1065,7 @@ function buildAllStrategiesRanking(chron, game = 'lonaci') {
     const emptySources = ['disp', 'avenir', 'cross'].map((k, i) => ({
       key: k, label: SOURCE_META[k].label, shortLabel: SOURCE_META[k].shortLabel,
       rank: i + 1, hits: 0, missed: 0, total: 0, successRatePercent: 0, hitDetails: [],
-      bestLookback: null, bestLookbackLabel: null, bestLookbackRate: 0
+      bestLookback: null, bestLookbackLabel: null, bestLookbackRate: 0, bestLookbackTop3Wilson: null, ...EMPTY_TOPK_STATS()
     }));
     return {
       version: STRATEGY_RANKING_VERSION, game, totalDraws: n, updatedAt: new Date().toISOString(),
@@ -906,15 +1093,15 @@ function buildAllStrategiesRanking(chron, game = 'lonaci') {
   const globalPreds = { avenir: new Map(), disp: new Map(), cross: crossPreds };
   const mergeInto = (target, src) => {
     for (const [idx, pairSet] of src.entries()) {
-      for (const pk of pairSet) addPred(target, idx, pk);
+      for (const [pk, sc] of predEntries(pairSet)) addPred(target, idx, pk, sc, true);
     }
   };
 
   const byLookback = {};
   const bestBySource = {
-    avenir: { lookback: null, label: null, rate: -1, hits: -1 },
-    disp: { lookback: null, label: null, rate: -1, hits: -1 },
-    cross: { lookback: null, label: null, rate: crossScore.successRatePercent, hits: crossScore.hits }
+    avenir: { lookback: null, label: null, rate: -1, hits: -1, top3Wilson: -1 },
+    disp: { lookback: null, label: null, rate: -1, hits: -1, top3Wilson: -1 },
+    cross: { lookback: null, label: null, rate: crossScore.successRatePercent, hits: crossScore.hits, top3Wilson: crossScore.top3DrawHitWilsonPercent }
   };
   const winningSettingsOnLastDraw = [];
 
@@ -927,11 +1114,12 @@ function buildAllStrategiesRanking(chron, game = 'lonaci') {
     const aScore = scorePredMap(chron, avenirPreds);
     const dScore = scorePredMap(chron, dispPreds);
 
-    if (aScore.total > 0 && (aScore.successRatePercent > bestBySource.avenir.rate || (aScore.successRatePercent === bestBySource.avenir.rate && aScore.hits > bestBySource.avenir.hits))) {
-      bestBySource.avenir = { lookback: p.v, label: p.label, rate: aScore.successRatePercent, hits: aScore.hits };
+    const betterLb = (sc, cur) => sc.predictedDraws > 0 && (sc.top3DrawHitWilsonPercent > cur.top3Wilson || (sc.top3DrawHitWilsonPercent === cur.top3Wilson && (sc.top3DrawHitRatePercent > cur.rate || (sc.top3DrawHitRatePercent === cur.rate && sc.top3DrawHits > cur.hits))));
+    if (betterLb(aScore, bestBySource.avenir)) {
+      bestBySource.avenir = { lookback: p.v, label: p.label, rate: aScore.top3DrawHitRatePercent, hits: aScore.top3DrawHits, top3Wilson: aScore.top3DrawHitWilsonPercent };
     }
-    if (dScore.total > 0 && (dScore.successRatePercent > bestBySource.disp.rate || (dScore.successRatePercent === bestBySource.disp.rate && dScore.hits > bestBySource.disp.hits))) {
-      bestBySource.disp = { lookback: p.v, label: p.label, rate: dScore.successRatePercent, hits: dScore.hits };
+    if (betterLb(dScore, bestBySource.disp)) {
+      bestBySource.disp = { lookback: p.v, label: p.label, rate: dScore.top3DrawHitRatePercent, hits: dScore.top3DrawHits, top3Wilson: dScore.top3DrawHitWilsonPercent };
     }
 
     const sources = rankSourcesObj({ avenir: aScore, disp: dScore, cross: crossScore });
@@ -966,7 +1154,10 @@ function buildAllStrategiesRanking(chron, game = 'lonaci') {
     lastDrawOrigins,
     byLookback,
     winningSettingsOnLastDraw,
-    strategies: []
+    strategies: [],
+    rankingMethod: 'wilson_top3_draw_hit',
+    rankingMethodLabel: 'Classement par score de Wilson du taux de tirages touchés (au moins 1 paire du Top 3)',
+    topKBudgets: TOPK_BUDGETS
   };
 }
 
@@ -1023,7 +1214,7 @@ const AGENT_TOOLS = [
 
 async function executeAgentTool(game, name, args = {}, cachedState) {
   const cfg = getGameCfg(game), chron = sortDrawsChronologically(cachedState.draws);
-  if (name === 'scan_all_patterns') return scanAllPatterns(chron);
+  if (name === 'scan_all_patterns') return scanAllPatterns(chron, game);
   if (name === 'get_two_sur_active_plans') { const lb = await getSavedLookback(game), res = buildTwoSurPatternsAndPlans(chron, 2, lb, game); return { lookback: lb, totalPlayedPairs: res.totalPlayedPairs, totalPatterns: res.totalPatterns, activePlans: res.activePlans.slice(0, 15), displacementPairs: res.displacementPairs.slice(0, 10), displacementSingles: res.displacementSingles.slice(0, 10), schemaCrossStats: res.schemaCrossStats }; }
   if (name === 'run_backtest') return runWalkForwardBacktest(chron, Math.max(10, Math.min(40, Number(args.window) || 25)));
   if (name === 'check_reversals') return analyzeConsecutiveReversals(chron);
@@ -1073,14 +1264,259 @@ async function runGeminiAgentLoop({ game = 'lonaci', contents, systemText, maxSt
 }
 
 async function runAutoAgentAfterNewDraws(game, newDraws) {
-  if (!GEMINI_API_KEY || !Array.isArray(newDraws) || !newDraws.length) return;
-  const cfg = getGameCfg(game);
+  if (!Array.isArray(newDraws) || !newDraws.length) return;
   try {
     const latest = newDraws[newDraws.length - 1];
-    const systemText = `Tu es un agent d'analyse ${cfg.label} 5/90 connecté uniquement à la base ${game.toUpperCase()} (${dbMode}). Appelle obligatoirement scan_all_patterns(). Réponds UNIQUEMENT :\nTwo sûr : XX - YY (ZZ % historique)\nPerm : AA - BB - CC - DD (WW % historique)\nBacktest (N tirages) : Two sûr X/N • Perm Y/N`;
-    const result = await runGeminiAgentLoop({ game, contents: [{ role: 'user', parts: [{ text: `Nouveau tirage : ${latest.date} ${latest.label} [${(latest.gagnants || []).join('-')}]. Lance scan_all_patterns.` }] }], systemText, maxSteps: 3 });
-    await saveSetting(game, 'lastAgentReport', { triggeredBy: `${latest.date} — ${latest.label} (${(latest.gagnants || []).join('-')})`, reply: result.reply, toolsUsed: Array.from(new Set(result.toolsUsed)), dbMode, createdAt: new Date().toISOString() });
+    const full = await getFullState(game), chron = sortDrawsChronologically(full.draws);
+    const res = await buildDeterministicPredictionReply(game, chron, { withGemini: Boolean(GEMINI_API_KEY) });
+    await saveSetting(game, 'lastAgentReport', { triggeredBy: `${latest.date} — ${latest.label} (${(latest.gagnants || []).join('-')})`, reply: res.reply, prediction: res.prediction && !res.prediction.error ? res.prediction : null, deterministic: true, geminiUsed: res.geminiUsed, toolsUsed: ['moteur_confluence_unifie'].concat(res.geminiUsed ? ['gemini_explication'] : []), dbMode, createdAt: new Date().toISOString() });
   } catch (err) { await saveSetting(game, 'lastAgentReport', { triggeredBy: 'Dernier ajout', error: err.message, createdAt: new Date().toISOString() }).catch(() => {}); }
+}
+
+/* =====================================================================
+   MOTEUR DE CONFLUENCE UNIFIÉ (déterministe, calculé côté serveur)
+   Combine le moteur de score (suiveurs, même jeu, retournés, écarts, machine)
+   avec les pronostics actifs des 3 stratégies « 2 sûr » (À venir, Déplacements X,
+   Potos & Croisés), pondérés par leur performance récente (Wilson Top 3),
+   + bonus quand plusieurs sources indépendantes convergent.
+   ===================================================================== */
+const UNIFIED_CACHE = new Map();
+const STRATEGY_KEYS = ['avenir', 'disp', 'cross'];
+const drawFingerprint = chron => crypto.createHash('sha1').update(JSON.stringify((chron || []).map(d => [d.date, d.slot || 0, d.label || '', cleanFiveNums(d.gagnants), cleanFiveNums(d.machine)]))).digest('hex');
+const pairKeyNums = pk => String(pk).split('-').map(Number);
+const fmtPairNums = arr => (arr || []).map(pad2).join(' - ');
+
+function computeUnifiedPrediction(chron, game = 'lonaci', opts = {}) {
+  const n = chron.length;
+  if (n < 2) return { error: 'Pas assez de tirages dans la base (minimum 2).' };
+  const cacheKey = `${game}|${opts.lookback || ''}|${drawFingerprint(chron)}`;
+  if (UNIFIED_CACHE.has(cacheKey)) return UNIFIED_CACHE.get(cacheKey);
+
+  // 1) Moteur de base + profil choisi par backtest walk-forward
+  const bt = runWalkForwardBacktest(chron, 25);
+  const profKey = bt.bestProfileKey || 'balanced';
+  const prof = WEIGHT_PROFILES[profKey] || WEIGHT_PROFILES.balanced;
+  const base = scoreCandidatesWithProfile(chron, prof);
+
+  // 2) Classement équitable des stratégies (Top-K, Wilson)
+  const ranking = buildAllStrategiesRanking(chron, game);
+  const srcByKey = {};
+  for (const s of (ranking.globalSources || [])) srcByKey[s.key] = s;
+  const savedLb = sanitizeLookback(opts.lookback || defaultLookbackFor(game), game);
+  const lbAvenir = sanitizeLookback((srcByKey.avenir && srcByKey.avenir.bestLookback) || savedLb, game);
+  const lbDisp = sanitizeLookback((srcByKey.disp && srcByKey.disp.bestLookback) || savedLb, game);
+  const plansA = buildTwoSurPatternsAndPlans(chron, 2, lbAvenir, game);
+  const plansD = lbDisp === lbAvenir ? plansA : buildTwoSurPatternsAndPlans(chron, 2, lbDisp, game);
+
+  // 3) Pronostics actifs pour le PROCHAIN tirage
+  const active = { avenir: new Map(), disp: new Map(), cross: new Map() };
+  const putActive = (m, pk, strength, detail) => {
+    const [a, b] = pairKeyNums(pk);
+    if (!(a >= 1 && a <= 90 && b >= 1 && b <= 90) || a === b) return;
+    const key = `${pad2(Math.min(a, b))}-${pad2(Math.max(a, b))}`;
+    const prev = m.get(key);
+    if (!prev) m.set(key, { pair: key, strength: Math.max(0, strength), support: 1, detail });
+    else { prev.support++; prev.strength = Math.max(prev.strength, Math.max(0, strength)); }
+  };
+  for (const p of (plansA.activePlans || [])) {
+    if (p.drawsLeft !== 0) continue;
+    const st = p.allTriggersMatched ? 1 : 0.45 + 0.4 * ((p.triggerProgressPercent || 0) / 100);
+    putActive(active.avenir, p.pair, st * (0.5 + (p.realSuccessRatePercent || 0) / 200), `${p.planLabel || 'Plan'}${p.allTriggersMatched ? ' • tous les pions joués' : ` • ${p.matchedCount}/${p.totalTriggers} pions joués`}`);
+  }
+  const dispPairs = plansD.displacementPairs || [];
+  const maxDisp = Math.max(1, ...dispPairs.map(p => Number(p.combinedScore) || 0));
+  for (const p of dispPairs) putActive(active.disp, p.pair, (Number(p.combinedScore) || 0) / maxDisp, `${p.realHits || 0} réussite(s) • confluence ${p.totalConfluence || 1}`);
+  const cross = plansA.schemaCrossStats || {};
+  const crossActive = Boolean(cross.lastTrigger && cross.lastTrigger.isLastDraw);
+  if (crossActive) {
+    const np = cross.nextDrawPairs || [];
+    const maxC = Math.max(1, ...np.map(p => Number(p.count) || 0));
+    for (const p of np) putActive(active.cross, p.pair, (Number(p.count) || 0) / maxC, `sortie ${p.count}x en J+1 après schéma`);
+  }
+
+  // 4) Poids dynamiques des stratégies (Wilson Top 3 tirages touchés), normalisés, plancher pour petits échantillons
+  const rawW = {};
+  for (const k of STRATEGY_KEYS) {
+    const s = srcByKey[k];
+    const draws = s ? Number(s.predictedDraws) || 0 : 0;
+    const wil = s ? Number(s.top3DrawHitWilsonPercent) || 0 : 0;
+    rawW[k] = draws > 0 ? wil : 0;
+  }
+  const sumRaw = STRATEGY_KEYS.reduce((u, k) => u + rawW[k], 0);
+  const strategyWeights = {}, strategyWeightsRaw = {};
+  for (const k of STRATEGY_KEYS) {
+    const norm = sumRaw > 0 ? rawW[k] / sumRaw : 1 / 3;
+    strategyWeights[k] = Math.round((0.15 + 0.85 * norm) * 1000) / 1000; // plancher 0.15
+    strategyWeightsRaw[k] = { top3DrawHitWilsonPercent: rawW[k], predictedDraws: srcByKey[k] ? srcByKey[k].predictedDraws || 0 : 0, rank: srcByKey[k] ? srcByKey[k].rank : null };
+  }
+
+  // 5) Univers de paires candidates
+  const pairInfo = new Map();
+  const getInfo = pk => { if (!pairInfo.has(pk)) pairInfo.set(pk, { pair: pk, engineScore: 0, engineRank: null, enginePair: null, strategies: [], strategyScore: 0 }); return pairInfo.get(pk); };
+  const enginePairs = Array.isArray(base.topPairs) ? base.topPairs : [];
+  const maxEngine = Math.max(1e-9, ...enginePairs.map(p => Number(p.score) || 0));
+  enginePairs.forEach((p, i) => {
+    const pk = `${pad2(Math.min(...p.pair))}-${pad2(Math.max(...p.pair))}`;
+    const info = getInfo(pk);
+    info.engineScore = Math.max(0, (Number(p.score) || 0) / maxEngine);
+    info.engineRank = i + 1;
+    info.enginePair = p;
+  });
+  const ENGINE_WEIGHT = 1.0;
+  for (const k of STRATEGY_KEYS) {
+    for (const a of active[k].values()) {
+      const info = getInfo(a.pair);
+      info.strategies.push({ key: k, label: SOURCE_META[k].shortLabel, strength: Math.round(a.strength * 1000) / 1000, support: a.support, detail: a.detail, weight: strategyWeights[k] });
+      info.strategyScore += strategyWeights[k] * Math.min(1.2, a.strength + 0.1 * (a.support - 1));
+    }
+  }
+
+  // 6) Score unifié + bonus de confluence
+  const numScore = new Map((base.rankedAll || []).map(x => [x.num, x.score]));
+  const unified = [];
+  for (const info of pairInfo.values()) {
+    const sources = [];
+    if (info.engineRank !== null) sources.push('moteur');
+    for (const st of info.strategies) sources.push(st.key);
+    const stratCount = info.strategies.length;
+    const [a, b] = pairKeyNums(info.pair);
+    // confluence au niveau des numéros : un numéro proposé par une stratégie et bien classé par le moteur
+    const numberSupport = [a, b].filter(x => numScore.has(x)).length;
+    let bonus = 0;
+    if (sources.length >= 2) bonus += 0.35 * (sources.length - 1);
+    if (info.engineRank === null && stratCount >= 1 && numberSupport > 0) bonus += 0.1 * numberSupport;
+    if (stratCount >= 1) bonus += 0.05 * info.strategies.reduce((u, s) => u + Math.max(0, s.support - 1), 0);
+    const score = ENGINE_WEIGHT * info.engineScore + info.strategyScore + bonus;
+    unified.push({
+      pair: info.pair, nums: [a, b].sort((x, y) => x - y), score: round2(score),
+      engineScore: round2(info.engineScore), engineRank: info.engineRank, strategyScore: round2(info.strategyScore), confluenceBonus: round2(bonus),
+      sources, sourceLabels: sources.map(k => k === 'moteur' ? 'Moteur (suiveurs/écarts/machine)' : SOURCE_META[k].shortLabel),
+      sourceCount: sources.length, strategies: info.strategies,
+      engineStats: info.enginePair ? { afterLastBothHits: info.enginePair.afterLastBothHits, afterLastTotal: info.enginePair.afterLastTotal, afterLastBothRatePercent: info.enginePair.afterLastBothRatePercent, globalBothHits: info.enginePair.globalBothHits, globalTotal: info.enginePair.globalTotal, globalBothRatePercent: info.enginePair.globalBothRatePercent } : null
+    });
+  }
+  unified.sort((x, y) => y.score - x.score || y.sourceCount - x.sourceCount || x.pair.localeCompare(y.pair));
+
+  let best = unified[0] || null;
+  let bestPairNums = best ? best.nums : (base.bestPair ? base.bestPair.pair : []);
+  if (bestPairNums.length !== 2) bestPairNums = (base.rankedNew || []).slice(0, 2).map(x => x.num);
+  if (bestPairNums.length !== 2) bestPairNums = buildCohesivePerm(chron, [], [], base.rankedAll || [], 4).perm.slice(0, 2);
+
+  // 7) Perm par cohésion autour du Two sûr unifié
+  const poolNums = [];
+  const pushPool = x => { if (Number.isInteger(x) && x >= 1 && x <= 90 && !poolNums.includes(x)) poolNums.push(x); };
+  for (const x of (base.rankedNew || [])) pushPool(x.num);
+  for (const u of unified.slice(0, 12)) for (const x of u.nums) pushPool(x);
+  for (const x of (base.rankedAll || [])) pushPool(x.num);
+  const pool = poolNums.slice(0, 14).map(x => ({ num: x, score: numScore.get(x) || 0 }));
+  const cohesive = buildCohesivePerm(chron, bestPairNums, pool, base.rankedAll || [], 4);
+  const perm = cohesive.perm;
+
+  // stats historiques de la perm (après un tirage partageant un numéro avec le dernier)
+  const lastNums = new Set(cleanFiveNums(chron[n - 1].gagnants));
+  let permTotal = 0, permHits2Plus = 0, permHitsAny = 0;
+  for (let i = 0; i < n - 1; i++) { if (!cleanFiveNums(chron[i].gagnants).some(t => lastNums.has(t))) continue; permTotal++; const c = perm.filter(t => cleanFiveNums(chron[i + 1].gagnants).includes(t)).length; if (c >= 1) permHitsAny++; if (c >= 2) permHits2Plus++; }
+  const pairGlobal = bestPairNums.length === 2 ? verifyPairTogether(chron, bestPairNums, [], 1) : null;
+  const pairAfter = bestPairNums.length === 2 ? verifyPairTogether(chron, bestPairNums, [...lastNums], 1) : null;
+
+  // 8) Confiance
+  const bestProfileStats = bt.bestSummary || null;
+  const tested = bt.testedDraws || 0;
+  const btTwoRate = bestProfileStats ? bestProfileStats.twoSurExact2RatePercent || 0 : 0;
+  const btTwoAtLeast1 = bestProfileStats && tested > 0 ? Math.round((bestProfileStats.twoSurAtLeast1 / tested) * 100) : 0;
+  const srcCount = best ? best.sourceCount : 0;
+  const gap = unified.length >= 2 && unified[0].score > 0 ? (unified[0].score - unified[1].score) / unified[0].score : (unified.length === 1 ? 1 : 0);
+  const stratSupport = best ? best.strategies.reduce((u, s) => u + s.weight, 0) : 0;
+  let conf = 20 + 14 * Math.max(0, srcCount - 1) + 18 * Math.min(1, stratSupport) + 12 * Math.min(1, gap * 2) + 0.25 * btTwoAtLeast1 + 0.2 * (pairAfter ? pairAfter.bothWilsonPercent : 0);
+  conf = Math.max(5, Math.min(95, Math.round(conf)));
+  const confidenceLabel = conf >= 65 ? 'élevée' : conf >= 45 ? 'moyenne' : 'faible';
+
+  const ld = chron[n - 1];
+  const result = {
+    game,
+    totalDraws: n,
+    lastDraw: { date: ld.date, label: ld.label || 'Tirage', gagnants: cleanFiveNums(ld.gagnants), machine: cleanFiveNums(ld.machine) },
+    twoSur: bestPairNums.slice().sort((x, y) => x - y),
+    twoSurText: fmtPairNums(bestPairNums.slice().sort((x, y) => x - y)),
+    perm,
+    permText: fmtPairNums(perm),
+    confidence: { score: conf, label: confidenceLabel },
+    convergentSources: best ? best.sourceLabels : [],
+    convergentSourceKeys: best ? best.sources : [],
+    bestPairDetails: best,
+    topUnifiedPairs: unified.slice(0, 6),
+    strategyWeights,
+    strategyPerformance: strategyWeightsRaw,
+    strategyRanking: (ranking.globalSources || []).map(s => ({ key: s.key, label: s.shortLabel, rank: s.rank, top3DrawHitRatePercent: s.top3DrawHitRatePercent, top3DrawHitWilsonPercent: s.top3DrawHitWilsonPercent, predictedDraws: s.predictedDraws, successRatePercent: s.successRatePercent, hits: s.hits, total: s.total })),
+    activeStrategyPairs: Object.fromEntries(STRATEGY_KEYS.map(k => [k, Array.from(active[k].values()).sort((x, y) => y.strength - x.strength || x.pair.localeCompare(y.pair)).slice(0, 10).map(x => ({ pair: x.pair, strength: round2(x.strength), support: x.support, detail: x.detail }))])),
+    lookbacksUsed: { avenir: lbAvenir, disp: lbDisp },
+    crossActiveForNextDraw: crossActive,
+    permConstruction: cohesive.steps,
+    pairHistory: pairGlobal ? { globalBothHits: pairGlobal.bothHits, globalTotal: pairGlobal.total, globalBothRatePercent: pairGlobal.bothRatePercent, globalBothWilsonPercent: pairGlobal.bothWilsonPercent, afterLastBothHits: pairAfter.bothHits, afterLastTotal: pairAfter.total, afterLastBothRatePercent: pairAfter.bothRatePercent, afterLastWilsonPercent: pairAfter.bothWilsonPercent } : null,
+    permHistory: { permHits2Plus, permTotal, perm2PlusRatePercent: permTotal > 0 ? Math.round((permHits2Plus / permTotal) * 100) : 0, permAnyRatePercent: permTotal > 0 ? Math.round((permHitsAny / permTotal) * 100) : 0 },
+    engine: { activeProfile: prof.name, bestPair: base.bestPair, bestPerm: base.bestPerm, rankedNew: base.rankedNew, machineSignal: base.machineSignal },
+    backtest: {
+      testedDraws: tested,
+      bestProfileName: bt.bestProfileName,
+      twoSurExact2: bestProfileStats ? bestProfileStats.twoSurExact2 || 0 : 0,
+      twoSurExact2RatePercent: btTwoRate,
+      twoSurAtLeast1: bestProfileStats ? bestProfileStats.twoSurAtLeast1 || 0 : 0,
+      twoSurAtLeast1RatePercent: btTwoAtLeast1,
+      perm2Plus: bestProfileStats ? bestProfileStats.perm2Plus || 0 : 0,
+      perm2PlusRatePercent: bestProfileStats ? bestProfileStats.perm2PlusRatePercent || 0 : 0,
+      strategiesTopK: Object.fromEntries(STRATEGY_KEYS.map(k => [k, srcByKey[k] ? { top1: srcByKey[k].topK.top1, top3: srcByKey[k].topK.top3, top5: srcByKey[k].topK.top5 } : null]))
+    }
+  };
+  if (UNIFIED_CACHE.size > 40) UNIFIED_CACHE.clear();
+  UNIFIED_CACHE.set(cacheKey, result);
+  return result;
+}
+
+function formatUnifiedPredictionText(p) {
+  if (!p || p.error) return (p && p.error) || 'Prédiction indisponible.';
+  const ph = p.pairHistory || {}, mh = p.permHistory || {}, bt = p.backtest || {};
+  const lines = [];
+  lines.push(`Two sûr : ${p.twoSurText}${ph.afterLastTotal ? ` (${ph.afterLastBothRatePercent} % historique après tirage similaire, ${ph.afterLastBothHits}/${ph.afterLastTotal})` : ''}`);
+  lines.push(`Perm : ${p.permText}${mh.permTotal ? ` (${mh.perm2PlusRatePercent} % historique avec 2+ numéros, ${mh.permHits2Plus}/${mh.permTotal})` : ''}`);
+  lines.push(`Confiance : ${p.confidence.label} (${p.confidence.score}/100)`);
+  lines.push(`Sources convergentes : ${p.convergentSources.length ? p.convergentSources.join(' + ') : 'aucune'}`);
+  const w = p.strategyWeights || {};
+  lines.push(`Poids des stratégies : ${STRATEGY_KEYS.map(k => `${SOURCE_META[k].shortLabel} ${Math.round((w[k] || 0) * 100)} %`).join(' • ')}`);
+  if (bt.testedDraws > 0) lines.push(`Backtest (${bt.testedDraws} tirages) : Two sûr exact ${bt.twoSurExact2}/${bt.testedDraws} • au moins 1 ${bt.twoSurAtLeast1}/${bt.testedDraws} • Perm 2+ ${bt.perm2Plus}/${bt.testedDraws}`);
+  else lines.push('Backtest : pas assez de tirages (minimum 18).');
+  return lines.join('\n');
+}
+
+async function explainPredictionWithGemini(game, prediction, timeoutMs = 15000) {
+  if (!GEMINI_API_KEY || !prediction || prediction.error) return null;
+  const cfg = getGameCfg(game);
+  const summary = {
+    twoSur: prediction.twoSurText, perm: prediction.permText, confiance: prediction.confidence,
+    sourcesConvergentes: prediction.convergentSources, poidsStrategies: prediction.strategyWeights,
+    detailsPaire: prediction.bestPairDetails, historiquePaire: prediction.pairHistory, backtest: { testedDraws: prediction.backtest.testedDraws, twoSurExact2: prediction.backtest.twoSurExact2, perm2Plus: prediction.backtest.perm2Plus },
+    pronosticsActifs: prediction.activeStrategyPairs, dernierTirage: prediction.lastDraw
+  };
+  const prompt = `Tu es un analyste ${cfg.label} 5/90. Voici une prédiction DÉJÀ calculée par le serveur :\n${JSON.stringify(summary)}\n\nExplique en français simple, en 2 à 4 phrases, pourquoi ces numéros et ces stratégies convergent. N'invente aucun numéro, ne propose aucun autre numéro, ne change rien. Pas de Markdown, pas de liste. Rappelle en une courte phrase qu'un tirage reste aléatoire.`;
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
+  const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }] }), signal: AbortSignal.timeout(timeoutMs) });
+  const json = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error((json.error && json.error.message) || `Erreur API Gemini (${response.status})`);
+  const c = ((json.candidates || [])[0] || {}).content;
+  const txt = c && Array.isArray(c.parts) ? c.parts.filter(p => typeof p.text === 'string').map(p => p.text).join('\n') : '';
+  const clean = cleanPlainText(txt);
+  return clean ? clean.slice(0, 1200) : null;
+}
+
+async function buildDeterministicPredictionReply(game, chron, opts = {}) {
+  const prediction = computeUnifiedPrediction(chron, game, opts);
+  const header = formatUnifiedPredictionText(prediction);
+  let explanation = null, explanationError = null;
+  if (GEMINI_API_KEY && !prediction.error && opts.withGemini !== false) {
+    try { explanation = await explainPredictionWithGemini(game, prediction); }
+    catch (err) { explanationError = err && err.message ? err.message : String(err); }
+  }
+  const reply = explanation ? `${header}\n\nExplication : ${explanation}` : header;
+  return { prediction, reply, explanation, explanationError, geminiUsed: Boolean(explanation) };
 }
 
 app.get('/ping', (_req, res) => { res.status(200).json({ ok: true, time: new Date().toISOString() }); });
@@ -1180,10 +1616,10 @@ app.post('/api/draws', requireAdminPin, async (req, res) => {
     if (addedItems.length > 0 || replacedItems.length > 0) {
       await refreshAndPersistTwoSurPatterns(game, 2, null).catch(() => {});
       strategyRanking = await refreshAndPersistStrategyRanking(game).catch(() => null);
-      if (GEMINI_API_KEY) runAutoAgentAfterNewDraws(game, touched).catch(() => {});
+      runAutoAgentAfterNewDraws(game, touched).catch(() => {});
     }
     const updated = await getFullState(game);
-    res.json({ ok: true, game, dbMode, addedCount: addedItems.length, replacedCount: replacedItems.length, duplicatesSkipped: 0, agentTriggered: touched.length > 0 && Boolean(GEMINI_API_KEY), strategyRanking, draws: updated.draws });
+    res.json({ ok: true, game, dbMode, addedCount: addedItems.length, replacedCount: replacedItems.length, duplicatesSkipped: 0, agentTriggered: touched.length > 0, strategyRanking, draws: updated.draws });
   } catch (err) { res.status(500).json({ ok: false, error: err.message }); }
 });
 
@@ -1223,14 +1659,15 @@ app.post('/api/ai-chat', requireAdminPin, async (req, res) => {
 
 app.post('/api/ai-predict', requireAdminPin, async (req, res) => {
   try {
-    if (!GEMINI_API_KEY) return res.status(400).json({ ok: false, error: 'GEMINI_API_KEY non configurée.' });
-    const game = resolveGame(req), cfg = getGameCfg(game), ps = await getFullState(game), chron = sortDrawsChronologically(ps.draws), ld = chron[chron.length - 1] || null;
+    const game = resolveGame(req), ps = await getFullState(game), chron = sortDrawsChronologically(ps.draws), ld = chron[chron.length - 1] || null;
     if (!ld) return res.status(400).json({ ok: false, error: 'Aucun tirage enregistré.' });
-    const systemText = `Tu es un agent d'analyse ${cfg.label} 5/90. Appelle obligatoirement scan_all_patterns(). Réponds UNIQUEMENT :\nTwo sûr : XX - YY (ZZ % historique)\nPerm : AA - BB - CC - DD (WW % historique)\nBacktest (N tirages) : Two sûr X/N • Perm Y/N`;
-    const result = await runGeminiAgentLoop({ game, contents: [{ role: 'user', parts: [{ text: `Analyse ${game.toUpperCase()} (${ld.date} ${ld.label}).` }] }], systemText, maxSteps: 3, preloadedState: ps });
+    if (chron.length < 2) return res.status(400).json({ ok: false, error: 'Pas assez de tirages dans la base (minimum 2).' });
+    const lookback = (req.body && req.body.lookback !== undefined) ? sanitizeLookback(req.body.lookback, game) : null;
+    const result = await buildDeterministicPredictionReply(game, chron, { lookback, withGemini: !(req.body && req.body.explain === false) });
     const label = `${ld.date} — ${ld.label} (${(ld.gagnants || []).join('-')})`;
-    await saveSetting(game, 'lastAgentReport', { triggeredBy: label, reply: result.reply, toolsUsed: Array.from(new Set(result.toolsUsed)), dbMode, createdAt: new Date().toISOString() });
-    res.json({ ok: true, game, dbMode, lastDrawLabel: label, reply: result.reply, toolsUsed: Array.from(new Set(result.toolsUsed)) });
+    const toolsUsed = ['moteur_confluence_unifie'].concat(result.geminiUsed ? ['gemini_explication'] : []);
+    await saveSetting(game, 'lastAgentReport', { triggeredBy: label, reply: result.reply, prediction: result.prediction, deterministic: true, geminiUsed: result.geminiUsed, toolsUsed, dbMode, createdAt: new Date().toISOString() });
+    res.json({ ok: true, game, dbMode, lastDrawLabel: label, reply: result.reply, prediction: result.prediction, explanation: result.explanation, deterministic: true, geminiUsed: result.geminiUsed, aiConfigured: Boolean(GEMINI_API_KEY), toolsUsed });
   } catch (err) { res.status(500).json({ ok: false, error: err.message }); }
 });
 
